@@ -1,6 +1,6 @@
 {
-"updated":"November 27, 2026 - 6:20 PM",
-"message":"New Apps: VUMegle and 54's Hoops (3D basketball)",
+"updated":"November 29, 2026 - 5:00 PM",
+"message":"New Apps: 54's Hoops and Zahru's Chat",
 "apps":[
 {"name":"VUS-OS","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS-OS/refs/heads/main/index.html","desc":"Desktop version of VUS Hub","icon":"OS","color":"white"},
 {"name":"VUS Launcher","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Apps/VUSL","desc":"Main game hub — V17.4","icon":"🎮","color":"green"},
@@ -11,8 +11,9 @@
 {"name":"MZK PLAYA","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/MZK","desc":"listen to music unblocked on VUS","icon":"MZK","color":"blue"},
 {"name":"54’s HOOPS","url":"https://raw.githubusercontent.com/speedrunnerthis/hoops/refs/heads/main/index.html","desc":"a PEAK game me and 54 worked on (his game)","icon":"54H","color":"orange"},
 {"name":"VUMegle","url":"https://raw.githubusercontent.com/mini-manz/VUMegle/refs/heads/main/index.html","desc":"Unblocked Omegle remade in VUS","icon":"VMGL","color":"white"},
-{"name":"BaSik (chat)","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/basic-chat.html","desc":"super light weight chat, no roles, no images, just text","icon":"BaSik","color":"blue"},
 {"name":"YouTube","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/YouTube","desc":"A remake of youtube (simplified) using api","icon":"YT","color":"rose"},
+{"name":"Zahru Chat","url":"https://raw.githubusercontent.com/fuckzahru/zahru-chat/refs/heads/main/index.html","desc":"a rly cool half handmade chat made by zahru","icon":"ZC","color":"black"},
+{"name":"BaSik (chat)","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/basic-chat.html","desc":"super light weight chat, no roles, no images, just text","icon":"BaSik","color":"blue"},
 {"name":"VUS AI Chat","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/Core-VUS-AI","desc":"VUS AI - Groq, blocked in many schools","icon":"AI","color":"violet"},
 {"name":"VUS Movies","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/VUS-Movies","desc":"a bunch of google drive movies and shows put into a large list","icon":"MVZ","color":"yellow"},
 {"name":"VUS Links","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/VUS-Links","desc":"Growing list of links, many may be blocked, but i wont remove them","icon":"Links","color":"blue"},
