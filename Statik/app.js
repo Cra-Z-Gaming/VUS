@@ -1,5 +1,5 @@
 // ===== Statik viewer (read-only + like / comment / report) =====
-// Posting lives in submit.html; approval lives in admin.html.
+// Posting lives in submit.html; approval lives in admin.html. All styling lives in style.css.
 const db = firebase.database();
 const auth = firebase.auth();
 
@@ -57,85 +57,41 @@ db.ref('meta/resetGen').on('value', (s) => {
 
 // ===== DOM =====
 const $ = (id) => document.getElementById(id);
-const searchInput = $('search-input'), postStage = $('post-stage'), loadingState = $('loading-state');
+const appEl = $('app'), searchInput = $('search-input'), postStage = $('post-stage'), loadingState = $('loading-state');
 const emptyState = $('empty-state'), endPage = $('end-page'), refreshBtn = $('refresh-btn');
-const sortSelect = $('sort-select'), skipViewedCheckbox = $('skip-viewed-checkbox');
+const sortGroup = $('sort-group'), skipViewedCheckbox = $('skip-viewed-checkbox');
+const sortSelect = { get value() { const c = sortGroup.querySelector('input:checked'); return c ? c.value : 'shuffle'; } };
+const filterVideoEl = $('filter-video'), filterImageEl = $('filter-image');
 const prevBtn = $('prev-btn'), nextBtn = $('next-btn'), postCounter = $('post-counter');
 const resetTimerEl = $('reset-timer'), totalCountEl = $('total-count'), toastEl = $('toast');
 const commentsList = $('comments-list'), commentsCount = $('comments-count');
 const commentForm = $('comment-form'), commentInput = $('comment-input'), commentCounter = $('comment-counter');
 const fullscreenOverlay = $('fullscreen-overlay'), fullscreenImg = $('fullscreen-img');
+const filtersBtn = $('filters-btn'), filtersPanel = $('filters-panel'), filtersDot = $('filters-dot');
 
-// ===== UI fixes (injected here so style.css doesn't need touching) =====
-const fixStyle = document.createElement('style');
-fixStyle.textContent = `
-:root{color-scheme:dark}
-*{scrollbar-width:thin;scrollbar-color:#3a3a3a transparent}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#new-post-btn{display:inline-block;text-decoration:none;white-space:nowrap}
-#dev-panel-btn,#dev-panel-modal,#post-modal{display:none!important}
-#review-btn{display:inline-block;text-decoration:none;white-space:nowrap;background:#1f1f1f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:9px 16px;font-weight:700;font-size:14px}
-#review-btn:hover{border-color:var(--accent)}
-.comments-panel{top:var(--topbar-h,53px)}
-.post-media img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;z-index:1}
-.post-media img.bg{object-fit:cover;filter:blur(28px) brightness(.4);transform:scale(1.15);z-index:0}
-.post-media .no-image-text{position:relative;z-index:1;color:var(--text-dim)}
-.expand-btn{z-index:2}
-.post-card.text-only .post-media{display:none}
-.post-card.text-only .post-info{max-width:680px;margin:0 auto;justify-content:center}
-.post-card.text-only .title{font-size:32px;line-height:1.2}
-.post-card.text-only .desc{flex:0 1 auto;max-height:50vh;font-size:17px;line-height:1.55}
-.post-info .title,.post-info .desc,.comment .c-text{overflow-wrap:anywhere}
-.chip{position:relative;display:inline-flex;align-items:center;cursor:pointer;user-select:none;flex-shrink:0}
-.chip input{position:absolute;opacity:0;width:0;height:0;pointer-events:none}
-.chip>span,button.chip{padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:#1f1f1f;color:var(--text-dim);font-family:inherit;font-size:13px;font-weight:600;line-height:1;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
-.chip:hover>span,button.chip:hover{border-color:var(--accent);color:var(--text)}
-.chip input:checked+span,button.chip.on{background:var(--accent);border-color:var(--accent);color:#06172b}
-.chip input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
-.sort-select{appearance:none;-webkit-appearance:none;padding:8px 32px 8px 14px;border-radius:999px;font-weight:600;line-height:1;background:#1f1f1f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239a9a9a' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 13px center}
-.sort-select:hover{border-color:var(--accent)}
-.post-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;background:#000}
-.submit-note{background:rgba(77,163,255,.12);border:1px solid var(--accent);color:#cfe6ff;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.4}
-@media (max-width:1200px) and (min-width:901px){.post-stage{padding:24px 20px 24px 70px}.post-card{gap:18px}.post-media{flex-basis:55%}}
-@media (max-width:900px){
-.topbar{padding:8px 10px;gap:8px}
-.search-wrap{order:10;flex:1 1 100%;max-width:none}
-.reset-timer,.total-count{font-size:11px}
-.viewer{margin-bottom:36vh}
-.comments-panel{top:auto;height:36vh}
-.post-stage{padding:12px 12px 12px 56px}
-.post-card{gap:12px}
-.post-info .title{font-size:20px}
-.post-card.text-only .title{font-size:24px}
-input,select,textarea{font-size:16px!important}
-}`;
-document.head.appendChild(fixStyle);
-emptyState.querySelector('p').textContent = 'No posts yet. Submit one with ＋ New Post.';
+const icon = (name) => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const hueOf = (s) => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
+const avatar = (name) => `<span class="avatar" style="--h:${hueOf(name)}">${icon('user')}</span>`;
+const setShape = (reel, w, h) => { if (w > 0 && h > 0) reel.style.setProperty('--ar', Math.max(0.5625, Math.min(1.35, w / h)).toFixed(4)); };
 
-const topbarEl = document.querySelector('.topbar');
-const syncTopbar = () => document.documentElement.style.setProperty('--topbar-h', topbarEl.offsetHeight + 'px');
-syncTopbar();
-if (window.ResizeObserver) new ResizeObserver(syncTopbar).observe(topbarEl); else window.addEventListener('resize', syncTopbar);
+emptyState.querySelector('p').textContent = 'No posts yet. Share one with New Post.';
 
-// ===== Type filters (Video / Image), mute, nicer toggles =====
-// Video is on by default, Image is off. Both off = show everything (including text-only posts).
-function makeChip(id, label, checked) {
-  const l = document.createElement('label'), i = document.createElement('input'), t = document.createElement('span');
-  l.className = 'chip'; i.type = 'checkbox'; i.id = id; i.checked = checked; t.textContent = label;
-  l.append(i, t);
-  return { label: l, input: i };
+// ===== Filters (one popover holds order, type, and skip viewed) =====
+function setFilters(open) {
+  filtersPanel.classList.toggle('hidden', !open);
+  filtersBtn.setAttribute('aria-expanded', String(open));
 }
-const vChip = makeChip('filter-video', '🎬 Video', true);
-const iChip = makeChip('filter-image', '🖼️ Image', false);
-const filterVideoEl = vChip.input, filterImageEl = iChip.input;
-const skipLabel = skipViewedCheckbox.closest('label');
-const skipText = document.createElement('span');
-skipText.textContent = 'Skip viewed';
-skipLabel.className = 'chip';
-skipLabel.textContent = '';
-skipLabel.append(skipViewedCheckbox, skipText);
-sortSelect.after(vChip.label, iChip.label);
+filtersBtn.addEventListener('click', (e) => { e.stopPropagation(); setFilters(filtersPanel.classList.contains('hidden')); });
+document.addEventListener('click', (e) => {
+  if (!filtersPanel.classList.contains('hidden') && !filtersPanel.contains(e.target)) setFilters(false);
+});
+// A small dot on the Filters button shows when anything differs from the defaults.
+function markFilters() {
+  const changed = sortSelect.value !== 'shuffle' || !filterVideoEl.checked || filterImageEl.checked || skipViewedCheckbox.checked;
+  filtersDot.classList.toggle('hidden', !changed);
+}
 
+// Video is on by default, Image is off. Both off = show everything (including text-only posts).
 const typeOk = (p) => {
   const wv = filterVideoEl.checked, wi = filterImageEl.checked;
   if (!wv && !wi) return true;
@@ -156,33 +112,59 @@ function checkFallback() {
     fallbackPending = false;
     if (filtersTouched || !noVideosYet() || filterImageEl.checked) { renderCurrentPost(); return; }
     filterImageEl.checked = true;
+    markFilters();
     showToast('No videos yet, so images are showing too.');
     rebuildVisiblePosts({ resetIndex: true, forceReshuffle: true });
   }, GRACE_MS);
 }
-const onTypeFilter = () => { filtersTouched = true; cancelFallback(); rebuildVisiblePosts({ resetIndex: true, forceReshuffle: true }); };
+const onTypeFilter = () => { filtersTouched = true; cancelFallback(); markFilters(); rebuildVisiblePosts({ resetIndex: true, forceReshuffle: true }); };
 filterVideoEl.addEventListener('change', onTypeFilter);
 filterImageEl.addEventListener('change', onTypeFilter);
 
 const typeState = document.createElement('div');
-typeState.className = 'empty-state hidden';
-typeState.innerHTML = '<div class="state-icon">◌</div><p></p>';
+typeState.className = 'state hidden';
+typeState.innerHTML = `<div class="state-icon">${icon('image')}</div><p></p>`;
 emptyState.after(typeState);
 
 // Mute: every visit starts muted, nothing is remembered.
 let isMuted = true;
-const muteBtn = document.createElement('button');
-muteBtn.type = 'button'; muteBtn.id = 'mute-btn'; muteBtn.className = 'chip';
+function paintMute() {
+  const b = postStage.querySelector('.mute-btn');
+  if (!b) return;
+  b.innerHTML = icon(isMuted ? 'mute' : 'volume');
+  b.title = isMuted ? 'Unmute' : 'Mute';
+  b.setAttribute('aria-label', b.title);
+  b.setAttribute('aria-pressed', String(isMuted));
+}
 function setMuted(m, apply = true) {
   isMuted = m;
-  muteBtn.classList.toggle('on', m);
-  muteBtn.textContent = m ? '🔇 Muted' : '🔊 Sound on';
-  muteBtn.setAttribute('aria-pressed', String(m));
+  paintMute();
   if (apply) { const v = postStage.querySelector('video'); if (v) v.muted = m; }
 }
-setMuted(true, false);
-muteBtn.addEventListener('click', () => setMuted(!isMuted));
-skipLabel.after(muteBtn);
+
+// ===== Comments: a side panel on desktop, a bottom sheet on phones =====
+// Hide them once and they stay hidden for the next posts (and the next visit). On phones the sheet starts
+// closed for every post, like Instagram.
+const COMMENTS_KEY = 'statik_comments_hidden';
+const mobileMq = window.matchMedia('(max-width: 800px)');
+let commentsHidden = ls.get(COMMENTS_KEY) === '1';
+let sheetOpen = false;
+const commentsOpen = () => (mobileMq.matches ? sheetOpen : !commentsHidden);
+function applyComments() {
+  appEl.classList.toggle('comments-hidden', !mobileMq.matches && commentsHidden);
+  appEl.classList.toggle('sheet-open', mobileMq.matches && sheetOpen);
+  const b = $('post-comment-btn');
+  if (b) b.setAttribute('aria-pressed', String(commentsOpen()));
+}
+function setComments(open) {
+  if (mobileMq.matches) sheetOpen = open;
+  else { commentsHidden = !open; ls.set(COMMENTS_KEY, commentsHidden ? '1' : '0'); }
+  applyComments();
+}
+$('comments-close').addEventListener('click', () => setComments(false));
+$('sheet-backdrop').addEventListener('click', () => setComments(false));
+if (mobileMq.addEventListener) mobileMq.addEventListener('change', applyComments); else mobileMq.addListener(applyComments);
+applyComments();
 
 // Videos live in the database as base64 chunks (videos/<postId>); rebuild them into a playable file.
 const videoCache = new Map();
@@ -250,26 +232,57 @@ function getVideoUrl(id) {
   pr.then(done, done);
   return pr;
 }
-function showVideo(post, media) {
-  const msg = media.querySelector('.no-image-text');
-  media.classList.add('no-image');
-  msg.textContent = 'Loading video…';
+
+// Tap the video to pause, drag the thin bar to seek, mute button in the corner.
+function showVideo(post, reel) {
+  const media = reel.querySelector('.media');
+  const msg = media.querySelector('.media-msg');
   // Tiny delay so flicking quickly past a post doesn't download its whole video.
   videoTimer = setTimeout(() => {
     getVideoUrl(post.id).then((url) => {
-      if (currentId !== post.id) return;
+      if (currentId !== post.id || !reel.isConnected) return;
       const v = document.createElement('video');
-      v.controls = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+      v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
       v.muted = isMuted; v.src = url;
       v.addEventListener('volumechange', () => { if (v.muted !== isMuted) setMuted(v.muted, false); });
+      v.addEventListener('loadedmetadata', () => setShape(reel, v.videoWidth, v.videoHeight));
+      v.addEventListener('play', () => reel.classList.remove('paused'));
+      v.addEventListener('pause', () => reel.classList.add('paused'));
+
+      const bar = reel.querySelector('.bar'), fill = bar.querySelector('i');
+      v.addEventListener('timeupdate', () => {
+        const d = v.duration;
+        fill.style.width = (isFinite(d) && d > 0 ? (v.currentTime / d) * 100 : 0) + '%';
+      });
+      const seek = (e) => {
+        const d = v.duration;
+        if (!isFinite(d) || d <= 0) return;
+        const r = bar.getBoundingClientRect();
+        v.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d;
+      };
+      bar.onpointerdown = (e) => { bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); seek(e); };
+      bar.onpointermove = (e) => { if (bar.classList.contains('drag')) seek(e); };
+      bar.onpointerup = bar.onpointercancel = () => bar.classList.remove('drag');
+
       media.textContent = '';
       media.append(v);
+      media.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause());
+      bar.classList.remove('hidden');
       preloadAhead();
       const pr = v.play();
       if (pr && pr.catch) pr.catch(() => { v.muted = true; setMuted(true, false); v.play().catch(() => {}); });
     }).catch(() => { if (currentId === post.id) msg.textContent = 'Could not load this video.'; });
   }, videoCache.has(post.id) ? 0 : 400);
 }
+function expandVideo(v) {
+  const f = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen;
+  if (f) { try { f.call(v); } catch (e) {} }
+}
+// The custom controls hide in fullscreen, so give the video its own while it's there.
+document.addEventListener('fullscreenchange', () => {
+  const v = postStage.querySelector('video');
+  if (v) v.controls = document.fullscreenElement === v;
+});
 
 // ===== Background posting: the form keeps working while hidden, a small pill shows progress =====
 // Browsers can't split bandwidth 50/50, so instead we pause our own preloading while a post is uploading.
@@ -277,17 +290,15 @@ let bgPosting = false, pillEl = null, pillCancel = null;
 function showPill(label, frac, done) {
   if (!pillEl) {
     pillEl = document.createElement('div');
-    pillEl.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:250;width:min(300px,calc(100vw - 32px));background:#161616;border:1px solid var(--border);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.5)';
-    pillEl.innerHTML = '<div style="display:flex;align-items:center;gap:10px"><span style="flex:1"></span><button type="button" style="background:#2a2a2a;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer">Cancel</button></div><div style="height:6px;border-radius:99px;background:#2a2a2a;overflow:hidden;margin-top:8px"><i style="display:block;height:100%;width:0;background:var(--accent);transition:width .2s"></i></div>';
+    pillEl.className = 'pill';
+    pillEl.innerHTML = '<div class="pill-row"><span></span><button type="button">Cancel</button></div><div class="pill-track"><i></i></div>';
     pillEl.querySelector('button').onclick = (e) => { e.stopPropagation(); if (pillCancel) pillCancel(); };
     document.body.appendChild(pillEl);
   }
   clearTimeout(pillEl._t);
-  pillEl.style.borderColor = done ? '#4dff9a' : 'var(--border)';
-  pillEl.style.cursor = done ? 'pointer' : '';
+  pillEl.classList.toggle('done', !!done);
   pillEl.onclick = done ? hidePill : null;
-  pillEl.querySelector('span').textContent = (done ? '' : '⬆ ') + (label || 'Posting…');
-  pillEl.querySelector('button').style.display = done ? 'none' : '';
+  pillEl.querySelector('span').textContent = label || 'Posting…';
   pillEl.querySelector('i').style.width = Math.round(Math.max(0, Math.min(1, frac || 0)) * 100) + '%';
   if (done) pillEl._t = setTimeout(hidePill, 12000);
 }
@@ -304,22 +315,20 @@ function openSubmitWindow(e) {
   if (document.getElementById('submit-overlay')) return;
   const ov = document.createElement('div');
   ov.id = 'submit-overlay';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.className = 'submit-overlay';
   const close = document.createElement('button');
-  close.textContent = '✕';
+  close.type = 'button';
+  close.className = 'submit-close';
   close.setAttribute('aria-label', 'Close');
-  close.style.cssText = 'position:fixed;top:14px;right:18px;z-index:151;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-size:18px;cursor:pointer';
+  close.innerHTML = icon('x');
   const frame = document.createElement('iframe');
-  frame.style.cssText = 'width:100%;height:min(82vh,700px);border:0;border-radius:12px;background:#0e0e0e';
+  frame.className = 'submit-frame';
+  frame.title = 'New post';
   const wrap = document.createElement('div');
-  wrap.style.cssText = 'width:min(520px,100%);display:flex;flex-direction:column;gap:10px';
-  const note = document.createElement('div');
-  note.className = 'submit-note';
-  note.textContent = 'ℹ️ Heads up: posts are reviewed by admins and can take up to 3 days to be published.';
-  wrap.append(note, frame);
+  wrap.className = 'submit-box';
+  wrap.append(frame);
   ov.append(wrap, close);
   document.body.appendChild(ov);
-  const ovCss = ov.style.cssText;
   let formBusy = false;
   const forceShut = () => { window.removeEventListener('message', onMsg); hidePill(); bgPosting = false; ov.remove(); };
   const shut = () => {
@@ -331,15 +340,14 @@ function openSubmitWindow(e) {
     if (ev.source !== frame.contentWindow || !d || typeof d !== 'object') return;
     if (d.type === 'statik-busy') formBusy = !!d.busy;
     else if (d.type === 'statik-background') {
-      bgPosting = true; ov.id = 'submit-overlay-bg';
-      ov.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1';
+      bgPosting = true; ov.id = 'submit-overlay-bg'; ov.classList.add('bg');
       close.style.display = 'none';
       pillCancel = () => { try { frame.contentWindow.postMessage({ type: 'statik-cancel' }, '*'); } catch (e) {} setTimeout(() => { forceShut(); showToast('Posting cancelled.'); }, 700); };
       showPill('Posting your video…', 0);
     } else if (d.type === 'statik-progress' && bgPosting) showPill(d.label, d.frac);
-    else if (d.type === 'statik-done') { forceShut(); showPill('✅ Submitted! Your post is waiting for admin review. This can take up to 3 days, no need to do anything else. (tap to close)', 1, true); }
+    else if (d.type === 'statik-done') { forceShut(); showPill('Submitted! Your post is waiting for admin review. This can take up to 3 days, no need to do anything else. (tap to close)', 1, true); }
     else if (d.type === 'statik-error') {
-      bgPosting = false; hidePill(); ov.id = 'submit-overlay'; ov.style.cssText = ovCss; close.style.display = '';
+      bgPosting = false; hidePill(); ov.id = 'submit-overlay'; ov.classList.remove('bg'); close.style.display = '';
       showToast(d.message || 'Posting failed. Your video is still in the form, try again.');
     }
   };
@@ -351,20 +359,13 @@ function openSubmitWindow(e) {
     .then((html) => { frame.srcdoc = html; })
     .catch((err) => { shut(); showToast('Could not load the post form: ' + err.message); });
 }
-if (newPostEl) newPostEl.addEventListener('click', openSubmitWindow);
+newPostEl.addEventListener('click', openSubmitWindow);
 
-// "Review" button: opens the admin page in a new tab. Anyone can click it, but only
+// "Review" opens the admin page in a new tab. Anyone can click it, but only
 // Google accounts listed under /admins in the database can do anything there.
 const ADMIN_URL = 'https://cra-z-gaming.github.io/VUS/Statik/admin.html'; // swap for your Vercel link if you prefer
-if (newPostEl) {
-  const reviewEl = document.createElement('a');
-  reviewEl.id = 'review-btn';
-  reviewEl.textContent = 'Review';
-  reviewEl.href = ADMIN_URL;
-  reviewEl.target = '_blank';
-  reviewEl.rel = 'noopener';
-  newPostEl.after(reviewEl);
-}
+$('review-btn').href = ADMIN_URL;
+document.querySelectorAll('.review-link').forEach((a) => { a.href = ADMIN_URL; });
 
 // ===== State =====
 let allPosts = [], visiblePosts = [], currentIndex = 0, currentId = null;
@@ -429,13 +430,13 @@ function startPosts() {
   });
 }
 
-// Search text + the Video/Image chips. These don't depend on what you've watched.
+// Search text + the Videos/Images switches. These don't depend on what you've watched.
 function passesStatic(p, q) {
   return (!q || (p.title || '').toLowerCase().includes(q)) && typeOk(p);
 }
 
 // Shuffle keeps one running "deck": the posts you've already passed (so Previous always works) followed by the
-// ones coming up. It's only rebuilt when you ask for it (Refresh, sort, Video/Image chips), never behind your back.
+// ones coming up. It's only rebuilt when you ask for it (Refresh, sort, the Videos/Images switches), never behind your back.
 function buildShuffle(base, resetIndex, forceReshuffle, q, skip) {
   const byId = {};
   allPosts.forEach((p) => { byId[p.id] = p; });
@@ -520,8 +521,8 @@ function rebuildVisiblePosts({ resetIndex = false, forceReshuffle = false } = {}
 }
 
 searchInput.addEventListener('input', () => rebuildVisiblePosts({ resetIndex: true }));
-sortSelect.addEventListener('change', () => rebuildVisiblePosts({ resetIndex: true, forceReshuffle: true }));
-skipViewedCheckbox.addEventListener('change', () => rebuildVisiblePosts({ resetIndex: true }));
+sortGroup.addEventListener('change', () => { markFilters(); rebuildVisiblePosts({ resetIndex: true, forceReshuffle: true }); });
+skipViewedCheckbox.addEventListener('change', () => { markFilters(); rebuildVisiblePosts({ resetIndex: true }); });
 function doRefresh() {
   refreshBtn.classList.add('spinning');
   setTimeout(() => refreshBtn.classList.remove('spinning'), 600);
@@ -530,13 +531,25 @@ function doRefresh() {
 refreshBtn.addEventListener('click', doRefresh);
 $('end-page-refresh-btn').addEventListener('click', doRefresh);
 
+// Phones: search lives behind the magnifier and takes over the top bar while it's open.
+function closeSearch() {
+  appEl.classList.remove('searching');
+  if (searchInput.value) { searchInput.value = ''; rebuildVisiblePosts({ resetIndex: true }); }
+}
+$('search-open').addEventListener('click', () => { appEl.classList.add('searching'); searchInput.focus(); });
+$('search-close').addEventListener('click', closeSearch);
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') searchInput.blur();
+  if (e.key === 'Escape') { if (mobileMq.matches) closeSearch(); else if (searchInput.value) { searchInput.value = ''; rebuildVisiblePosts({ resetIndex: true }); } searchInput.blur(); }
+});
+
 // ===== Reset timer =====
 let nextResetTime = null;
 db.ref('meta/nextReset').on('value', (s) => { nextResetTime = s.val(); updateResetTimer(); });
 function updateResetTimer() {
   if (!nextResetTime) { resetTimerEl.textContent = ''; return; }
   const rem = nextResetTime - Date.now();
-  if (rem <= 0) { resetTimerEl.textContent = 'Reset due — 0d 0h'; resetTimerEl.classList.add('due'); return; }
+  if (rem <= 0) { resetTimerEl.textContent = 'Reset due'; resetTimerEl.classList.add('due'); return; }
   resetTimerEl.classList.remove('due');
   const th = Math.floor(rem / 3600000);
   resetTimerEl.textContent = `Next reset: ${Math.floor(th / 24)}d ${th % 24}h`;
@@ -549,6 +562,7 @@ function goTo(index) {
   if (index < 0 || index >= visiblePosts.length) return;
   currentIndex = index;
   currentId = visiblePosts[index].id;
+  if (sheetOpen) { sheetOpen = false; applyComments(); } // phones: the sheet closes when you move on
   topUpShuffle(); // shuffle: keep a few posts dealt ahead. Nothing ever reshuffles under you.
   renderCurrentPost();
 }
@@ -556,14 +570,23 @@ prevBtn.addEventListener('click', () => goTo(currentIndex - 1));
 nextBtn.addEventListener('click', () => goTo(currentIndex + 1));
 document.addEventListener('keydown', (e) => {
   if (!fullscreenOverlay.classList.contains('hidden')) { if (e.key === 'Escape') closeFullscreen(); return; }
+  if (e.key === 'Escape') {
+    if (!filtersPanel.classList.contains('hidden')) setFilters(false);
+    else if (mobileMq.matches && sheetOpen) setComments(false);
+    return;
+  }
   const tag = document.activeElement.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
   if (e.key === 'ArrowUp') { e.preventDefault(); goTo(currentIndex - 1); }
   if (e.key === 'ArrowDown') { e.preventDefault(); goTo(currentIndex + 1); }
+  if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A') {
+    const v = postStage.querySelector('video');
+    if (v) { e.preventDefault(); if (v.paused) v.play().catch(() => {}); else v.pause(); }
+  }
 });
-$('viewer').addEventListener('wheel', (e) => {
+$('stage-col').addEventListener('wheel', (e) => {
   if (e.ctrlKey) return; // browser zoom
-  const d = e.target.closest && e.target.closest('.desc');
+  const d = e.target.closest && e.target.closest('.desc.open, .reel.text .desc');
   if (d && d.scrollHeight > d.clientHeight) return; // long description scrolls instead of navigating
   e.preventDefault();
   if (navLock || Math.abs(e.deltaY) < 20) return;
@@ -572,8 +595,9 @@ $('viewer').addEventListener('wheel', (e) => {
   goTo(currentIndex + (e.deltaY > 0 ? 1 : -1));
 }, { passive: false });
 
+// Swipe up or down to move between posts.
 let touchY = null;
-postStage.addEventListener('touchstart', (e) => { touchY = e.target.closest('.desc') ? null : e.touches[0].clientY; }, { passive: true });
+postStage.addEventListener('touchstart', (e) => { touchY = e.target.closest('.desc.open, .reel.text .desc, .bar') ? null : e.touches[0].clientY; }, { passive: true });
 postStage.addEventListener('touchend', (e) => {
   if (touchY == null) return;
   const d = touchY - e.changedTouches[0].clientY;
@@ -613,9 +637,9 @@ function renderCurrentPost() {
     const typeBlocked = allPosts.length > 0 && !allPosts.some(typeOk);
     if (typeBlocked) {
       const wv = filterVideoEl.checked, wi = filterImageEl.checked;
-      typeState.querySelector('p').textContent = wv && !wi ? 'No video posts yet. Turn on Image to see image posts.'
-        : wi && !wv ? 'No image posts yet. Turn on Video to see video posts.'
-        : 'No video or image posts yet. Turn both off to see text posts.';
+      typeState.querySelector('p').textContent = wv && !wi ? 'No video posts yet. Turn on Images in Filters to see pictures.'
+        : wi && !wv ? 'No image posts yet. Turn on Videos in Filters to see videos.'
+        : 'No video or image posts yet. Turn both off in Filters to see text posts.';
     }
     if (typeBlocked && fallbackPending) {
       loadingState.querySelector('p').textContent = 'Looking for videos…';
@@ -633,6 +657,7 @@ function renderCurrentPost() {
   const post = visiblePosts[currentIndex];
   const hasImg = !!(post.hasImage || post.imageData);
   const hasVid = !!post.hasVideo;
+  const hasMedia = hasImg || hasVid;
   markViewed(post.id);
   // Shuffle is an endless deck, so it shows how far you've come; the sorted views show position / total.
   postCounter.textContent = sortSelect.value === 'shuffle' ? `#${currentIndex + 1}` : `${currentIndex + 1} / ${visiblePosts.length}`;
@@ -640,35 +665,58 @@ function renderCurrentPost() {
   nextBtn.disabled = currentIndex === visiblePosts.length - 1;
 
   const card = document.createElement('div');
-  card.className = `post-card${(hasImg || hasVid) ? '' : ' text-only'}`;
+  card.className = 'post-card';
   card.innerHTML = `
-    ${(hasImg || hasVid) ? '<div class="post-media"><div class="no-image-text">Loading…</div></div>' : ''}
-    <div class="post-info">
-      <div class="author">${escapeHtml(post.authorName || 'Anonymous')}</div>
-      <div class="title">${escapeHtml(post.title)}</div>
-      <div class="desc">${escapeHtml(post.description)}</div>
-      <div class="timestamp">${post.createdAt ? new Date(post.createdAt).toLocaleString() : ''}</div>
-      <div class="like-row">
-        <button class="like-btn" id="post-like-btn">♡ <span id="post-like-count">0</span></button>
-        <button class="report-btn" id="post-report-btn">🚩 Report</button>
+    <div class="reel${hasMedia ? '' : ' text'}" style="--h:${hueOf(post.id)}${hasMedia ? '' : ';--ar:0.8'}">
+      ${hasMedia ? `<div class="media${hasVid ? '' : ' zoom'}"><div class="media-msg"><div class="loading-spinner"></div><span>Loading…</span></div></div>
+      <div class="tools">
+        ${hasVid ? '<button class="tool mute-btn" type="button"></button>' : ''}
+        <button class="tool expand-btn" type="button" aria-label="Fullscreen" title="Fullscreen">${icon('expand')}</button>
+      </div>` : ''}
+      ${hasVid ? `<div class="bigplay"><span><svg class="ic fill" aria-hidden="true"><use href="#i-play"/></svg></span></div>` : ''}
+      <div class="meta">
+        <div class="byline">${avatar(post.authorName)}<b>${escapeHtml(post.authorName || 'Anonymous')}</b>${post.createdAt ? `<span class="when">${escapeHtml(timeAgo(post.createdAt))}</span>` : ''}</div>
+        <div class="title">${escapeHtml(post.title)}</div>
+        <div class="desc">${escapeHtml(post.description)}</div>
+        <button class="more hidden" type="button">more</button>
       </div>
+      ${hasVid ? '<div class="bar hidden"><i></i></div>' : ''}
+    </div>
+    <div class="rail">
+      <button class="rail-btn" id="post-like-btn" type="button" aria-label="Like" aria-pressed="false">${icon('heart')}<span id="post-like-count">0</span></button>
+      <button class="rail-btn" id="post-comment-btn" type="button" aria-label="Comments" title="Comments">${icon('comment')}<span id="post-comment-count">0</span></button>
+      <button class="rail-btn" id="post-report-btn" type="button" aria-label="Report" title="Report">${icon('flag')}</button>
     </div>`;
   postStage.appendChild(card);
 
-  if (hasVid) showVideo(post, card.querySelector('.post-media'));
+  const reel = card.querySelector('.reel'), expandBtn = card.querySelector('.expand-btn');
+  const desc = card.querySelector('.desc'), more = card.querySelector('.more');
+  const fitMore = () => more.classList.toggle('hidden', !desc.classList.contains('open') && desc.scrollHeight <= desc.clientHeight + 1);
+  more.addEventListener('click', () => { more.textContent = desc.classList.toggle('open') ? 'less' : 'more'; fitMore(); });
+  if (window.ResizeObserver) new ResizeObserver(fitMore).observe(desc); else fitMore();
+
+  card.querySelector('#post-comment-btn').addEventListener('click', () => setComments(!commentsOpen()));
+  applyComments();
+
+  if (hasVid) {
+    card.querySelector('.mute-btn').addEventListener('click', () => setMuted(!isMuted));
+    paintMute();
+    expandBtn.addEventListener('click', () => { const v = reel.querySelector('video'); if (v) expandVideo(v); });
+    showVideo(post, reel);
+  }
   if (hasImg && !hasVid) {
-    const media = card.querySelector('.post-media');
+    const media = reel.querySelector('.media');
     getImage(post).then((data) => {
-      if (currentId !== post.id) return;
-      if (!data) { media.remove(); card.classList.add('text-only'); preloadAhead(); return; }
+      if (currentId !== post.id || !card.isConnected) return;
+      if (!data) { media.remove(); expandBtn.remove(); reel.classList.add('text'); reel.style.setProperty('--ar', '0.8'); preloadAhead(); return; }
       // Built via DOM properties (never innerHTML) so image data can't inject markup.
-      const bg = new Image(), fg = new Image(), btn = document.createElement('button');
+      const bg = new Image(), fg = new Image();
       bg.className = 'bg'; fg.className = 'fg'; bg.alt = fg.alt = '';
+      fg.onload = () => setShape(reel, fg.naturalWidth, fg.naturalHeight);
       bg.src = fg.src = data;
-      btn.className = 'expand-btn'; btn.textContent = '⛶ Fullscreen';
       media.textContent = '';
-      media.append(bg, fg, btn);
-      media.onclick = () => openFullscreen(data);
+      media.append(bg, fg);
+      media.onclick = expandBtn.onclick = () => openFullscreen(data);
       preloadAhead();
     });
   }
@@ -679,7 +727,7 @@ function renderCurrentPost() {
   });
 
   const reportBtn = card.querySelector('#post-report-btn');
-  const markReported = () => { reportBtn.disabled = true; reportBtn.classList.add('reported'); reportBtn.textContent = '🚩 Reported'; };
+  const markReported = () => { reportBtn.disabled = true; reportBtn.classList.add('reported'); reportBtn.title = 'Reported'; reportBtn.setAttribute('aria-label', 'Reported'); };
   db.ref(`reports/${post.id}/${MY_UID}`).once('value').then(s => { if (s.val() && currentId === post.id) markReported(); }).catch(() => {});
   reportBtn.addEventListener('click', () => {
     db.ref(`reports/${post.id}/${MY_UID}`).set(true)
@@ -719,7 +767,8 @@ function updateLikeUI() {
   if (!btn) return;
   const liked = !!cData.likes[MY_UID];
   btn.classList.toggle('liked', liked);
-  btn.innerHTML = `${liked ? '♥' : '♡'} <span id="post-like-count">${Object.keys(cData.likes).length}</span>`;
+  btn.innerHTML = `${icon('heart')}<span id="post-like-count">${Object.keys(cData.likes).length}</span>`;
+  btn.setAttribute('aria-pressed', String(liked));
 }
 
 let replyTo = null; // id of the comment whose reply box is open
@@ -727,11 +776,13 @@ let replyTo = null; // id of the comment whose reply box is open
 function itemHtml(x, id, isTop) {
   const likes = cData.clikes[id] || {};
   const liked = !!likes[MY_UID];
-  const sid = escapeHtml(id);
-  return `<div><span class="c-author">${escapeHtml(x.authorName)}</span><span class="c-text">${escapeHtml(x.text)}</span></div>
-    <div class="c-meta"><span class="c-time">${x.createdAt ? timeAgo(x.createdAt) : 'now'}</span>
-      <button class="c-like-btn ${liked ? 'liked' : ''}" data-like="${sid}">${liked ? '♥' : '♡'} ${Object.keys(likes).length}</button>
-      ${isTop ? `<button class="c-reply-btn" data-reply="${sid}">Reply</button>` : ''}</div>`;
+  const sid = escapeHtml(id), n = Object.keys(likes).length;
+  return `${avatar(x.authorName)}
+    <div class="c-body">
+      <div class="c-line"><span class="c-author">${escapeHtml(x.authorName)}</span><span class="c-text">${escapeHtml(x.text)}</span></div>
+      <div class="c-meta"><span>${x.createdAt ? timeAgo(x.createdAt) : 'now'}</span>${isTop ? `<button type="button" data-reply="${sid}">Reply</button>` : ''}</div>
+    </div>
+    <button type="button" class="c-like${liked ? ' liked' : ''}" data-like="${sid}" aria-label="Like comment" aria-pressed="${liked}">${icon('heart')}${n ? `<span>${n}</span>` : ''}</button>`;
 }
 
 function renderComments() {
@@ -740,14 +791,16 @@ function renderComments() {
   const draft = old && old.form.dataset.cid === replyTo ? { v: old.value, focus: document.activeElement === old } : null;
 
   const list = Object.entries(cData.comments).map(([id, c]) => ({ id, ...c })).sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
-  commentsCount.textContent = list.length ? `(${list.length})` : '';
-  if (!list.length) { commentsList.innerHTML = '<p style="color:#9a9a9a;font-size:13px;">No comments yet.</p>'; return; }
+  commentsCount.textContent = list.length || '';
+  const badge = $('post-comment-count');
+  if (badge) badge.textContent = list.length;
+  if (!list.length) { commentsList.innerHTML = '<div class="no-comments"><b>No comments yet</b>Start the conversation.</div>'; return; }
   commentsList.innerHTML = list.map((c) => {
     const reps = Object.entries(cData.replies[c.id] || {}).map(([id, r]) => ({ id, ...r })).sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
     const form = replyTo === c.id
-      ? `<form class="reply-form" data-cid="${escapeHtml(c.id)}"><input type="text" placeholder="Reply as ${MY_NAME}..." maxlength="500" required><button type="submit">Send</button></form>` : '';
-    return `<div class="comment">${itemHtml(c, c.id, true)}
-      <div class="replies">${reps.map(r => `<div class="comment">${itemHtml(r, r.id, false)}</div>`).join('')}</div>${form}</div>`;
+      ? `<form class="reply-form" data-cid="${escapeHtml(c.id)}"><input type="text" placeholder="Reply as ${MY_NAME}…" maxlength="500" required><button type="submit">Send</button></form>` : '';
+    return `<div class="thread"><div class="comment">${itemHtml(c, c.id, true)}</div>
+      ${reps.length ? `<div class="replies">${reps.map(r => `<div class="comment">${itemHtml(r, r.id, false)}</div>`).join('')}</div>` : ''}${form}</div>`;
   }).join('');
 
   const inp = commentsList.querySelector('.reply-form input');
@@ -787,6 +840,12 @@ commentsList.addEventListener('submit', async (e) => {
   } catch (err) { showToast('Could not reply.'); }
 });
 
+function resetCommentBox() {
+  commentInput.value = '';
+  commentCounter.textContent = '0/500';
+  commentCounter.classList.add('hidden');
+  commentForm.classList.remove('has-text');
+}
 commentForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = commentInput.value.trim();
@@ -798,11 +857,15 @@ commentForm.addEventListener('submit', async (e) => {
       authorName: MY_NAME, text, uid: MY_UID, createdAt: firebase.database.ServerValue.TIMESTAMP
     });
     lastAction.comment = Date.now();
-    commentInput.value = '';
-    commentCounter.textContent = '0/500';
+    resetCommentBox();
   } catch (err) { showToast('Could not comment.'); }
 });
-commentInput.addEventListener('input', () => { commentCounter.textContent = `${commentInput.value.length}/500`; });
+commentInput.addEventListener('input', () => {
+  const n = commentInput.value.length;
+  commentCounter.textContent = `${n}/500`;
+  commentCounter.classList.toggle('hidden', n < 400);
+  commentForm.classList.toggle('has-text', commentInput.value.trim().length > 0);
+});
 
 // ===== Fullscreen =====
 function openFullscreen(src) { fullscreenImg.src = src; fullscreenOverlay.classList.remove('hidden'); }

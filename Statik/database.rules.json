@@ -51,27 +51,9 @@
         "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
         "description": { ".validate": "newData.isString() && newData.val().length <= 1000" },
         "imageData": { ".validate": "newData.isString() && newData.val().length < 2900000 && newData.val().beginsWith('data:image/jpeg;base64,')" },
-        "hasVideo": { ".validate": "newData.val() === true && (root.child('videos').child($id).child('owner').val() === auth.uid || root.child('submissionVideos').child($id).child('owner').val() === auth.uid)" },
+        "hasVideo": { ".validate": "newData.val() === true && root.child('videos').child($id).child('owner').val() === auth.uid" },
         "authorUid": { ".validate": "newData.val() === auth.uid" },
         "createdAt": { ".validate": "newData.val() === now" },
-        "$other": { ".validate": false }
-      }
-    },
-
-    "submissionVideos": {
-      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
-      "$id": {
-        ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('owner').val() === auth.uid && $id.matches(/^[-A-Za-z0-9_]{1,40}$/)) || (data.exists() && !newData.exists() && data.child('owner').val() === auth.uid) || root.child('admins').child(auth.uid).val() === true)",
-        "owner": { ".validate": "newData.val() === auth.uid" },
-        "mime": { ".validate": "newData.isString() && (newData.val() === 'video/webm' || newData.val() === 'video/mp4')" },
-        "n": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 160" },
-        "dur": { ".validate": "newData.isNumber() && newData.val() <= 121" },
-        "chunks": {
-          "$k": {
-            ".write": "auth != null && !data.exists() && newData.exists() && root.child('submissionVideos').child($id).child('owner').val() === auth.uid",
-            ".validate": "$k.matches(/^([0-9]|[1-9][0-9]|1[0-5][0-9])$/) && newData.isString() && newData.val().length <= 250000"
-          }
-        },
         "$other": { ".validate": false }
       }
     },

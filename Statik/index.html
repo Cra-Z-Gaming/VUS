@@ -2,133 +2,154 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
 <title>Statik</title>
 <style>
   /* style.css is fetched by the loader further down, so without this the page flashes unstyled (every hidden
      modal visible) until it arrives. The loader adds .css-ready once the styles are in. */
-  html { background: #0e0e0e; }
+  html { background: #000; }
   .hidden { display: none !important; }
   html:not(.css-ready) body { visibility: hidden; }
 </style>
 </head>
 <body>
 
-  <!-- ===== TOP BAR ===== -->
-  <header class="topbar">
-    <h1 class="logo">Statik</h1>
-    <div class="search-wrap">
-      <input type="text" id="search-input" placeholder="Search titles...">
-    </div>
-    <select id="sort-select" class="sort-select">
-      <option value="shuffle">Shuffle</option>
-      <option value="newest">Newest</option>
-      <option value="oldest">Oldest</option>
-    </select>
-    <label class="skip-viewed-label">
-      <input type="checkbox" id="skip-viewed-checkbox">
-      Skip viewed
-    </label>
-    <button id="refresh-btn" title="Refresh">⟳</button>
-    <div id="reset-timer" class="reset-timer"></div>
-    <div id="total-count" class="total-count"></div>
-    <button id="new-post-btn">＋ New Post</button>
-    <button id="dev-panel-btn" title="Dev panel — reported posts">⚠️</button>
-  </header>
+  <!-- ===== ICONS ===== -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+      <symbol id="i-comment" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="M21 21l-4.6-4.6"/></symbol>
+      <symbol id="i-create" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M19 5a10 10 0 0 1 0 14M15.5 8.5a5 5 0 0 1 0 7"/></symbol>
+      <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M23 9l-6 6M17 9l6 6"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol>
+    </defs>
+  </svg>
 
-  <!-- ===== MAIN VIEWER ===== -->
-  <main id="viewer" class="viewer">
-    <div id="nav-stack" class="nav-stack">
-      <button id="prev-btn" class="nav-btn nav-up" title="Previous (↑)">▲</button>
-      <button id="next-btn" class="nav-btn nav-down" title="Next (↓)">▼</button>
-    </div>
+  <div id="app" class="app">
 
-    <div id="post-stage" class="post-stage">
-      <div id="loading-state" class="loading-state">
-        <div class="loading-spinner"></div>
-        <p>Connecting...</p>
-      </div>
-      <div id="empty-state" class="empty-state hidden">
-        <div class="state-icon">◌</div>
-        <p>No posts yet. Be the first.</p>
-      </div>
-      <div id="end-page" class="end-page hidden">
-        <div class="state-icon">✓</div>
-        <p>You have viewed all posts.</p>
-        <p>Post something to keep the site going.</p>
-        <button id="end-page-refresh-btn">↻ Refresh</button>
-      </div>
-      <!-- Active post card gets rendered here -->
-    </div>
+    <!-- ===== TOP BAR ===== -->
+    <header class="topbar">
+      <h1 class="logo">Statik</h1>
 
-    <div id="post-counter" class="post-counter"></div>
-  </main>
-
-  <!-- ===== COMMENTS PANEL ===== -->
-  <aside id="comments-panel" class="comments-panel">
-    <div class="comments-header">
-      <span>Comments</span>
-      <span id="comments-count" class="comments-count"></span>
-    </div>
-    <div id="comments-list" class="comments-list"></div>
-    <form id="comment-form" class="comment-form">
-      <div class="comment-input-wrap">
-        <input type="text" id="comment-input" placeholder="Add a comment..." maxlength="500" required>
-        <span class="char-counter-inline" id="comment-counter">0/500</span>
-      </div>
-      <button type="submit">Post</button>
-    </form>
-  </aside>
-
-  <!-- ===== NEW POST MODAL ===== -->
-  <div id="post-modal" class="modal hidden">
-    <div class="modal-box">
-      <h2>New Post</h2>
-
-      <div id="unsaved-warning" class="unsaved-warning hidden">
-        You have unsaved text. Click Cancel again to discard it.
+      <div class="search-wrap">
+        <svg class="ic search-ic" aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="text" id="search-input" placeholder="Search" autocomplete="off" aria-label="Search titles">
+        <button id="search-close" class="icon-btn search-close" type="button" aria-label="Close search"><svg class="ic"><use href="#i-x"/></svg></button>
       </div>
 
-      <input type="text" id="title-input" placeholder="Title" maxlength="100" required>
-      <div class="char-counter" id="title-counter">0/100</div>
-
-      <textarea id="desc-input" placeholder="Description (optional)" maxlength="1000"></textarea>
-      <div class="char-counter" id="desc-counter">0/1000</div>
-
-      <label class="file-label">
-        <input type="file" id="file-input" accept="image/*">
-        <span id="file-label-text">Attach image (optional)</span>
-      </label>
-      <img id="preview-img" class="hidden">
-
-      <div class="modal-actions">
-        <button id="cancel-post-btn" type="button">Cancel</button>
-        <button id="submit-post-btn" type="button">Post</button>
+      <div class="actions">
+        <button id="search-open" class="icon-btn only-mobile" type="button" aria-label="Search"><svg class="ic"><use href="#i-search"/></svg></button>
+        <div class="seg-group">
+          <button id="filters-btn" class="icon-btn" type="button" aria-label="Filters" aria-haspopup="true" aria-expanded="false" title="Filters">
+            <svg class="ic"><use href="#i-sliders"/></svg><span id="filters-dot" class="dot hidden"></span>
+          </button>
+          <button id="refresh-btn" class="icon-btn" type="button" aria-label="Refresh" title="Refresh">
+            <svg class="ic"><use href="#i-refresh"/></svg>
+          </button>
+        </div>
+        <a id="review-btn" class="ghost-btn only-desktop" target="_blank" rel="noopener">Review</a>
+        <button id="new-post-btn" class="primary-btn" type="button"><svg class="ic"><use href="#i-create"/></svg><span>New Post</span></button>
       </div>
-      <p id="post-status"></p>
-    </div>
+
+      <!-- Filters: everything in one place -->
+      <div id="filters-panel" class="popover hidden" role="dialog" aria-label="Filters">
+        <div class="pop-label">Order</div>
+        <div id="sort-group" class="seg">
+          <label><input type="radio" name="sort" value="shuffle" checked><span>Shuffle</span></label>
+          <label><input type="radio" name="sort" value="newest"><span>Newest</span></label>
+          <label><input type="radio" name="sort" value="oldest"><span>Oldest</span></label>
+        </div>
+
+        <div class="pop-label">Show</div>
+        <div class="seg">
+          <label><input type="checkbox" id="filter-video" checked><span>Videos</span></label>
+          <label><input type="checkbox" id="filter-image"><span>Images</span></label>
+        </div>
+
+        <label class="switch-row">
+          <span>Skip viewed</span>
+          <input type="checkbox" id="skip-viewed-checkbox" class="switch">
+        </label>
+
+        <a class="pop-link review-link only-mobile" target="_blank" rel="noopener">Review submissions</a>
+
+        <div class="pop-foot">
+          <span id="total-count" class="total-count"></span>
+          <span id="reset-timer" class="reset-timer"></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===== MAIN ===== -->
+    <main id="viewer" class="viewer">
+
+      <section id="stage-col" class="stage-col">
+        <div id="nav-stack" class="nav-stack">
+          <button id="prev-btn" class="nav-btn" type="button" title="Previous (↑)" aria-label="Previous post"><svg class="ic"><use href="#i-up"/></svg></button>
+          <button id="next-btn" class="nav-btn" type="button" title="Next (↓)" aria-label="Next post"><svg class="ic"><use href="#i-down"/></svg></button>
+        </div>
+
+        <div id="post-stage" class="post-stage">
+          <div id="loading-state" class="state loading-state">
+            <div class="loading-spinner"></div>
+            <p>Connecting…</p>
+          </div>
+          <div id="empty-state" class="state empty-state hidden">
+            <div class="state-icon"><svg class="ic"><use href="#i-image"/></svg></div>
+            <p>No posts yet. Be the first.</p>
+          </div>
+          <div id="end-page" class="state end-page hidden">
+            <div class="state-icon"><svg class="ic"><use href="#i-check"/></svg></div>
+            <h2>You're all caught up</h2>
+            <p>You have viewed all posts.</p>
+            <button id="end-page-refresh-btn" class="primary-btn" type="button"><svg class="ic"><use href="#i-refresh"/></svg><span>Start over</span></button>
+          </div>
+          <!-- Active post card gets rendered here -->
+        </div>
+
+        <div id="post-counter" class="post-counter"></div>
+      </section>
+
+      <!-- ===== COMMENTS (side panel on desktop, bottom sheet on phones) ===== -->
+      <div id="sheet-backdrop" class="sheet-backdrop"></div>
+      <aside id="comments-panel" class="comments-panel" aria-label="Comments">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="comments-header">
+          <span class="ch-title">Comments</span>
+          <span id="comments-count" class="comments-count"></span>
+          <button id="comments-close" class="icon-btn" type="button" aria-label="Hide comments" title="Hide comments"><svg class="ic"><use href="#i-x"/></svg></button>
+        </div>
+        <div id="comments-list" class="comments-list"></div>
+        <form id="comment-form" class="comment-form" autocomplete="off">
+          <input type="text" id="comment-input" placeholder="Add a comment…" maxlength="500" required>
+          <span class="char-counter-inline hidden" id="comment-counter">0/500</span>
+          <button type="submit" id="comment-send">Post</button>
+        </form>
+      </aside>
+    </main>
   </div>
 
   <!-- ===== TOAST ===== -->
-  <div id="toast" class="toast hidden"></div>
-
-  <!-- ===== DEV PANEL (reported posts, view-only) ===== -->
-  <div id="dev-panel-modal" class="modal hidden">
-    <div class="modal-box dev-panel-box">
-      <div class="dev-panel-header">
-        <h2>⚠️ Reported Posts</h2>
-        <button id="dev-panel-close-btn" type="button">✕</button>
-      </div>
-      <p class="dev-panel-note">View-only — no actions happen here. Copy an ID and delete it from the Firebase console.</p>
-      <div id="dev-panel-list" class="dev-panel-list"></div>
-      <p id="dev-panel-empty" class="dev-panel-empty hidden">No reported posts.</p>
-    </div>
-  </div>
+  <div id="toast" class="toast hidden" role="status"></div>
 
   <!-- ===== FULLSCREEN IMAGE VIEW ===== -->
   <div id="fullscreen-overlay" class="fullscreen-overlay hidden">
-    <button id="fullscreen-close-btn" class="fullscreen-close">✕</button>
-    <img id="fullscreen-img" class="fullscreen-img">
+    <button id="fullscreen-close-btn" class="fullscreen-close" type="button" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+    <img id="fullscreen-img" class="fullscreen-img" alt="">
   </div>
 
   <!-- Firebase SDKs -->

@@ -130,15 +130,13 @@ function watchPending() {
   });
 }
 const b64ToBytes = (c) => { const bin = atob(c), a = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j); return a; };
-// Where a submission's video lives: new uploads go straight to videos/<id>, always carry an owner, and are locked
-// once submitted. Older pending submissions sit in submissionVideos/<id> and get copied over on approval. A
-// videos/<id> with no owner is only a half-finished copy from an interrupted approval, so it is ignored.
+// A submitted video lives at videos/<id>, always carries an owner, and is locked once submitted.
+// A videos/<id> with no owner isn't a pending upload, so it is ignored.
 async function videoSource(id) {
   const get = async (path) => (await db.ref(path).once('value')).val();
-  const direct = !!(await get('videos/' + id + '/owner'));
-  const path = (direct ? 'videos/' : 'submissionVideos/') + id;
-  const n = await get(path + '/n');
-  return n ? { path, n, legacy: !direct } : null;
+  if (!(await get('videos/' + id + '/owner'))) return null;
+  const n = await get('videos/' + id + '/n');
+  return n ? { path: 'videos/' + id, n } : null;
 }
 // Videos can be large, so they're read one chunk at a time.
 async function loadVideoPreview(id, btn) {
@@ -161,23 +159,6 @@ async function loadVideoPreview(id, btn) {
     btn.parentNode.replaceChildren(el);
   } catch (err) { btn.disabled = false; btn.textContent = '▶ Load video preview'; alert(err.message); }
 }
-// Older uploads only: copy the staged video to videos/<id>, one chunk at a time.
-async function copyVideo(id, btn) {
-  const src = db.ref('submissionVideos/' + id);
-  const [n, mime, dur] = await Promise.all(['n', 'mime', 'dur'].map(async (k) => (await src.child(k).once('value')).val()));
-  if (!n || !mime) throw new Error("This submission's video upload is incomplete.");
-  const dst = db.ref('videos/' + id);
-  try {
-    await dst.set({ mime, n, dur: dur || 0 });
-    for (let k = 0; k < n; k++) {
-      btn.textContent = 'Copying video… ' + Math.round((k / n) * 100) + '%';
-      const c = (await src.child('chunks/' + k).once('value')).val();
-      if (typeof c !== 'string') throw new Error("This submission's video upload is incomplete.");
-      await dst.child('chunks/' + k).set(c);
-    }
-  } catch (e) { btn.textContent = 'Approve'; dst.remove().catch(() => {}); throw e; }
-  return true;
-}
 $('pending-list').addEventListener('click', async (e) => {
   const act = e.target.dataset.act;
   if (!act) return;
@@ -193,14 +174,9 @@ $('pending-list').addEventListener('click', async (e) => {
       if (s.hasVideo) {
         const found = await videoSource(id);
         if (!found) throw new Error("This submission's video upload is incomplete.");
-        if (found.legacy) {
-          await copyVideo(id, e.target);            // old-style upload: copy it over, then drop the staging copy
-          u['submissionVideos/' + id] = null;
-        } else {
-          // Chunks are written in order, so the last one existing means the upload finished.
-          if (!(await db.ref('videos/' + id + '/chunks/' + (found.n - 1)).once('value')).exists()) throw new Error("This submission's video upload is incomplete.");
-          u['videos/' + id + '/owner'] = null;      // don't leave the uploader's ID readable on a published video
-        }
+        // Chunks are written in order, so the last one existing means the upload finished.
+        if (!(await db.ref('videos/' + id + '/chunks/' + (found.n - 1)).once('value')).exists()) throw new Error("This submission's video upload is incomplete.");
+        u['videos/' + id + '/owner'] = null;      // don't leave the uploader's ID readable on a published video
       }
       u['posts/' + id] = {
         authorName: 'Anonymous', title: s.title, description: s.description || '',
@@ -211,7 +187,7 @@ $('pending-list').addEventListener('click', async (e) => {
       await db.ref().update(u);
     } else {
       if (!confirm('Reject and delete this submission?')) { e.target.disabled = false; return; }
-      const u = { ['submissions/' + id]: null, ['submissionVideos/' + id]: null };
+      const u = { ['submissions/' + id]: null };
       if (!clash) u['videos/' + id] = null;         // never delete the video of a live post
       await db.ref().update(u);
     }
