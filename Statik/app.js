@@ -10,12 +10,27 @@ function cooldownLeft(k) {
   return w > 0 ? Math.ceil(w / 1000) : 0;
 }
 
+// ===== Safe storage =====
+// localStorage / sessionStorage can throw (blocked in embeds and strict privacy modes, or full), and one uncaught
+// throw used to kill the whole script or leave the feed empty. Everything goes through these helpers; if the
+// browser refuses, values simply live in memory for this visit.
+function safeStore(area) {
+  const mem = new Map();
+  const st = () => { try { return window[area]; } catch (e) { return null; } };
+  return {
+    get(k) { if (mem.has(k)) return mem.get(k); try { const s = st(); return s ? s.getItem(k) : null; } catch (e) { return null; } },
+    set(k, v) { try { const s = st(); if (s) { s.setItem(k, v); mem.delete(k); return; } } catch (e) {} mem.set(k, v); },
+    remove(k) { mem.delete(k); try { const s = st(); if (s) s.removeItem(k); } catch (e) {} }
+  };
+}
+const ls = safeStore('localStorage'), ss = safeStore('sessionStorage');
+
 // ===== Identity =====
 const MY_NAME = (() => {
-  let n = sessionStorage.getItem('statik_anon_id');
+  let n = ss.get('statik_anon_id');
   if (!n) {
     n = String(Math.floor(Math.random() * 9999) + 1).padStart(4, '0');
-    sessionStorage.setItem('statik_anon_id', n);
+    ss.set('statik_anon_id', n);
   }
   return `Anonymous #${n}`;
 })();
@@ -24,19 +39,19 @@ let MY_UID = null;
 // ===== Viewed tracking =====
 const VIEWED_KEY = 'statik_viewed_posts';
 const RESET_GEN_KEY = 'statik_last_reset_gen';
-const getViewedSet = () => { try { return JSON.parse(localStorage.getItem(VIEWED_KEY) || '{}'); } catch (e) { return {}; } };
+const getViewedSet = () => { try { return JSON.parse(ls.get(VIEWED_KEY) || '{}'); } catch (e) { return {}; } };
 function markViewed(id) {
   const v = getViewedSet();
   if (v[id]) return;
   v[id] = true;
-  localStorage.setItem(VIEWED_KEY, JSON.stringify(v));
+  ls.set(VIEWED_KEY, JSON.stringify(v));
 }
 db.ref('meta/resetGen').on('value', (s) => {
   const gen = s.val();
   if (gen == null) return;
-  if (gen > parseInt(localStorage.getItem(RESET_GEN_KEY) || '0', 10)) {
-    localStorage.removeItem(VIEWED_KEY);
-    localStorage.setItem(RESET_GEN_KEY, String(gen));
+  if (gen > parseInt(ls.get(RESET_GEN_KEY) || '0', 10)) {
+    ls.remove(VIEWED_KEY);
+    ls.set(RESET_GEN_KEY, String(gen));
   }
 });
 
@@ -174,7 +189,7 @@ const videoCache = new Map();
 let videoTimer = null;
 
 // ===== Preloading: fetch the next few posts quietly so they open instantly =====
-const PRELOAD_VIDEOS = 2, PRELOAD_IMAGES = 4, PRELOAD_WINDOW = 5; // window matches the shuffle's 5-post cycle
+const PRELOAD_VIDEOS = 2, PRELOAD_IMAGES = 4, PRELOAD_WINDOW = 5; // the shuffle keeps at least this many posts dealt ahead
 const videoInflight = new Map(), imageInflight = new Map();
 let preloadToken = 0;
 const warmImage = (d) => { if (d) { const im = new Image(); im.src = d; } };
@@ -353,7 +368,7 @@ if (newPostEl) {
 
 // ===== State =====
 let allPosts = [], visiblePosts = [], currentIndex = 0, currentId = null;
-let shuffleOrder = [], advancedSinceShuffle = 0;
+let shuffleOrder = []; // the shuffle "deck": posts you have already passed (so Previous works), then the ones coming up
 let listeners = [];
 let cData = { comments: {}, replies: {}, clikes: {}, likes: {} };
 const imageCache = new Map();
@@ -414,41 +429,93 @@ function startPosts() {
   });
 }
 
+// Search text + the Video/Image chips. These don't depend on what you've watched.
+function passesStatic(p, q) {
+  return (!q || (p.title || '').toLowerCase().includes(q)) && typeOk(p);
+}
+
+// Shuffle keeps one running "deck": the posts you've already passed (so Previous always works) followed by the
+// ones coming up. It's only rebuilt when you ask for it (Refresh, sort, Video/Image chips), never behind your back.
+function buildShuffle(base, resetIndex, forceReshuffle, q, skip) {
+  const byId = {};
+  allPosts.forEach((p) => { byId[p.id] = p; });
+  const at = shuffleOrder[currentIndex] === currentId ? currentIndex : -1; // where you are in the deck right now
+  if (forceReshuffle || shuffleOrder.length === 0) {
+    shuffleOrder = shuffleArray(base.map((p) => p.id));
+    const i = shuffleOrder.indexOf(currentId);
+    if (!resetIndex && i > 0) { shuffleOrder.splice(i, 1); shuffleOrder.unshift(currentId); }
+    return { list: shuffleOrder.map((id) => byId[id]), at: -1 };
+  }
+  const staticOk = new Set(allPosts.filter((p) => passesStatic(p, q)).map((p) => p.id));
+  const baseOk = new Set(base.map((p) => p.id));
+  const from = resetIndex && at > 0 ? at : 0; // a fresh start (search, Skip viewed) begins at the post you're on
+  const deck = [], upcoming = new Set();
+  let newAt = -1;
+  shuffleOrder.forEach((id, i) => {
+    if (i < from) return;
+    // Posts you've already passed stay (so Previous works even under Skip viewed); the ones coming up follow the filters.
+    const passed = at >= 0 && i <= at;
+    const keep = passed ? staticOk.has(id)
+      : baseOk.has(id) && !(skip && ((at >= 0 && id === currentId) || upcoming.has(id)));
+    if (keep) {
+      if (!passed) upcoming.add(id);
+      if (deck[deck.length - 1] !== id) deck.push(id); // filtering must not leave the same post twice in a row
+    }
+    if (i === at) newAt = keep ? deck.length - 1 : deck.length;
+  });
+  const known = new Set(deck);
+  base.forEach((p) => { // new posts slot in at a random spot after the one you're on
+    if (known.has(p.id)) return;
+    deck.splice(newAt + 1 + Math.floor(Math.random() * (deck.length - newAt)), 0, p.id);
+  });
+  shuffleOrder = deck;
+  return { list: deck.map((id) => byId[id]), at: newAt };
+}
+
+// Shuffle never runs dry: when the deck is nearly used up, another shuffled pass is dealt behind it.
+// (Not under Skip viewed: there the deck already holds every unwatched post, so when it's done, it's done.)
+function topUpShuffle() {
+  if (sortSelect.value !== 'shuffle' || skipViewedCheckbox.checked || !visiblePosts.length) return;
+  const q = searchInput.value.trim().toLowerCase();
+  const pool = allPosts.filter((p) => passesStatic(p, q));
+  if (pool.length < 2) return; // a single post would just repeat forever
+  const byId = {};
+  pool.forEach((p) => { byId[p.id] = p; });
+  let guard = PRELOAD_WINDOW + 2;
+  while (visiblePosts.length - 1 - currentIndex < PRELOAD_WINDOW && guard-- > 0) {
+    const fresh = shuffleArray(pool.map((p) => p.id));
+    if (fresh[0] === shuffleOrder[shuffleOrder.length - 1]) fresh.push(fresh.shift()); // no instant repeat
+    shuffleOrder = shuffleOrder.concat(fresh);
+    visiblePosts = visiblePosts.concat(fresh.map((id) => byId[id]));
+  }
+}
+
 function rebuildVisiblePosts({ resetIndex = false, forceReshuffle = false } = {}) {
   const q = searchInput.value.trim().toLowerCase();
   const viewed = getViewedSet();
   const skip = skipViewedCheckbox.checked;
   // The post you're looking at is never filtered out from under you.
-  let base = allPosts.filter(p =>
-    (!q || (p.title || '').toLowerCase().includes(q)) &&
-    typeOk(p) &&
-    (!skip || !viewed[p.id] || p.id === currentId));
+  let base = allPosts.filter(p => passesStatic(p, q) && (!skip || !viewed[p.id] || (!forceReshuffle && p.id === currentId)));
 
   const mode = sortSelect.value;
+  let keepAt = -1;
   if (mode === 'newest') base.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   else if (mode === 'oldest') base.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   else {
-    if (forceReshuffle || shuffleOrder.length === 0 || advancedSinceShuffle >= 5) {
-      shuffleOrder = shuffleArray(base.map(p => p.id));
-      advancedSinceShuffle = 0;
-      const at = shuffleOrder.indexOf(currentId);
-      if (!resetIndex && at > 0) { shuffleOrder.splice(at, 1); shuffleOrder.unshift(currentId); }
-    } else {
-      const known = new Set(shuffleOrder);
-      shuffleOrder = shuffleOrder.concat(base.map(p => p.id).filter(id => !known.has(id)));
-    }
-    const byId = {};
-    base.forEach(p => { byId[p.id] = p; });
-    base = shuffleOrder.map(id => byId[id]).filter(Boolean);
+    const r = buildShuffle(base, resetIndex, forceReshuffle, q, skip);
+    base = r.list;
+    keepAt = r.at;
   }
   visiblePosts = base;
 
   if (resetIndex) currentIndex = 0;
+  else if (keepAt >= 0) currentIndex = Math.max(0, Math.min(keepAt, visiblePosts.length - 1));
   else {
     const i = visiblePosts.findIndex(p => p.id === currentId);
     currentIndex = i >= 0 ? i : Math.min(currentIndex, Math.max(visiblePosts.length - 1, 0));
   }
   currentId = visiblePosts[currentIndex] ? visiblePosts[currentIndex].id : null;
+  topUpShuffle();
   renderCurrentPost();
 }
 
@@ -482,10 +549,7 @@ function goTo(index) {
   if (index < 0 || index >= visiblePosts.length) return;
   currentIndex = index;
   currentId = visiblePosts[index].id;
-  if (sortSelect.value === 'shuffle' && ++advancedSinceShuffle >= 5) {
-    rebuildVisiblePosts({ forceReshuffle: true });
-    return;
-  }
+  topUpShuffle(); // shuffle: keep a few posts dealt ahead. Nothing ever reshuffles under you.
   renderCurrentPost();
 }
 prevBtn.addEventListener('click', () => goTo(currentIndex - 1));
@@ -570,7 +634,8 @@ function renderCurrentPost() {
   const hasImg = !!(post.hasImage || post.imageData);
   const hasVid = !!post.hasVideo;
   markViewed(post.id);
-  postCounter.textContent = `${currentIndex + 1} / ${visiblePosts.length}`;
+  // Shuffle is an endless deck, so it shows how far you've come; the sorted views show position / total.
+  postCounter.textContent = sortSelect.value === 'shuffle' ? `#${currentIndex + 1}` : `${currentIndex + 1} / ${visiblePosts.length}`;
   prevBtn.disabled = currentIndex === 0;
   nextBtn.disabled = currentIndex === visiblePosts.length - 1;
 

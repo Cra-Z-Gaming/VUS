@@ -75,6 +75,9 @@ firebase.initializeApp({
 });
 const db = firebase.database(), auth = firebase.auth();
 const $ = (id) => document.getElementById(id);
+// localStorage can throw (blocked in embeds / strict privacy modes). That must never break posting.
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const MIN_ASPECT = 0.4, MAX_ASPECT = 2.5, MAX_DIM = 1280, QUALITY = 0.72, COOLDOWN_MS = 15000;
 let imageData = null;
 let connected = false;
@@ -141,7 +144,7 @@ function setVideoProgress(label, frac) {
 function clearVideo(keep) {
   const oldId = videoId;
   videoToken++;
-  if (oldId && !keep) db.ref('submissionVideos/' + oldId).remove().catch(() => {});
+  if (oldId && !keep) db.ref('videos/' + oldId).remove().catch(() => {});
   videoId = null; uploaded = false;
   if (localUrl) URL.revokeObjectURL(localUrl);
   localUrl = null; pendingVideo = null; encodePromise = null;
@@ -259,7 +262,7 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeo
 async function uploadVideo(id, uid, v, cancelled) {
   const d = await readAsDataURL(v.blob), b64 = d.slice(d.indexOf(',') + 1), n = Math.ceil(b64.length / CHUNK);
   if (n > MAX_CHUNKS) throw new Error('Video is too big to store');
-  const base = db.ref('submissionVideos/' + id);
+  const base = db.ref('videos/' + id);
   try {
     setVideoProgress('Connecting to the server…', 0);
     await waitConnected(60000);
@@ -333,7 +336,7 @@ $('q-res').onchange = onQuality; $('q-fps').onchange = onQuality;
 function cancelJob() {   // stops any running job and removes its uploaded copy
   const old = videoId;
   videoToken++;
-  if (old) db.ref('submissionVideos/' + old).remove().catch(() => {});
+  if (old) db.ref('videos/' + old).remove().catch(() => {});
   videoId = null; uploaded = false; pendingVideo = null; encodePromise = null;
 }
 function launchJob() {
@@ -383,12 +386,12 @@ $('rm-img').onclick = () => {
 $('rm-vid').onclick = () => { clearVideo(); setStatus('Video removed.'); }; // also stops preparing/uploading and deletes any uploaded copy
 window.addEventListener('message', (ev) => { if (ev.data && ev.data.type === 'statik-cancel') clearVideo(); });
 // If the form is closed with an uploaded-but-unposted video, try to clean it up.
-window.addEventListener('pagehide', () => { if (videoId) db.ref('submissionVideos/' + videoId).remove().catch(() => {}); });
+window.addEventListener('pagehide', () => { if (videoId) db.ref('videos/' + videoId).remove().catch(() => {}); });
 
 $('submit').addEventListener('click', async () => {
   const title = $('title').value.trim(), description = $('desc').value.trim();
   if (!title) return setStatus('Title is required.', 'err');
-  const wait = Math.ceil((+localStorage.getItem('statik_last_submit') + COOLDOWN_MS - Date.now()) / 1000);
+  const wait = Math.ceil((+lsGet('statik_last_submit') + COOLDOWN_MS - Date.now()) / 1000);
   if (wait > 0) return setStatus(`Please wait ${wait}s before submitting again.`, 'err');
 
   const withVideo = !!encodePromise;
@@ -406,7 +409,7 @@ $('submit').addEventListener('click', async () => {
       ref = db.ref('submissions/' + vid);      // same id as the video so the two stay linked
     } else ref = db.ref('submissions').push();
     await ref.set(data);
-    localStorage.setItem('statik_last_submit', String(Date.now()));
+    lsSet('statik_last_submit', String(Date.now()));
     $('title').value = ''; $('desc').value = ''; $('file').value = '';
     $('title-ctr').textContent = '0/100'; $('desc-ctr').textContent = '0/1000';
     $('preview').style.display = 'none'; $('rm-img').classList.remove('show'); $('file-text').textContent = 'Attach image (optional)';

@@ -130,13 +130,24 @@ function watchPending() {
   });
 }
 const b64ToBytes = (c) => { const bin = atob(c), a = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j); return a; };
-// Videos can be large, so they're read and copied one chunk at a time.
+// Where a submission's video lives: new uploads go straight to videos/<id>, always carry an owner, and are locked
+// once submitted. Older pending submissions sit in submissionVideos/<id> and get copied over on approval. A
+// videos/<id> with no owner is only a half-finished copy from an interrupted approval, so it is ignored.
+async function videoSource(id) {
+  const get = async (path) => (await db.ref(path).once('value')).val();
+  const direct = !!(await get('videos/' + id + '/owner'));
+  const path = (direct ? 'videos/' : 'submissionVideos/') + id;
+  const n = await get(path + '/n');
+  return n ? { path, n, legacy: !direct } : null;
+}
+// Videos can be large, so they're read one chunk at a time.
 async function loadVideoPreview(id, btn) {
   btn.disabled = true; btn.textContent = 'Loading…';
   try {
-    const src = db.ref('submissionVideos/' + id);
-    const [n, mime] = await Promise.all(['n', 'mime'].map(async (k) => (await src.child(k).once('value')).val()));
-    if (!n) throw new Error('Video upload is incomplete');
+    const found = await videoSource(id);
+    if (!found) throw new Error('Video upload is incomplete');
+    const src = db.ref(found.path), n = found.n;
+    const mime = (await src.child('mime').once('value')).val();
     const parts = [];
     for (let k = 0; k < n; k++) {
       btn.textContent = 'Loading… ' + Math.round((k / n) * 100) + '%';
@@ -150,6 +161,7 @@ async function loadVideoPreview(id, btn) {
     btn.parentNode.replaceChildren(el);
   } catch (err) { btn.disabled = false; btn.textContent = '▶ Load video preview'; alert(err.message); }
 }
+// Older uploads only: copy the staged video to videos/<id>, one chunk at a time.
 async function copyVideo(id, btn) {
   const src = db.ref('submissionVideos/' + id);
   const [n, mime, dur] = await Promise.all(['n', 'mime', 'dur'].map(async (k) => (await src.child(k).once('value')).val()));
@@ -173,24 +185,35 @@ $('pending-list').addEventListener('click', async (e) => {
   if (act === 'loadvid') { loadVideoPreview(id, e.target); return; }
   e.target.disabled = true;
   try {
+    // Posts, images and videos are all keyed by the submission ID, so never touch an ID that is already a live post.
+    const clash = (await db.ref('posts/' + id).once('value')).exists();
     if (act === 'approve') {
-      let vid = null;
-      if (s.hasVideo) {
-        vid = await copyVideo(id, e.target);
-        
-      }
+      if (clash) throw new Error('A post with this ID already exists, so approving would overwrite it. Reject this submission instead.');
       const u = {};
+      if (s.hasVideo) {
+        const found = await videoSource(id);
+        if (!found) throw new Error("This submission's video upload is incomplete.");
+        if (found.legacy) {
+          await copyVideo(id, e.target);            // old-style upload: copy it over, then drop the staging copy
+          u['submissionVideos/' + id] = null;
+        } else {
+          // Chunks are written in order, so the last one existing means the upload finished.
+          if (!(await db.ref('videos/' + id + '/chunks/' + (found.n - 1)).once('value')).exists()) throw new Error("This submission's video upload is incomplete.");
+          u['videos/' + id + '/owner'] = null;      // don't leave the uploader's ID readable on a published video
+        }
+      }
       u['posts/' + id] = {
         authorName: 'Anonymous', title: s.title, description: s.description || '',
-        hasImage: !!s.imageData, hasVideo: !!vid, createdAt: firebase.database.ServerValue.TIMESTAMP
+        hasImage: !!s.imageData, hasVideo: !!s.hasVideo, createdAt: firebase.database.ServerValue.TIMESTAMP
       };
       if (s.imageData) u['images/' + id] = s.imageData;
-      if (vid) u['submissionVideos/' + id] = null;
       u['submissions/' + id] = null;
       await db.ref().update(u);
     } else {
       if (!confirm('Reject and delete this submission?')) { e.target.disabled = false; return; }
-      await db.ref().update({ ['submissions/' + id]: null, ['submissionVideos/' + id]: null });
+      const u = { ['submissions/' + id]: null, ['submissionVideos/' + id]: null };
+      if (!clash) u['videos/' + id] = null;         // never delete the video of a live post
+      await db.ref().update(u);
     }
   } catch (err) { alert(err.message); e.target.disabled = false; }
 });

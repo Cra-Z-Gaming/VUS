@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Statik</title>
+<style>
+  /* style.css is fetched by the loader further down, so without this the page flashes unstyled (every hidden
+     modal visible) until it arrives. The loader adds .css-ready once the styles are in. */
+  html { background: #0e0e0e; }
+  .hidden { display: none !important; }
+  html:not(.css-ready) body { visibility: hidden; }
+</style>
 </head>
 <body>
 
@@ -139,16 +146,20 @@
      inject it: CSS goes into a <style> tag, JS gets wrapped in a
      Blob URL (so it still shows up as a real file in devtools,
      unlike eval/new Function) and loaded as a normal <script src>.
-     Load order: style.css -> firebase-config.js -> app.js
+     All three files download at the same time, then get applied
+     in order: style.css -> firebase-config.js -> app.js
      (app.js depends on firebase being configured first).
      ══════════════════════════════════════════════════════════ */
   (function loadExternalAppFiles() {
     var BASE = "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Statik/";
-    var CSS_URL    = BASE + "style.css";
-    var CONFIG_URL = BASE + "firebase-config.js";
-    var JS_URL     = BASE + "app.js";
+    var root = document.documentElement;
+    var stage = "styles (style.css)";   // what we're on right now, so the error names the right file
+
+    // Safety net: never leave the page hidden if something hangs.
+    setTimeout(function () { root.classList.add("css-ready"); }, 6000);
 
     function showLoadError(what, err) {
+      root.classList.add("css-ready");
       document.body.innerHTML =
         "<div style='padding:24px;color:#f1f5f9;font-family:Arial,sans-serif;background:#0f172a;min-height:100vh'>" +
         "<h2>Couldn't load " + what + "</h2>" +
@@ -158,49 +169,40 @@
         "</p></div>";
     }
 
-    function loadCss() {
-      return fetch(CSS_URL, { cache: "no-store" })
-        .then(function (r) {
-          if (!r.ok) throw new Error("HTTP " + r.status + " fetching style.css");
-          return r.text();
-        })
-        .then(function (cssText) {
-          var styleEl = document.createElement("style");
-          styleEl.textContent = cssText;
-          document.head.appendChild(styleEl);
-        });
-    }
-
-    function loadScriptFromUrl(url, label) {
-      return fetch(url, { cache: "no-store" })
-        .then(function (r) {
-          if (!r.ok) throw new Error("HTTP " + r.status + " fetching " + label);
-          return r.text();
-        })
-        .then(function (jsText) {
-          var blob = new Blob([jsText], { type: "application/javascript" });
-          var blobUrl = URL.createObjectURL(blob);
-          return new Promise(function (resolve, reject) {
-            var scriptEl = document.createElement("script");
-            scriptEl.src = blobUrl;
-            scriptEl.onload = resolve;
-            scriptEl.onerror = function () { reject(new Error(label + " failed to execute — check it for syntax errors.")); };
-            document.body.appendChild(scriptEl);
-          });
-        });
-    }
-
-    loadCss()
-      .catch(function (err) { showLoadError("styles (style.css)", err); throw err; })
-      .then(function () { return loadScriptFromUrl(CONFIG_URL, "firebase-config.js"); })
-      .catch(function (err) {
-        if (!document.body.querySelector("h2")) showLoadError("Firebase config (firebase-config.js)", err);
-        throw err;
-      })
-      .then(function () { return loadScriptFromUrl(JS_URL, "app.js"); })
-      .catch(function (err) {
-        if (!document.body.querySelector("h2")) showLoadError("app logic (app.js)", err);
+    // "no-cache" = always check with GitHub (a tiny 304 when nothing changed) instead of re-downloading every time.
+    function fetchText(file) {
+      return fetch(BASE + file, { cache: "no-cache" }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status + " fetching " + file);
+        return r.text();
       });
+    }
+
+    function runScript(jsText, label) {
+      var blobUrl = URL.createObjectURL(new Blob([jsText], { type: "application/javascript" }));
+      return new Promise(function (resolve, reject) {
+        var scriptEl = document.createElement("script");
+        scriptEl.src = blobUrl;
+        scriptEl.onload = function () { resolve(); };
+        scriptEl.onerror = function () { reject(new Error(label + " failed to execute — check it for syntax errors.")); };
+        document.body.appendChild(scriptEl);
+      });
+    }
+
+    var css = fetchText("style.css"), cfg = fetchText("firebase-config.js"), app = fetchText("app.js");
+    [css, cfg, app].forEach(function (p) { p.catch(function () {}); });   // failures are reported once, by the chain below
+
+    css.then(function (cssText) {
+        var styleEl = document.createElement("style");
+        styleEl.textContent = cssText;
+        document.head.appendChild(styleEl);
+        root.classList.add("css-ready");
+        stage = "Firebase config (firebase-config.js)";
+        return cfg;
+      })
+      .then(function (jsText) { return runScript(jsText, "firebase-config.js"); })
+      .then(function () { stage = "app logic (app.js)"; return app; })
+      .then(function (jsText) { return runScript(jsText, "app.js"); })
+      .catch(function (err) { showLoadError(stage, err); });
   })();
   </script>
 </body>

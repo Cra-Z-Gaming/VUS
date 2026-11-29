@@ -1,0 +1,150 @@
+{
+  "rules": {
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+      }
+    },
+
+    "meta": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+    },
+
+    "posts": {
+      ".read": true,
+      ".indexOn": ["createdAt"],
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+    },
+
+    "images": {
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$id": { ".read": true }
+    },
+
+    "videos": {
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$id": {
+        ".read": "root.child('posts').child($id).exists() || (auth != null && (root.child('admins').child(auth.uid).val() === true || data.child('owner').val() === auth.uid))",
+        ".write": "auth != null && !root.child('posts').child($id).exists() && !root.child('submissions').child($id).exists() && ((!data.exists() && newData.exists() && newData.child('owner').val() === auth.uid && $id.matches(/^[-A-Za-z0-9_]{1,40}$/)) || (data.exists() && !newData.exists() && data.child('owner').val() === auth.uid))",
+        "owner": { ".validate": "newData.val() === auth.uid" },
+        "mime": { ".validate": "newData.isString() && (newData.val() === 'video/webm' || newData.val() === 'video/mp4')" },
+        "n": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 160" },
+        "dur": { ".validate": "newData.isNumber() && newData.val() <= 121" },
+        "chunks": {
+          "$k": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('videos').child($id).child('owner').val() === auth.uid && !root.child('submissions').child($id).exists() && !root.child('posts').child($id).exists()",
+            ".validate": "$k.matches(/^([0-9]|[1-9][0-9]|1[0-5][0-9])$/) && newData.isString() && newData.val().length <= 250000"
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "submissions": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".indexOn": ["createdAt"],
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.exists() && $id.matches(/^[-A-Za-z0-9_]{1,40}$/) && !root.child('posts').child($id).exists()) || root.child('admins').child(auth.uid).val() === true)",
+        ".validate": "newData.hasChildren(['title', 'description', 'authorUid', 'createdAt'])",
+        "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
+        "description": { ".validate": "newData.isString() && newData.val().length <= 1000" },
+        "imageData": { ".validate": "newData.isString() && newData.val().length < 2900000 && newData.val().beginsWith('data:image/jpeg;base64,')" },
+        "hasVideo": { ".validate": "newData.val() === true && (root.child('videos').child($id).child('owner').val() === auth.uid || root.child('submissionVideos').child($id).child('owner').val() === auth.uid)" },
+        "authorUid": { ".validate": "newData.val() === auth.uid" },
+        "createdAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "submissionVideos": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('owner').val() === auth.uid && $id.matches(/^[-A-Za-z0-9_]{1,40}$/)) || (data.exists() && !newData.exists() && data.child('owner').val() === auth.uid) || root.child('admins').child(auth.uid).val() === true)",
+        "owner": { ".validate": "newData.val() === auth.uid" },
+        "mime": { ".validate": "newData.isString() && (newData.val() === 'video/webm' || newData.val() === 'video/mp4')" },
+        "n": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 160" },
+        "dur": { ".validate": "newData.isNumber() && newData.val() <= 121" },
+        "chunks": {
+          "$k": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('submissionVideos').child($id).child('owner').val() === auth.uid",
+            ".validate": "$k.matches(/^([0-9]|[1-9][0-9]|1[0-5][0-9])$/) && newData.isString() && newData.val().length <= 250000"
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "likes": {
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$postId": {
+        ".read": true,
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('posts').child($postId).exists()",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+
+    "reports": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$postId": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('posts').child($postId).exists()",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+
+    "comments": {
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$postId": {
+        ".read": true,
+        ".indexOn": ["createdAt"],
+        "$cid": {
+          ".write": "auth != null && !data.exists() && newData.exists() && $cid.matches(/^[-A-Za-z0-9_]{1,40}$/) && root.child('posts').child($postId).exists()",
+          ".validate": "newData.hasChildren(['authorName', 'text', 'uid', 'createdAt'])",
+          "authorName": { ".validate": "newData.isString() && newData.val().matches(/^Anonymous #[0-9]{4}$/)" },
+          "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500" },
+          "uid": { ".validate": "newData.val() === auth.uid" },
+          "createdAt": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    "replies": {
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$postId": {
+        ".read": true,
+        "$cid": {
+          "$rid": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('comments').child($postId).child($cid).exists() && $rid.matches(/^[-A-Za-z0-9_]{1,40}$/)",
+            ".validate": "newData.hasChildren(['authorName', 'text', 'uid', 'createdAt'])",
+            "authorName": { ".validate": "newData.isString() && newData.val().matches(/^Anonymous #[0-9]{4}$/)" },
+            "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500" },
+            "uid": { ".validate": "newData.val() === auth.uid" },
+            "createdAt": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    },
+
+    "commentLikes": {
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$postId": {
+        ".read": true,
+        "$targetId": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && $targetId.matches(/^[-A-Za-z0-9_]{1,40}$/) && root.child('posts').child($postId).exists()",
+            ".validate": "newData.val() === true"
+          }
+        }
+      }
+    }
+  }
+}
