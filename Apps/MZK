@@ -2199,22 +2199,114 @@ function counts(){
   $("n-Albums").querySelector("small").textContent=albumCount()||"";
 }
 
+// ---------- loading the library ----------
+// 1) library.json: a list of every audio/image file, rebuilt by a GitHub Action whenever songs are pushed to the music repo.
+//    It's a plain file download, so it doesn't touch GitHub's API (limited to ~60 requests/hour per IP, and a whole school shares one IP).
+// 2) A throttled background check of the API then adds any songs pushed after the JSON was last rebuilt.
+// 3) If the JSON can't be fetched: ask the API directly, then fall back to the last library saved in this browser.
+const LIB_BRANCH="library";                          // the Action publishes library.json to this branch of the music repo
+const LIB_BUCKET=Math.floor(Date.now()/300000);      // changes every 5 min so caches can't serve a stale file for long
+const LIB_URLS=[
+  `https://raw.githubusercontent.com/${OWNER}/${REPO}/${LIB_BRANCH}/library.json?t=${LIB_BUCKET}`,
+  `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${LIB_BRANCH}/library.json`      // backup route if raw.githubusercontent.com is blocked
+];
+const TREE_URL=`https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${BRANCH}?recursive=1`;
+const SCAN_KEY="mzk:scan", SCAN_EVERY=10*60*1000, FETCH_MS=10000;
+let knownFiles=[], libJsonPaths=null;
+
+const readScan=()=>{ try{ return JSON.parse(localStorage.getItem(SCAN_KEY))||{}; }catch(e){ return {}; } };
+const writeScan=o=>{ try{ localStorage.setItem(SCAN_KEY,JSON.stringify(o)); }catch(e){} };
+const cleanList=arr=>Array.isArray(arr)?arr.filter(f=>f&&typeof f.path==="string"&&(AUDIO.test(f.path)||IMG.test(f.path))).map(f=>({path:f.path,size:+f.size||0,type:"blob"})):[];
+async function getJSON(url,ms){
+  const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),ms||FETCH_MS);
+  try{
+    const res=await fetch(url,{signal:ctl.signal});
+    if(!res.ok){ const e=new Error("HTTP "+res.status); e.status=res.status; throw e; }
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+function libError(e){
+  if(e&&(e.status===403||e.status===429)) return new Error("GitHub rate limit reached. Try again in a few minutes.");
+  if(e&&e.status) return new Error("GitHub returned "+e.status);
+  if(e&&e.name==="AbortError") return new Error("GitHub took too long to respond. Try again in a moment.");
+  return new Error("Couldn't reach GitHub. It may be blocked on this network.");
+}
+async function loadFiles(){
+  for(const url of LIB_URLS){
+    try{
+      const j=await getJSON(url), base=cleanList(j&&j.files);
+      if(!base.length) throw new Error("empty library.json");
+      libJsonPaths=new Set(base.map(f=>f.path));
+      const extra=cleanList(readScan().extra).filter(f=>!libJsonPaths.has(f.path));   // songs a past background check found
+      return base.concat(extra);
+    }catch(e){ /* try the next source */ }
+  }
+  libJsonPaths=null;
+  try{
+    const json=await getJSON(TREE_URL);      // what MZK always did before library.json existed
+    return cleanList((json.tree||[]).filter(n=>n.type==="blob"));
+  }catch(e){
+    let saved=[]; try{ saved=cleanList(JSON.parse(localStorage.getItem("mzk:tree")||"null")); }catch(_){}
+    if(saved.length){ toast("Couldn't reach GitHub. Showing your last saved library."); return saved; }
+    throw libError(e);
+  }
+}
+
+// Adds songs/artwork to the library that is already on screen, keeping the same ordering build() produces.
+const byNum=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
+function addFiles(fresh){
+  const imgs=fresh.filter(f=>IMG.test(f.path)), auds=fresh.filter(f=>AUDIO.test(f.path));
+  knownFiles.push(...fresh);
+  if(imgs.length) buildArt(knownFiles.filter(f=>IMG.test(f.path)));
+  let added=0;
+  DATA_TABS.forEach(tab=>{
+    const prefix=tab+"/", d=data[tab], touched=new Set();
+    auds.filter(f=>f.path.startsWith(prefix)&&!byPath.has(f.path)).forEach(f=>{
+      const rel=f.path.slice(prefix.length), parts=rel.split("/"), file=parts.pop(), group=parts.join(" / ");
+      const t={url:rawUrl(f.path),dl:dlUrl(f.path),path:f.path,tab,size:f.size,file,rel,title:clean(file),group};
+      const loose=group===""&&tab==="Albums", name=loose?"Loose tracks":group;
+      let g=d.groups.find(x=>x.name===name);
+      if(!g){ g={name,tab,loose,tracks:[]}; d.groups.push(g); }
+      g.tracks.push(t); touched.add(g); byPath.set(t.path,t); added++;
+    });
+    if(!touched.size) return;
+    touched.forEach(g=>g.tracks.sort((a,b)=>byNum(a.path,b.path)));
+    const key=g=>g.loose?"":g.name;
+    d.groups.sort((a,b)=>key(a)===""?(key(b)===""?0:-1):key(b)===""?1:byNum(key(a),key(b)));
+    d.tracks.length=0; d.groups.forEach(g=>d.tracks.push(...g.tracks));
+  });
+  if(!added) return;
+  const all=data.All.tracks; all.length=0; all.push(...data.Singles.tracks,...data.Albums.tracks);
+  counts();
+  const browsing=!$("q").value.trim()&&!activeList&&!reorder&&(activeTab==="All"||activeTab==="Singles"||activeTab==="Albums");
+  if(browsing&&$("main").scrollTop<80) render(false);      // only refresh the list if the person is at the top and not mid-search
+  toast(added+" new song"+(added>1?"s":"")+" found");
+}
+
+// Quietly asks GitHub what's in the repo right now and adds anything library.json doesn't know about yet.
+async function discover(){
+  if(!libJsonPaths) return;
+  const sc=readScan();
+  if(sc.t&&Date.now()-sc.t<SCAN_EVERY) return;
+  try{
+    const json=await getJSON(TREE_URL);
+    const extra=cleanList((json.tree||[]).filter(n=>n.type==="blob")).filter(f=>!libJsonPaths.has(f.path));
+    writeScan({t:Date.now(),extra});
+    const have=new Set(knownFiles.map(f=>f.path)), fresh=extra.filter(f=>!have.has(f.path));
+    if(fresh.length) addFiles(fresh);
+  }catch(e){ writeScan({...sc,t:Date.now()}); }          // rate-limited or blocked: stay quiet, the library is already showing
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&libReady) discover(); });
+
 (async()=>{
   try{
     barShow("Fetching library… · click to hide",null);
-    let files;
-    try{
-      const res=await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${BRANCH}?recursive=1`);
-      if(!res.ok) throw new Error(res.status===403?"GitHub rate limit reached. Try again in a few minutes.":"GitHub returned "+res.status);
-      const json=await res.json();
-      files=json.tree.filter(n=>n.type==="blob"&&(AUDIO.test(n.path)||IMG.test(n.path)));
-      try{ localStorage.setItem("mzk:tree",JSON.stringify(files.map(n=>({path:n.path,size:n.size,type:"blob"})))); }catch(e){}
-    }catch(e){
-      let saved=null; try{ saved=JSON.parse(localStorage.getItem("mzk:tree")||"null"); }catch(_){}
-      if(saved&&saved.length){ files=saved; toast("Couldn't reach GitHub. Showing your last saved library."); } else throw e;
-    }
+    const files=await loadFiles();
+    knownFiles=files.slice();
+    try{ localStorage.setItem("mzk:tree",JSON.stringify(files)); }catch(e){}
     buildArt(files.filter(f=>IMG.test(f.path))); const audioFiles=files.filter(f=>AUDIO.test(f.path)); DATA_TABS.forEach(t=>build(audioFiles,t)); buildAll(); [...data.Singles.tracks,...data.Albums.tracks].forEach(t=>byPath.set(t.path,t)); libReady=true; await refreshOfflineSet(); restoreResume(); counts(); renderSidebar(); setDefaults(); render(true,true);
-  }catch(err){ bar.hidden=true; $("content").innerHTML='<div class="msg">Couldn\'t load the library. '+err.message+'</div>'; }
+    if(libJsonPaths) setTimeout(discover,1500);
+  }catch(err){ bar.hidden=true; $("content").replaceChildren(el("div","msg","Couldn't load the library. "+err.message)); }
 })();
 </script>
 </body>
