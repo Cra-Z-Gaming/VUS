@@ -1952,7 +1952,8 @@ async function clearAllData(){
   queue=[]; userQ=[]; qi=-1; $("now").textContent="Nothing playing"; $("sub").textContent="Pick a track to start"; $("art").hidden=true; $("cur").textContent="0:00"; $("dur").textContent="0:00"; $("seek").value=0; setFill($("seek")); document.title="mzk";
   npUnlink();   // stops sharing and removes the shared song (best effort)
   try{ Object.keys(localStorage).filter(k=>k.startsWith("mzk:")).forEach(k=>localStorage.removeItem(k)); }catch(e){}
-  try{ if(window.caches) await caches.delete(OFFLINE); }catch(e){}
+  try{ if(window.caches){ await caches.delete(OFFLINE); await caches.delete(ART_CACHE); } }catch(e){}
+  artBlob.clear(); artPending.clear();
   hist={recent:[],counts:{}}; reorder=false; qReorder=false; closeNP();
   store={likes:[],playlists:[]}; offlineSet=new Set(); offState={active:false,id:null,done:0,total:0};
   prefs={sort:{},rate:1,vol:1,shuffle:false,repeat:0,perPage:20}; rate=1; applyPrefs(); paintOpts();
@@ -2044,8 +2045,9 @@ const artIndex=new Map(), dirArt=new Map();
 const normKey=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,"");
 const baseName=f=>f.replace(/\.[^.]+$/,"");
 function buildArt(images){
-  artIndex.clear(); dirArt.clear();
+  artIndex.clear(); dirArt.clear(); artSize.clear();
   images.forEach(f=>{
+    artSize.set(f.path,f.size||0);
     const parts=f.path.split("/"), file=parts.pop(), key=normKey(baseName(file));
     if(!key) return;
     if(parts[0]==="Artwork"){
@@ -2057,7 +2059,95 @@ function buildArt(images){
     }
   });
 }
-const artUrl=path=>path?dlUrl(path):null;
+// ---------- album art cache ----------
+
+// Artwork is saved in this browser the first time it's shown, so later visits show it instantly without asking GitHub again.
+
+// Each picture is stored under its URL + file size: replace a picture in the repo (its size changes) and MZK fetches the new one,
+
+// and pictures that were removed or replaced get cleaned out of the cache when the library loads.
+
+const ART_CACHE="mzk-art-v1", ART_MAX=3*1024*1024;      // pictures bigger than 3 MB aren't saved
+
+const artSize=new Map(), artBlob=new Map(), artPending=new Set(), artQueue=[]; let artActive=0;
+
+const artKey=path=>dlUrl(path)+"?v="+(artSize.get(path)||0);
+
+function artUrl(path){
+
+  if(!path) return null;
+
+  const b=artBlob.get(path); if(b) return b;          // already saved: served from this browser
+
+  fillArt(path);                                      // not yet: show it from GitHub now, and save it for next time
+
+  return dlUrl(path);
+
+}
+
+function fillArt(path){
+
+  if(!window.caches||artBlob.has(path)||artPending.has(path)||(artSize.get(path)||0)>ART_MAX) return;
+
+  artPending.add(path); artQueue.push(path); pumpArt();
+
+}
+
+function pumpArt(){
+
+  while(artActive<4&&artQueue.length){
+
+    const path=artQueue.shift(); artActive++;
+
+    (async()=>{
+
+      try{
+
+        const key=artKey(path), c=await caches.open(ART_CACHE), hit=await c.match(key);
+
+        let blob;
+
+        if(hit) blob=await hit.blob();
+
+        else{ const r=await fetch(dlUrl(path)); if(!r.ok) throw new Error("http "+r.status); await c.put(key,r.clone()); blob=await r.blob(); }
+
+        artBlob.set(path,URL.createObjectURL(blob));
+
+      }catch(e){ /* couldn't save it: the picture still shows from GitHub as before */ }
+
+      finally{ artActive--; pumpArt(); }
+
+    })();
+
+  }
+
+}
+
+// Loads every saved picture into memory (a few ms) so the first screen can use them, and deletes saved ones the repo no longer has.
+
+async function preloadArt(){
+
+  if(!window.caches||!artSize.size) return;
+
+  try{
+
+    const c=await caches.open(ART_CACHE), want=new Map();
+
+    artSize.forEach((_,p)=>want.set(new URL(artKey(p)).href,p));
+
+    await Promise.all((await c.keys()).map(async req=>{
+
+      const p=want.get(req.url);
+
+      if(!p){ await c.delete(req); return; }
+
+      const r=await c.match(req); if(r) artBlob.set(p,URL.createObjectURL(await r.blob()));
+
+    }));
+
+  }catch(e){}
+
+}
 function trackArt(t){ const k=normKey(baseName(t.file)); return artUrl(artIndex.get("t:"+k)||artIndex.get("any:"+k)); }
 function groupArt(g){
   if(!g||!g.name||g.loose||(g.tab!=="Albums"&&g.tab!=="Singles")) return null;
@@ -2304,7 +2394,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&libReady
     const files=await loadFiles();
     knownFiles=files.slice();
     try{ localStorage.setItem("mzk:tree",JSON.stringify(files)); }catch(e){}
-    buildArt(files.filter(f=>IMG.test(f.path))); const audioFiles=files.filter(f=>AUDIO.test(f.path)); DATA_TABS.forEach(t=>build(audioFiles,t)); buildAll(); [...data.Singles.tracks,...data.Albums.tracks].forEach(t=>byPath.set(t.path,t)); libReady=true; await refreshOfflineSet(); restoreResume(); counts(); renderSidebar(); setDefaults(); render(true,true);
+    buildArt(files.filter(f=>IMG.test(f.path))); await Promise.race([preloadArt(),new Promise(r=>setTimeout(r,1200))]); const audioFiles=files.filter(f=>AUDIO.test(f.path)); DATA_TABS.forEach(t=>build(audioFiles,t)); buildAll(); [...data.Singles.tracks,...data.Albums.tracks].forEach(t=>byPath.set(t.path,t)); libReady=true; await refreshOfflineSet(); restoreResume(); counts(); renderSidebar(); setDefaults(); render(true,true);
     if(libJsonPaths) setTimeout(discover,1500);
   }catch(err){ bar.hidden=true; $("content").replaceChildren(el("div","msg","Couldn't load the library. "+err.message)); }
 })();
