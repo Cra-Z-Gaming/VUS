@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Links Admin</title>
+<style>
+:root{--bg:#0b0d12;--card:#141824;--hov:#1b2133;--line:#242b3d;--txt:#e8ebf3;--mut:#8791a7;--acc:#7c8cff;--up:#34d399;--down:#f87171;--sel:#1e2c52}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px}
+button,input,select{font:inherit;color:inherit}svg{display:block;flex:none}
+#app{height:100%;max-width:1000px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+#msg{color:var(--mut);word-break:break-all;margin:auto;text-align:center;max-width:560px}
+#login,#panel{display:none}#panel{flex:1;min-height:0;flex-direction:column;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--hov)}.btn:disabled{opacity:.35;cursor:default}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:600}
+.btn.danger{background:#7f1d1d;border-color:#7f1d1d}.btn.danger:hover:not(:disabled){background:#991b1b}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.top h1{font-size:18px;margin:0;flex:1}.top small{color:var(--mut)}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;overflow-x:auto}
+.tab{border:0;background:none;border-radius:8px;padding:7px 11px;cursor:pointer;color:var(--mut);font-weight:600;white-space:nowrap}
+.tab.on{background:var(--hov);color:var(--txt)}.tab b{color:var(--acc);margin-left:4px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.field{flex:1;min-width:140px;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 10px;color:var(--mut)}
+.field input,.field select{flex:1;min-width:0;background:none;border:0;outline:0;padding:9px 0;color:var(--txt)}.field select{cursor:pointer}.field option{background:var(--card)}
+.field.sm{flex:0 0 auto;min-width:0}
+#list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px;user-select:none;border:1px solid var(--line);border-radius:12px;padding:6px;background:var(--card)}
+#list::-webkit-scrollbar{width:8px}#list::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+.r{display:grid;grid-template-columns:24px minmax(0,1fr) 46px 46px 56px 78px auto;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;flex:none;border-left:3px solid transparent}
+.r:hover{background:var(--hov)}.r.sel{background:var(--sel)}.r.red{border-left-color:var(--down)}
+.r.head{color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;position:sticky;top:-6px;background:var(--card);z-index:1}
+.r input{accent-color:var(--acc);width:16px;height:16px;margin:0}
+.u{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.u small{color:var(--mut);margin-left:6px}
+.n{text-align:center;color:var(--mut)}.n.g{color:var(--up)}.n.b{color:var(--down)}
+.st{font-size:11.5px;padding:2px 8px;border-radius:20px;background:var(--bg);text-align:center;color:var(--mut)}
+.st.Approved{color:var(--up)}.st.Today{color:var(--acc)}.st.Deleted{color:var(--down)}
+.act{display:flex;gap:4px}.ib{width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--line);background:none;border-radius:8px;cursor:pointer;color:var(--mut)}
+.ib:hover{color:var(--acc);border-color:var(--acc)}.ib.del:hover{color:var(--down);border-color:var(--down)}
+.more{flex:none;border:1px dashed var(--line);background:none;border-radius:8px;padding:9px;color:var(--mut);cursor:pointer}
+.empty{margin:auto;color:var(--mut);padding:30px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="msg">Loading...</div>
+  <div id="login" style="margin:0 auto"><button class="btn pri" id="gbtn">Sign in with Google</button></div>
+  <div id="panel">
+    <div class="top"><h1>Links Admin</h1><small id="who"></small><button class="btn" id="out">Sign out</button></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="bar">
+      <div class="field"><span id="ics"></span><input id="search" placeholder="Search links" autocomplete="off"></div>
+      <div class="field sm"><span id="icso"></span><select id="sort"><option value="new">Newest</option><option value="old">Oldest</option><option value="top">Highest first</option><option value="low">Lowest first</option><option value="most">Most clicked</option><option value="least">Least clicked</option></select></div>
+      <span id="count" style="color:var(--mut)"></span>
+      <button class="btn" id="restore" style="display:none"></button>
+      <button class="btn danger" id="del" disabled></button>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getDatabase,ref,onValue,get,update,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const app=initializeApp({
+  apiKey:"AIzaSyDprkoXQoLuKiSq2ba2Vk35raypu60ySis",
+  authDomain:"linkbin2212.firebaseapp.com",
+  databaseURL:"https://linkbin2212-default-rtdb.firebaseio.com", // must match the URL on your Realtime Database page
+  projectId:"linkbin2212",
+  appId:"1:1055772284354:web:443488ac6e4fbbd2b6b25b"
+});
+const db=getDatabase(app),auth=getAuth(app);
+const CFG={approveUp:10,pendingRedNet:-10,approvedRedDown:50,pageSize:100}; // keep thresholds identical in VUS-Links
+
+const P={
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',sort:'<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
+  ext:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+  undo:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>'
+};
+const ic=(n,s=16)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+const $=id=>document.getElementById(id);
+$("ics").innerHTML=ic("search");$("icso").innerHTML=ic("sort");
+
+const TABS=[["all","All"],["red","Flagged"],["today","Today"],["approved","Approved"],["expired","Expired"],["deleted","Deleted"]];
+let links={},order=[],sel=new Set(),anchor=null,unsub=null,tab="all",shown=CFG.pageSize;
+const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+function stats(l){
+  let up=0,down=0;
+  for(const v of Object.values(l.votes||{}))v===1?up++:down++;
+  const approved=up>=CFG.approveUp;
+  return {up,down,net:up-down,approved,red:approved?down>=CFG.approvedRedDown:(up-down)<=CFG.pendingRedNet};
+}
+const status=(l,today)=>l.deleted?"Deleted":l.s.approved?"Approved":l.day===today?"Today":"Expired";
+const fmt=l=>{try{const x=new URL(l.url);return [x.hostname.replace(/^www\./,""),(x.pathname+x.search).replace(/^\/$/,"")]}catch{return [l.url,""]}};
+
+function draw(){
+  const today=dayKey(new Date()),q=$("search").value.toLowerCase().trim(),sort=$("sort").value;
+  const base=Object.entries(links).map(([id,l])=>({id,...l,s:stats(l)})).filter(l=>typeof l.url==="string"&&(!q||l.url.toLowerCase().includes(q)));
+  for(const l of base)l.st=status(l,today);
+  const match={all:l=>l.st!=="Deleted",red:l=>l.s.red&&l.st!=="Deleted",today:l=>l.st==="Today",approved:l=>l.st==="Approved",expired:l=>l.st==="Expired",deleted:l=>l.st==="Deleted"};
+  $("tabs").replaceChildren(...TABS.map(([k,name])=>{
+    const b=document.createElement("button");b.className="tab"+(k===tab?" on":"");b.append(name);
+    const c=document.createElement("b");c.textContent=base.filter(match[k]).length;b.append(c);
+    b.onclick=()=>{tab=k;sel.clear();anchor=null;shown=CFG.pageSize;$("list").scrollTop=0;draw()};return b}));
+  const cmp={new:(a,b)=>(b.createdAt||0)-(a.createdAt||0),old:(a,b)=>(a.createdAt||0)-(b.createdAt||0),top:(a,b)=>b.s.net-a.s.net,low:(a,b)=>a.s.net-b.s.net,most:(a,b)=>(b.clicks||0)-(a.clicks||0),least:(a,b)=>(a.clicks||0)-(b.clicks||0)}[sort];
+  const items=base.filter(match[tab]).sort(cmp);
+  order=items.map(l=>l.id);
+  for(const id of [...sel])if(!order.includes(id))sel.delete(id);
+
+  const head=document.createElement("div");head.className="r head";
+  const all=document.createElement("input");all.type="checkbox";all.checked=items.length>0&&items.every(l=>sel.has(l.id));
+  all.onclick=()=>{all.checked?order.forEach(id=>sel.add(id)):sel.clear();draw()};
+  head.append(all,...["Link","Up","Down","Clicks","Status",""].map(t=>{const s=document.createElement("span");s.textContent=t;return s}));
+
+  const kb=$("list").scrollTop;
+  const rows=items.slice(0,shown).map((l,i)=>{
+    const r=document.createElement("div");r.className="r"+(sel.has(l.id)?" sel":"")+(l.s.red?" red":"");
+    const cb=document.createElement("input");cb.type="checkbox";cb.checked=sel.has(l.id);
+    const [h,p]=fmt(l);const u=document.createElement("div");u.className="u";u.title=l.url;u.textContent=h;
+    if(p){const s=document.createElement("small");s.textContent=p;u.append(s)}
+    const mk=(t,c="")=>{const s=document.createElement("span");s.className="n "+c;s.textContent=t;return s};
+    const st=document.createElement("span");st.className="st "+l.st;st.textContent=l.st;
+    const act=document.createElement("div");act.className="act";
+    const open=document.createElement("button");open.className="ib";open.title="Open";open.innerHTML=ic("ext");
+    open.onclick=e=>{e.stopPropagation();if(/^https?:\/\//i.test(l.url))window.open(l.url,"_blank","noopener,noreferrer")};
+    act.append(open);
+    r.append(cb,u,mk(l.s.up,"g"),mk(l.s.down,"b"),mk(l.clicks||0),st,act);
+    r.onclick=e=>{if(e.target.closest("button"))return;pick(i,e)};return r});
+  const els=[head,...rows];
+  if(items.length>shown){const b=document.createElement("button");b.className="more";b.textContent=`Show more (${items.length-shown} left)`;b.onclick=()=>{shown+=CFG.pageSize;draw()};els.push(b)}
+  if(!items.length){const e=document.createElement("div");e.className="empty";e.textContent="Nothing here";els.push(e)}
+  $("list").replaceChildren(...els);$("list").scrollTop=kb;
+
+  const d=tab==="deleted";
+  $("count").textContent=`${sel.size} selected / ${items.length}`;
+  $("del").innerHTML=ic("trash")+(d?"Delete forever":"Delete");$("del").disabled=!sel.size;
+  $("restore").style.display=d?"":"none";$("restore").innerHTML=ic("undo")+"Restore";$("restore").disabled=!sel.size;
+}
+
+// shift = range from last click, ctrl/cmd = toggle one, checkbox = toggle one, plain row click = only that one
+function pick(i,e){
+  const id=order[i],add=e.ctrlKey||e.metaKey;
+  if(e.shiftKey&&anchor!==null){
+    const a=Math.min(anchor,i),b=Math.max(anchor,i);if(!add)sel.clear();
+    for(let k=a;k<=b;k++)sel.add(order[k]);
+  }else if(add||e.target.type==="checkbox"){sel.has(id)?sel.delete(id):sel.add(id);anchor=i}
+  else{sel.clear();sel.add(id);anchor=i}
+  draw();
+}
+async function run(fn){const u={};sel.forEach(id=>fn(u,id));try{await update(ref(db),u);sel.clear();anchor=null;draw()}catch(e){alert("Failed: "+e.message)}}
+
+$("del").onclick=()=>{
+  if(!sel.size)return;
+  if(tab==="deleted"){
+    if(confirm(`Permanently delete ${sel.size} link(s)? This can't be undone.`))run((u,id)=>u["links/"+id]=null);
+  }else run((u,id)=>{u[`links/${id}/deleted`]=true;u[`links/${id}/deletedAt`]=serverTimestamp()});
+};
+$("restore").onclick=()=>run((u,id)=>{u[`links/${id}/deleted`]=null;u[`links/${id}/deletedAt`]=null});
+$("sort").onchange=draw;$("search").oninput=()=>{shown=CFG.pageSize;draw()};
+$("out").onclick=()=>signOut(auth);
+$("gbtn").onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>{$("msg").textContent="Sign-in failed: "+e.message});
+
+onAuthStateChanged(auth,async user=>{
+  if(unsub){unsub();unsub=null}
+  $("panel").style.display="none";$("login").style.display="none";$("msg").style.display="";
+  if(!user||user.isAnonymous){$("msg").textContent="Admin sign-in required.";$("login").style.display="block";return}
+  let isAdmin=false;try{isAdmin=(await get(ref(db,"admins/"+user.uid))).exists()}catch{}
+  if(!isAdmin){$("msg").textContent=`Signed in as ${user.email}, but this account isn't an admin. Add this UID under /admins in the Firebase console (value true): ${user.uid}`;$("login").style.display="block";return}
+  $("msg").style.display="none";$("who").textContent=user.email;$("panel").style.display="flex";
+  unsub=onValue(ref(db,"links"),snap=>{links=snap.val()||{};draw()});
+});
+</script>
+</body>
+</html>
