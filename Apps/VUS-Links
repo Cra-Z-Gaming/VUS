@@ -14,6 +14,7 @@ svg{display:block;flex:none}
 header{display:flex;align-items:center;gap:10px}
 .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#7c8cff,#b06cff);display:grid;place-items:center;color:#fff}
 h1{font-size:19px;margin:0}header small{color:var(--mut);font-size:12px;display:block}
+.adm{margin-left:auto;background:none;border:1px solid transparent;border-radius:8px;padding:4px 8px;font-size:11px;color:var(--mut);opacity:.12;cursor:pointer;transition:opacity .2s}.adm:hover,.adm:focus-visible{opacity:1;border-color:var(--line)}
 .add{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
 .add:focus-within{border-color:var(--acc)}
 textarea{flex:1;resize:none;height:38px;max-height:130px;background:none;border:0;outline:0;padding:9px 8px;transition:height .15s}
@@ -68,7 +69,7 @@ textarea:focus{height:96px}
 </head>
 <body>
 <div id="app">
-  <header><div class="logo" id="logo"></div><div><h1>Links</h1><small id="sub">Connecting...</small></div></header>
+  <header><div class="logo" id="logo"></div><div><h1>Links</h1><small id="sub">Connecting...</small></div><button class="adm" id="adm">Approved Links</button></header>
   <div class="add"><textarea id="url" placeholder="Paste one or more links (one per line or separated by spaces)"></textarea><button class="btn" id="add"></button></div>
   <div class="bar">
     <div class="field"><span id="ics"></span><input id="search" placeholder="Search links" autocomplete="off"></div>
@@ -235,17 +236,35 @@ async function submit(){
 }
 
 $("add").onclick=submit;
+
+// Faint top-right button (shows on hover). Fetches the admin page and writes it into a new blank tab.
+// Hiding the button isn't security: the admin page still needs your Google login and the /admins rule.
+const ADMIN_URL="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Other/VUS-Links-Admin.html";
+async function openAdmin(){
+  const w=window.open("about:blank","_blank");
+  if(!w)return toast("Pop-up blocked");
+  try{
+    const r=await fetch(ADMIN_URL+"?t="+Date.now());
+    if(!r.ok)throw new Error(r.status);
+    const html=await r.text();
+    w.document.open();w.document.write(html);w.document.close();
+  }catch{w.close();toast("Couldn't load the admin page")}
+}
+$("adm").onclick=openAdmin;
 $("url").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))submit()});
 $("search").addEventListener("input",()=>{shown=CFG.pageSize;render()});
 $("sort").onchange=()=>{shown=CFG.pageSize;render()};
 $("pill").onclick=()=>{resort=true;shown=CFG.pageSize;$("list").scrollTop=0;render()};
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.t;shown=CFG.pageSize;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b));$("list").scrollTop=0;render()});
 
+let listening=false;
 onAuthStateChanged(auth,user=>{
-  if(!user)return;uid=user.uid;
+  if(!user){signInAnonymously(auth).catch(()=>{$("sub").textContent="Sign-in failed (is Anonymous auth enabled?)"});return}
+  uid=user.uid;
+  if(listening){render();return}
+  listening=true;
   onValue(ref(db,"links"),snap=>{links=snap.val()||{};render()},()=>toast("Couldn't load links"));
 });
-signInAnonymously(auth).catch(()=>{$("sub").textContent="Sign-in failed (is Anonymous auth enabled?)"});
 </script>
 </body>
 </html>
