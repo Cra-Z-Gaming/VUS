@@ -33,7 +33,7 @@ button,input,select{font:inherit;color:inherit}svg{display:block;flex:none}
 .u{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.u small{color:var(--mut);margin-left:6px}
 .n{text-align:center;color:var(--mut)}.n.g{color:var(--up)}.n.b{color:var(--down)}
 .st{font-size:11.5px;padding:2px 8px;border-radius:20px;background:var(--bg);text-align:center;color:var(--mut)}
-.st.Approved{color:var(--up)}.st.Today{color:var(--acc)}.st.Deleted{color:var(--down)}
+.st.Approved{color:var(--up)}.st.Today{color:var(--acc)}.st.Deleted{color:var(--down)}.st.Blocked{color:var(--down)}
 .act{display:flex;gap:4px}.ib{width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--line);background:none;border-radius:8px;cursor:pointer;color:var(--mut)}
 .ib:hover{color:var(--acc);border-color:var(--acc)}.ib.del:hover{color:var(--down);border-color:var(--down)}
 .more{flex:none;border:1px dashed var(--line);background:none;border-radius:8px;padding:9px;color:var(--mut);cursor:pointer}
@@ -52,6 +52,7 @@ button,input,select{font:inherit;color:inherit}svg{display:block;flex:none}
       <div class="field sm"><span id="icso"></span><select id="sort"><option value="new">Newest</option><option value="old">Oldest</option><option value="top">Highest first</option><option value="low">Lowest first</option><option value="most">Most clicked</option><option value="least">Least clicked</option></select></div>
       <span id="count" style="color:var(--mut)"></span>
       <button class="btn" id="restore" style="display:none"></button>
+      <button class="btn" id="bl" disabled></button>
       <button class="btn danger" id="del" disabled></button>
     </div>
     <div id="list"></div>
@@ -77,14 +78,15 @@ const P={
   search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',sort:'<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
   ext:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
-  undo:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>'
+  undo:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
+  ban:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>'
 };
 const ic=(n,s=16)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
 const $=id=>document.getElementById(id);
 $("ics").innerHTML=ic("search");$("icso").innerHTML=ic("sort");
 
-const TABS=[["all","All"],["red","Flagged"],["today","Today"],["approved","Approved"],["expired","Expired"],["deleted","Deleted"]];
-let links={},order=[],sel=new Set(),anchor=null,unsub=null,tab="all",shown=CFG.pageSize;
+const TABS=[["all","All"],["red","Flagged"],["today","Today"],["approved","Approved"],["expired","Expired"],["deleted","Deleted"],["blacklist","Blacklist"]];
+let links={},bl={},blDraft="",order=[],sel=new Set(),anchor=null,unsub=null,tab="all",shown=CFG.pageSize;
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 function stats(l){
   let up=0,down=0;
@@ -92,18 +94,61 @@ function stats(l){
   const approved=up>=CFG.approveUp;
   return {up,down,net:up-down,approved,red:approved?down>=CFG.approvedRedDown:(up-down)<=CFG.pendingRedNet};
 }
-const status=(l,today)=>l.deleted?"Deleted":l.s.approved?"Approved":l.day===today?"Today":"Expired";
+const status=(l,today)=>l.deleted?"Deleted":blocked(l.url)?"Blocked":l.s.approved?"Approved":l.day===today?"Today":"Expired";
 const fmt=l=>{try{const x=new URL(l.url);return [x.hostname.replace(/^www\./,""),(x.pathname+x.search).replace(/^\/$/,"")]}catch{return [l.url,""]}};
+
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,"").toLowerCase()}catch{return""}};
+const bkey=d=>d.replace(/\./g,",");
+const hm=(h,d)=>h===d||h.endsWith("."+d);
+const blocked=u=>{const h=host(u);return !!h&&Object.values(bl).some(b=>b&&b.domain&&hm(h,b.domain))};
+const cleanDomain=s=>{s=s.trim().toLowerCase().replace(/^[a-z][a-z\d+.-]*:\/\//,"").split(/[\/?#]/)[0].replace(/^www\./,"");return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s)?s:null};
+
+// Blacklisting deletes every existing link on the domain (and its subdomains) and blocks it from being added again.
+async function blacklist(domains){
+  domains=[...new Set(domains.filter(Boolean))];
+  if(!domains.length)return;
+  const hit=Object.entries(links).filter(([id,l])=>typeof l.url==="string"&&domains.some(d=>hm(host(l.url),d)));
+  if(!confirm(`Blacklist ${domains.length} domain(s)?\n\n${domains.join("\n")}\n\nThis permanently deletes ${hit.length} existing link(s) from them and blocks them from being added again.`))return;
+  const u={};
+  domains.forEach(d=>u["blacklist/"+bkey(d)]={domain:d,at:serverTimestamp()});
+  hit.forEach(([id])=>u["links/"+id]=null);
+  try{await update(ref(db),u);sel.clear();anchor=null;draw()}catch(e){alert("Failed: "+e.message)}
+}
+function drawBL(){
+  const add=document.createElement("div");add.className="r";add.style.gridTemplateColumns="minmax(0,1fr) auto";
+  const inp=document.createElement("input");inp.id="bli";inp.type="text";inp.value=blDraft;inp.placeholder="Add a domain to blacklist (e.g. example.com)";
+  inp.style.cssText="width:100%;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;outline:0;color:var(--txt);user-select:text;-webkit-user-select:text";
+  inp.oninput=()=>blDraft=inp.value;
+  const addBtn=document.createElement("button");addBtn.className="btn";addBtn.innerHTML=ic("ban")+"Blacklist";
+  const submit=()=>{const d=cleanDomain(inp.value);if(!d)return alert("Enter a valid domain, like example.com");blDraft="";blacklist([d])};
+  addBtn.onclick=submit;inp.onkeydown=e=>{if(e.key==="Enter")submit()};
+  add.append(inp,addBtn);
+  const rows=Object.entries(bl).filter(([k,b])=>b&&b.domain).sort((a,b)=>(b[1].at||0)-(a[1].at||0)).map(([k,b])=>{
+    const r=document.createElement("div");r.className="r";r.style.gridTemplateColumns="minmax(0,1fr) auto auto";
+    const u=document.createElement("div");u.className="u";u.textContent=b.domain;
+    const d=document.createElement("span");d.className="n";d.textContent=b.at?new Date(b.at).toLocaleDateString():"";
+    const x=document.createElement("button");x.className="ib";x.title="Remove from blacklist";x.innerHTML=ic("undo");
+    x.onclick=()=>update(ref(db),{["blacklist/"+k]:null}).catch(e=>alert("Failed: "+e.message));
+    r.append(u,d,x);return r;
+  });
+  const els=[add,...rows];
+  if(!rows.length){const e=document.createElement("div");e.className="empty";e.textContent="No blacklisted domains";els.push(e)}
+  const focused=document.activeElement&&document.activeElement.id==="bli";
+  $("list").replaceChildren(...els);
+  if(focused){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}
+  $("count").textContent=`${rows.length} blacklisted`;
+}
 
 function draw(){
   const today=dayKey(new Date()),q=$("search").value.toLowerCase().trim(),sort=$("sort").value;
   const base=Object.entries(links).map(([id,l])=>({id,...l,s:stats(l)})).filter(l=>typeof l.url==="string"&&(!q||l.url.toLowerCase().includes(q)));
   for(const l of base)l.st=status(l,today);
-  const match={all:l=>l.st!=="Deleted",red:l=>l.s.red&&l.st!=="Deleted",today:l=>l.st==="Today",approved:l=>l.st==="Approved",expired:l=>l.st==="Expired",deleted:l=>l.st==="Deleted"};
+  const match={all:l=>l.st!=="Deleted",red:l=>(l.s.red||l.st==="Blocked")&&l.st!=="Deleted",today:l=>l.st==="Today",approved:l=>l.st==="Approved",expired:l=>l.st==="Expired",deleted:l=>l.st==="Deleted"};
   $("tabs").replaceChildren(...TABS.map(([k,name])=>{
     const b=document.createElement("button");b.className="tab"+(k===tab?" on":"");b.append(name);
-    const c=document.createElement("b");c.textContent=base.filter(match[k]).length;b.append(c);
+    const c=document.createElement("b");c.textContent=k==="blacklist"?Object.keys(bl).length:base.filter(match[k]).length;b.append(c);
     b.onclick=()=>{tab=k;sel.clear();anchor=null;shown=CFG.pageSize;$("list").scrollTop=0;draw()};return b}));
+  if(tab==="blacklist"){$("del").style.display="none";$("restore").style.display="none";$("bl").style.display="none";drawBL();return}
   const cmp={new:(a,b)=>(b.createdAt||0)-(a.createdAt||0),old:(a,b)=>(a.createdAt||0)-(b.createdAt||0),top:(a,b)=>b.s.net-a.s.net,low:(a,b)=>a.s.net-b.s.net,most:(a,b)=>(b.clicks||0)-(a.clicks||0),least:(a,b)=>(a.clicks||0)-(b.clicks||0)}[sort];
   const items=base.filter(match[tab]).sort(cmp);
   order=items.map(l=>l.id);
@@ -137,6 +182,7 @@ function draw(){
   $("count").textContent=`${sel.size} selected / ${items.length}`;
   $("del").innerHTML=ic("trash")+(d?"Delete forever":"Delete");$("del").disabled=!sel.size;
   $("restore").style.display=d?"":"none";$("restore").innerHTML=ic("undo")+"Restore";$("restore").disabled=!sel.size;
+  $("del").style.display="";$("bl").style.display="";$("bl").innerHTML=ic("ban")+"Blacklist";$("bl").disabled=!sel.size;
 }
 
 // shift = range from last click, ctrl/cmd = toggle one, checkbox = toggle one, plain row click = only that one
@@ -158,6 +204,7 @@ $("del").onclick=()=>{
   }else run((u,id)=>{u[`links/${id}/deleted`]=true;u[`links/${id}/deletedAt`]=serverTimestamp()});
 };
 $("restore").onclick=()=>run((u,id)=>{u[`links/${id}/deleted`]=null;u[`links/${id}/deletedAt`]=null});
+$("bl").onclick=()=>blacklist([...sel].map(id=>host(links[id]?.url||"")));
 $("sort").onchange=draw;$("search").oninput=()=>{shown=CFG.pageSize;draw()};
 $("out").onclick=()=>signOut(auth);
 $("gbtn").onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>{$("msg").textContent="Sign-in failed: "+e.message});
@@ -169,7 +216,9 @@ onAuthStateChanged(auth,async user=>{
   let isAdmin=false;try{isAdmin=(await get(ref(db,"admins/"+user.uid))).exists()}catch{}
   if(!isAdmin){$("msg").textContent=`Signed in as ${user.email}, but this account isn't an admin. Add this UID under /admins in the Firebase console (value true): ${user.uid}`;$("login").style.display="block";return}
   $("msg").style.display="none";$("who").textContent=user.email;$("panel").style.display="flex";
-  unsub=onValue(ref(db,"links"),snap=>{links=snap.val()||{};draw()});
+  const u1=onValue(ref(db,"links"),snap=>{links=snap.val()||{};draw()});
+  const u2=onValue(ref(db,"blacklist"),snap=>{bl=snap.val()||{};draw()});
+  unsub=()=>{u1();u2()};
 });
 </script>
 </body>
