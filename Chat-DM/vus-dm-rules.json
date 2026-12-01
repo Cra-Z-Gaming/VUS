@@ -39,7 +39,7 @@
         },
         "bio": {
           ".write": true,
-          ".validate": "newData.isString() && newData.val().length <= 100"
+          ".validate": "newData.isString() && newData.val().length <= 500"
         },
         "mzk": {
           ".write": true,

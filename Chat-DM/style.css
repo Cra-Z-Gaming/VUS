@@ -2391,6 +2391,19 @@ body.hide-bubcolors .msg-bubble.bubfx { animation: none !important; box-shadow: 
 .pc-actions-sub { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .pc-link-btn { background: none; border: none; padding: 2px 0; color: #94a3b8; font-size: 12.5px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .pc-link-btn:hover { color: #e2e8f0; }
+/* long bios on the small card: a few lines that fade out; click to expand (dm.js fitProfileBio) */
+#chatUserProfileBio.bio-clamp { max-height: 5.6em; overflow: hidden; cursor: pointer; -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent); mask-image: linear-gradient(180deg, #000 40%, transparent); }
+.pc-bio-more { margin-top: 2px; }
+.pc-bio-more[hidden] { display: none; }
+/* nickname line, button and little form on the profile card */
+.pc-nick { color: #86efac; overflow-wrap: anywhere; }
+.pc-nick[hidden], .pc-link-btn[hidden], .pc-nick-form[hidden] { display: none; }
+.pc-nick-form { margin: 0; width: 100%; }
+.pc-nick-row { display: flex; align-items: center; gap: 12px; }
+.pc-nick-row input { flex: 1 1 0; min-width: 0; background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; font-size: 14px; padding: 7px 10px; }
+.pc-nick-note { color: #94a3b8; font-size: 11.5px; margin-top: 4px; }
+.pc-nick-note.bad { color: #fca5a5; }
+.mention-option .mo-nick { color: #86efac; }
 /* "View full profile": a wider, two-column layout (who they are | about them) instead of the same card stretched sideways */
 .pc-full .pc-banner { height: 130px; }
 .pc-full .pc-av { width: 120px; height: 120px; margin: -60px 0 0 28px; font-size: 42px; border-width: 7px; }
@@ -2587,6 +2600,20 @@ body.hide-bubcolors .msg-bubble.bubfx { animation: none !important; box-shadow: 
   border: 1.5px solid #f87171; color: #fff;
   font-weight: 800; letter-spacing: 1px;
   box-shadow: 0 0 7px rgba(220,38,38,.6);
+}
+/* "99" tag (grant-only, /give tag_99, only by #767280): crisp white on solid black, a tight white inner halo inside a wider black shadow. */
+.msg-tag.tg-tag-99 {
+  background: #000; border: 0; border-radius: 6px; color: #fff; text-align: center;
+  font-size: 11.5px; font-weight: 800; letter-spacing: .6px; line-height: 1.35; padding: 3px 11px; margin-left: 12px; margin-right: 6px;
+  text-shadow: none; animation: none;
+  box-shadow: 0 0 2px 1px #fff, 0 0 6px 2px rgba(255,255,255,.75), 0 0 11px 6px rgba(0,0,0,.8), 0 0 18px 9px rgba(0,0,0,.45);
+}
+/* "66" tag (grant-only, /give tag_66, only by #474432): the 99 tag turned inside out. */
+.msg-tag.tg-tag-66 {
+  background: #fff; border: 0; border-radius: 6px; color: #000; text-align: center;
+  font-size: 11.5px; font-weight: 800; letter-spacing: .6px; line-height: 1.35; padding: 3px 11px; margin-left: 12px; margin-right: 6px;
+  text-shadow: none; animation: none;
+  box-shadow: 0 0 2px 1px #000, 0 0 6px 2px rgba(0,0,0,.75), 0 0 11px 6px rgba(255,255,255,.55), 0 0 18px 9px rgba(255,255,255,.25);
 }
 .fxtext { -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; background-size: 200% 100%; }
 .fxt-fx-sunset { background-image: linear-gradient(90deg,#f97316,#ec4899,#a855f7); background-size: 100% 100%; }

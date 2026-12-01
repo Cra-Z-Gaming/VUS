@@ -4396,7 +4396,9 @@ const TAG_GRANTS = {
   "tag-special": { cmd: "tag_special", granters: ["581824"] },
   "tag-div":     { cmd: "tag_div",     granters: ["185920"] },
   "tag-owna":    { cmd: "tag_owna",    granters: ["822414"] },
-  "tag-bb":      { cmd: "tag_BB",      granters: ["328760"] }
+  "tag-bb":      { cmd: "tag_BB",      granters: ["328760"] },
+  "tag-99":      { cmd: "tag_99",      granters: ["767280"] },
+  "tag-66":      { cmd: "tag_66",      granters: ["474432"] }
 };
 function myGrantableTags() { return Object.keys(TAG_GRANTS).filter(id => TAG_GRANTS[id].granters.includes(String(myLoginId || ""))); }
 // Records the grant (tagGrants/<receiver>/<tag> = who gave it and when), then puts the tag in the receiver's inventory. Works for offline people too. Firebase only.
@@ -5022,6 +5024,7 @@ async function handleModerationCommand(text) {
 
 async function sendMessage() {
   try { if (window.VUS_LOADQ && window.VUS_LOADQ.hold) window.VUS_LOADQ.hold(4000); } catch (e) {}   // your message goes first; queued background loading waits a moment
+  if (myName) expandNicknames();   // "@bestie" -> their real @name before anything reads the box
   const text = $msgInput.value.trim();
   if (!myName) {   // still joining: hold the message and send it the moment the join finishes
     if (text) { pendingJoinText = text; $msgInput.value = ""; autosizeInput(); updateCharCounter(); showComposerNotice("Joining chat... your message will send in a moment."); }
@@ -8012,12 +8015,108 @@ function clearMention() {
   picked.clear(); popupFor = null;
   syncMentionMirror();
 }
-$msgInput.addEventListener("input", () => { popupFor = null; syncMentionMirror(); });
+$msgInput.addEventListener("input", e => {
+  popupFor = !e.isComposing && String(e.inputType || "").startsWith("insert") ? expandTypedNickname() : null;
+  syncMentionMirror();
+});
 ["keyup", "click", "focus"].forEach(ev => $msgInput.addEventListener(ev, () => updateMentionPopup()));
 $msgInput.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $msgInput) { popupFor = null; hideMentionPopup(); } }, 160));
 $msgInput.addEventListener("scroll", () => { $mentionMirror.scrollTop = $msgInput.scrollTop; updateMentionPopup(); });
 window.addEventListener("resize", () => { if (mirrorSegs.length) syncMentionMirror(); });
 setInterval(() => { if ($msgInput.value !== lastMirrorText) syncMentionMirror(); }, 200);   // catches changes made by code (send, edit)
+
+/* ══════════ Nicknames ══════════
+   Your own private name for someone, set from their profile card (dm.js). Saved in this browser, separately for each
+   login. Typing @nickname turns into their real @name as you finish it (or when you send), so everyone else sees who
+   you meant instead of your private nickname. A real username always wins over a nickname. */
+const NICK_KEY = "vus_chat_nicks_v1:";          // + your login ID
+const NICK_RE = /^[\p{L}\p{N}_\-]{1,24}$/u;
+const mentionable = n => !!n && n.length <= 40 && !/[\s@⁣⁤​]/.test(n);
+function nickMap() {                             // their login ID -> { nick, name }
+  const out = {};
+  if (!myLoginId) return out;
+  try {
+    const saved = JSON.parse(localStorage.getItem(NICK_KEY + myLoginId) || "{}") || {};
+    Object.keys(saved).forEach(id => {
+      const e = saved[id];
+      if (/^\d{4,12}$/.test(id) && e && typeof e.nick === "string" && NICK_RE.test(e.nick) && typeof e.name === "string") out[id] = { nick: e.nick, name: e.name };
+    });
+  } catch (e) {}
+  return out;
+}
+function saveNickMap(map) { try { localStorage.setItem(NICK_KEY + myLoginId, JSON.stringify(map)); return true; } catch (e) { return false; } }
+function nicknameOf(id) { const e = nickMap()[String(id || "")]; return e ? e.nick : ""; }
+// the name they go by right now (it may have changed since you saved the nickname)
+function nickTargetName(id, saved) {
+  const on = latestPresenceList.find(p => String(p.loginId || "") === id);
+  return (on && on.name) || knownPeople.get(id) || saved;
+}
+function isRealName(word) {
+  const w = String(word).toLowerCase(), is = n => String(n || "").toLowerCase() === w;
+  return is(myName) || latestPresenceList.some(p => is(p.name)) || [...knownPeople.values()].some(is);
+}
+// "bestie" -> the real name it stands for, or "" if it isn't one of your nicknames
+function nameForNickname(word) {
+  if (picked.has(word) || isRealName(word)) return "";
+  const map = nickMap(), w = word.toLowerCase();
+  const id = Object.keys(map).find(k => map[k].nick.toLowerCase() === w);
+  const name = id ? nickTargetName(id, map[id].name) : "";
+  return mentionable(name) ? name : "";
+}
+async function setNickname(id, name, nick) {     // an empty nickname removes it
+  id = String(id || ""); name = String(name || "").trim(); nick = String(nick || "").trim().replace(/^@+/, "");
+  const fail = error => ({ ok: false, error });
+  const save = map => saveNickMap(map) ? { ok: true, nick } : fail("Couldn't save on this browser.");
+  const me = myLoginId;
+  if (!me || !/^\d{4,12}$/.test(id) || id === String(me)) return fail("You can't nickname this account.");
+  if (!nick) { const map = nickMap(); delete map[id]; return save(map); }
+  if (!NICK_RE.test(nick)) return fail("Use 1 to 24 letters, numbers, _ or - (no spaces).");
+  if (!mentionable(name)) return fail("Their name can't be @mentioned, so a nickname wouldn't work.");
+  const low = nick.toLowerCase();
+  if (low === name.toLowerCase()) return fail("That's already their name.");
+  let taken = isRealName(nick);
+  if (!taken && window.VUS_DM && window.VUS_DM.searchUsernames) taken = (await window.VUS_DM.searchUsernames(nick)).some(u => String(u.username).toLowerCase() === low);
+  if (taken) return fail("That's someone's username. Pick a different nickname.");
+  if (myLoginId !== me) return fail("You switched accounts. Try again.");
+  const map = nickMap();   // read after the search: another tab may have saved meanwhile
+  if (Object.keys(map).some(k => k !== id && map[k].nick.toLowerCase() === low)) return fail("You already use that nickname for someone else.");
+  map[id] = { nick, name };
+  rememberPerson(id, name);
+  return save(map);
+}
+function refreshNickname(id, name) {             // the profile card just loaded their latest name
+  const map = nickMap(); id = String(id || "");
+  if (!map[id] || !mentionable(name)) return;
+  rememberPerson(id, name);
+  if (map[id].name !== name) { map[id].name = name; saveNickMap(map); }
+}
+function noteMention(name) { if (!picked.has(name) && picked.size < MENTION_MAX) picked.set(name, false); }   // silent until you choose Ping
+// as you finish typing "@bestie" (a space or punctuation after it)
+function expandTypedNickname() {
+  const v = $msgInput.value, cur = $msgInput.selectionStart;
+  if (v.trimStart().startsWith("/")) return null;
+  const m = v.slice(0, cur).match(/(?<![\p{L}\p{N}_@.\/])@([\p{L}\p{N}_\-]{1,24})([\s,!?;:)])$/u);
+  const name = m ? nameForNickname(m[1]) : "";
+  if (!name) return null;
+  const head = v.slice(0, m.index) + "@" + name + m[2];
+  $msgInput.value = head + v.slice(cur);
+  $msgInput.selectionStart = $msgInput.selectionEnd = head.length;
+  noteMention(name);
+  return name;
+}
+// every @nickname still in the box, right before sending
+function expandNicknames() {
+  const v = $msgInput.value;
+  if (v.indexOf("@") < 0 || v.trimStart().startsWith("/")) return;   // commands are left as typed
+  const out = v.replace(/(?<![\p{L}\p{N}_@.\/])@([\p{L}\p{N}_\-]{1,24})(?![\p{L}\p{N}_\-]|\.[\p{L}\p{N}_])/gu, (all, word) => {
+    const name = nameForNickname(word);
+    if (!name) return all;
+    noteMention(name);
+    return "@" + name;
+  });
+  if (out === v) return;
+  $msgInput.value = out; autosizeInput(); updateCharCounter();
+}
 
 function mentionCandidates(q) {
   q = String(q || "").toLowerCase();
@@ -8028,9 +8127,18 @@ function mentionCandidates(q) {
   latestPresenceList.forEach(e => { if (usable(e.name) && !seen.has(e.name)) { seen.add(e.name); online.push({ name: e.name, online: true }); } });
   knownPeople.forEach((name, id) => { if (usable(name) && !seen.has(name) && !onlineIds.has(id)) { seen.add(name); offline.push({ name, online: false }); } });
   mentionSearchHits.forEach(name => { if (usable(name) && !seen.has(name)) { seen.add(name); offline.push({ name, online: false }); } });
-  const rank = c => { const l = c.name.toLowerCase(); return !q || l.startsWith(q) ? 0 : l.includes(q) ? 1 : 2; };
-  const f = list => list.filter(c => rank(c) < 2).sort((p, r) => rank(p) - rank(r) || p.name.localeCompare(r.name));
-  return { online: f(online), offline: f(offline) };
+  const nickOf = new Map(), nicks = nickMap();   // real name -> your nickname for them
+  Object.keys(nicks).forEach(id => {
+    const name = nickTargetName(id, nicks[id].name);
+    if (!usable(name) || name === myName) return;
+    nickOf.set(name, nicks[id].nick);
+    if (!seen.has(name)) { seen.add(name); offline.push({ name, online: false }); }
+  });
+  online.concat(offline).forEach(c => { c.nick = nickOf.get(c.name) || ""; });
+  const rank = c => { const l = c.name.toLowerCase(), k = c.nick.toLowerCase(); return !q || l.startsWith(q) || (k && k.startsWith(q)) ? 0 : l.includes(q) || k.includes(q) ? 1 : 2; };
+  const exact = q && !isRealName(q) ? online.concat(offline).filter(c => c.nick.toLowerCase() === q) : [];   // goes first, so Enter picks it
+  const f = list => list.filter(c => !exact.includes(c) && rank(c) < 2).sort((p, r) => rank(p) - rank(r) || p.name.localeCompare(r.name));
+  return { exact, online: f(online), offline: f(offline) };
 }
 function pickMention(name) {
   if (picked.size >= MENTION_MAX && !picked.has(name)) { showComposerNotice("You can mention up to " + MENTION_MAX + " people in one message."); return; }
@@ -8051,7 +8159,7 @@ function pickMention(name) {
 function renderMentionDropdown() {
   $mentionDropdown.innerHTML = "";
   addMentionCancelRow(mentionQuery ? "Mention “" + mentionQuery + "”…" : "Mention someone");
-  const { online, offline } = mentionCandidates(mentionQuery);
+  const { exact, online, offline } = mentionCandidates(mentionQuery);
   const rows = [];
   const group = (label, list) => {
     if (!list.length) return;
@@ -8066,6 +8174,7 @@ function renderMentionDropdown() {
       const dot = document.createElement("span"); dot.className = "mo-dot " + (c.online ? "on" : "off");
       const nm = document.createElement("span"); nm.className = "mo-name"; nm.textContent = c.name;
       btn.append(dot, nm);
+      if (c.nick) { const k = document.createElement("span"); k.className = "mo-tag mo-nick"; k.textContent = "@" + c.nick; k.title = "Your nickname for them"; btn.appendChild(k); }
       if (!c.online) { const t = document.createElement("span"); t.className = "mo-tag"; t.textContent = "offline"; btn.appendChild(t); }
       btn.addEventListener("mousedown", e => e.preventDefault());
       btn.addEventListener("click", () => pickMention(c.name));
@@ -8073,6 +8182,7 @@ function renderMentionDropdown() {
       rows.push(btn);
     });
   };
+  group("Your nickname", exact);
   group("Online", online);
   group("Offline (they’ll see it when they’re back)", offline);
   if (!rows.length) {
@@ -10215,6 +10325,8 @@ const CRATE_ITEMS = [
   { id: "tag-div", type: "tag", rar: "legendary", name: "<div>", fb: true },
   { id: "tag-owna", type: "tag", rar: "impossible", name: "owna approved", fb: true },   // grant-only: only #822414 can give it (/give tag_owna)
   { id: "tag-bb", type: "tag", rar: "legendary", name: "BB", fb: true },   // grant-only: only #328760 can give it (/give tag_BB)
+  { id: "tag-99", type: "tag", rar: "legendary", name: "99", fb: true },   // grant-only: only #767280 (99ricky) can give it (/give tag_99)
+  { id: "tag-66", type: "tag", rar: "legendary", name: "66", fb: true },   // grant-only: only #474432 can give it (/give tag_66)
   // Shop-only (1000 coins in the Shop, never from a crate): a shiny gold tag
   { id: "tag-loaded",  type: "tag", rar: "legendary", name: "Loaded 💰", shop: true, price: 1000, legacy: true, blurb: "A shiny gold tag. Only sold here, never found in crates." },
   // ── Shop-only items (never in a crate). Ids start with "shp-". The price list lives in the database rules too (coins → sh), so a new
@@ -12534,6 +12646,7 @@ window.VUS_CHAT = {
   cosmFor: async id => { try { const p = await ChatBackend.getProfile(id); const c = cosmFields(p && p.cosm); if (!c.ring && p && p.color && p.color.ring) c.ring = p.color.ring; return await ownedCosmOnly(id, c); } catch (e) { return {}; } },
   tagEl, reportUser, applyRingTo, maskFiltered,
   toggleBotMute, botMutedList: () => botMutedMap,
+  nicknameOf, setNickname, refreshNickname,
   myId: () => myLoginId, myName: () => myName, crateStock, srvNow, db: () => ChatBackend._db,
   activeMsFor, formatActiveTime, openInventoryOf,
   banInfoFor: async id => {

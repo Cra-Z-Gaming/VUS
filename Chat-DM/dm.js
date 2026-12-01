@@ -384,7 +384,7 @@ async function unblockUser(otherAccountKey) {
   catch (e) { return { ok: false, error: "Couldn't unblock — try again." }; }
 }
 
-const BIO_MAX_LENGTH = 100;
+const BIO_MAX_LENGTH = 500;   // the same number is in vus-dm-rules.json (users/$key/bio)
 const AVATAR_MAX_DIMENSION = 64;
 const AVATAR_JPEG_QUALITY = 0.55;
 
@@ -1925,6 +1925,7 @@ document.addEventListener("keydown", (e) => {
 window.VUS_UI = Object.assign(window.VUS_UI || {}, { openSettings, closeSettings });
 function updateBioCount() { $profileBioCount.textContent = $profileBioInput.value.length + "/" + BIO_MAX_LENGTH; }
 $profileBioInput.addEventListener("input", updateBioCount);
+$profileBioInput.maxLength = BIO_MAX_LENGTH;
 // shape the MZK code as it's typed or pasted: capitals only, dash after the 5th character
 $profileMzkInput.addEventListener("input", () => {
   const raw = $profileMzkInput.value.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 10);
@@ -4032,6 +4033,27 @@ const $chatUserProfileSong = document.getElementById("chatUserProfileSong");
 let profileSongUnsub = null;
 function stopProfileSong() { if (profileSongUnsub) { profileSongUnsub(); profileSongUnsub = null; } }
 
+// Long bios: the small card shows the first few lines fading out. Click the text (or "Show more") to read it all right there;
+// "View full profile" always shows the whole thing.
+const BIO_CARD_LINES = 4;   // style.css (.bio-clamp) shows this many lines
+const $chatUserProfileBioMore = h("button", { type: "button", className: "pc-link-btn pc-bio-more" }, "Show more");
+$chatUserProfileBioMore.hidden = true;
+$chatUserProfileBioWrap.appendChild($chatUserProfileBioMore);
+let profileBioOpen = false;
+function fitProfileBio() {
+  const card = $chatUserProfileOverlay.querySelector(".profile-card");
+  const full = !!(card && card.classList.contains("pc-full"));
+  const line = parseFloat(getComputedStyle($chatUserProfileBio).lineHeight) || 20;
+  const long = !full && $chatUserProfileBio.scrollHeight > line * BIO_CARD_LINES + 4;
+  $chatUserProfileBio.classList.toggle("bio-clamp", long && !profileBioOpen);
+  $chatUserProfileBioMore.hidden = !long;
+  $chatUserProfileBioMore.textContent = profileBioOpen ? "Show less" : "Show more";
+}
+function setProfileBioOpen(on) { profileBioOpen = on; fitProfileBio(); }
+$chatUserProfileBioMore.addEventListener("click", () => setProfileBioOpen(!profileBioOpen));
+$chatUserProfileBio.addEventListener("click", e => { if (!e.target.closest("a") && $chatUserProfileBio.classList.contains("bio-clamp")) setProfileBioOpen(true); });
+if (window.ResizeObserver) new ResizeObserver(() => fitProfileBio()).observe($chatUserProfileBio);   // the card changes width when it goes full and back
+
 function closeChatUserProfile() { stopProfileSong(); profileGoneToken++; $chatUserProfileOverlay.style.display = "none"; }
 // "View full profile": the same card, bigger and centred.
 const $chatUserProfileFullBtn = document.getElementById("chatUserProfileFullBtn");
@@ -4039,8 +4061,64 @@ function setProfileFull(on) {
   const card = $chatUserProfileOverlay.querySelector(".profile-card");
   if (card) card.classList.toggle("pc-full", !!on);
   $chatUserProfileFullBtn.textContent = on ? "Back to card" : "View full profile";
+  fitProfileBio();
 }
 $chatUserProfileFullBtn.addEventListener("click", () => setProfileFull(!$chatUserProfileOverlay.querySelector(".profile-card").classList.contains("pc-full")));
+// Nickname: your own private name for this person, used as @nickname in chat (see "Nicknames" in chat.js).
+const $chatUserProfileNick = h("div", { id: "chatUserProfileNick", className: "pc-joined pc-nick" });
+const $chatUserProfileNickBtn = h("button", { id: "chatUserProfileNickBtn", type: "button", className: "pc-link-btn" }, "Set nickname");
+const $nickInput = h("input", { id: "chatUserProfileNickInput", type: "text", maxlength: "24", placeholder: "Nickname (empty removes it)", "aria-label": "Nickname", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+const $nickSave = h("button", { type: "submit", className: "pc-link-btn" }, "Save");
+const $nickCancel = h("button", { type: "button", className: "pc-link-btn" }, "Cancel");
+const $nickNote = h("div", { className: "pc-nick-note" });
+const $nickForm = h("form", { className: "pc-nick-form" }, h("div", { className: "pc-nick-row" }, $nickInput, $nickSave, $nickCancel), $nickNote);
+$chatUserProfileId.after($chatUserProfileNick);
+$chatUserProfileFullBtn.before($chatUserProfileNickBtn);
+$chatUserProfileFullBtn.parentNode.after($nickForm);
+let profileNickToken = 0;   // goes up whenever the card changes, so a slow save can't paint on someone else's card
+function resetProfileNick() {
+  profileNickToken++;
+  $chatUserProfileNick.hidden = true; $chatUserProfileNickBtn.hidden = true; $nickForm.hidden = true;
+  $nickSave.disabled = false; $chatUserProfileNickBtn.onclick = null; $nickForm.onsubmit = null;
+}
+resetProfileNick();
+$nickCancel.addEventListener("click", () => { $nickForm.hidden = true; });
+$nickInput.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); $nickForm.hidden = true; } });
+function setupProfileNick(prof) {
+  const chat = window.VUS_CHAT;
+  if (!chat || !chat.setNickname || !prof.id || !chat.myId() || String(prof.id) === String(chat.myId())) return;
+  const token = profileNickToken;
+  const paint = () => {
+    const nick = chat.nicknameOf(prof.id);
+    $chatUserProfileNick.textContent = nick ? "Your nickname: @" + nick : "";
+    $chatUserProfileNick.title = "Only you can see this.";
+    $chatUserProfileNick.hidden = !nick;
+    $chatUserProfileNickBtn.textContent = nick ? "Change nickname" : "Set nickname";
+  };
+  chat.refreshNickname(prof.id, prof.username);
+  $chatUserProfileNickBtn.hidden = false;
+  $chatUserProfileNickBtn.onclick = () => {
+    $nickInput.value = chat.nicknameOf(prof.id);
+    $nickNote.textContent = "Only you see it. Type @nickname in chat to mention them.";
+    $nickNote.classList.remove("bad");
+    $nickForm.hidden = false;
+    $nickInput.focus(); $nickInput.select();
+  };
+  $nickForm.onsubmit = async e => {
+    e.preventDefault();
+    if ($nickSave.disabled) return;
+    $nickSave.disabled = true;
+    let r;
+    try { r = await chat.setNickname(prof.id, prof.username, $nickInput.value); }
+    catch (x) { r = { ok: false, error: "Couldn't check that name. Try again." }; }
+    if (token !== profileNickToken) return;
+    $nickSave.disabled = false;
+    if (!r.ok) { $nickNote.textContent = r.error; $nickNote.classList.add("bad"); return; }
+    $nickForm.hidden = true;
+    paint();
+  };
+  paint();
+}
 // An account that doesn't exist (any more): say so, then the card removes itself.
 let profileGoneToken = 0;
 function profileGone(name) {
@@ -4076,9 +4154,11 @@ function resetProfileCard() {
   { const rb = document.getElementById("chatUserProfileReportBtn"); if (rb) rb.style.display = "none"; }
   { const sb = document.getElementById("chatUserProfileStaff"); if (sb) { sb.replaceChildren(); sb.style.display = ""; } const sc = document.getElementById("chatUserProfileStaffCard"); if (sc) sc.style.display = "none"; }
   staffRenderToken++;
+  resetProfileNick();
   { const ib = document.getElementById("chatUserProfileInvBtn"); if (ib) { ib.style.display = "none"; ib.onclick = null; } }
   $chatUserProfileRoles.replaceChildren();
   $chatUserProfileBioWrap.style.display = "none";
+  profileBioOpen = false; $chatUserProfileBio.replaceChildren(); $chatUserProfileBio.classList.remove("bio-clamp"); $chatUserProfileBioMore.hidden = true;
   { const j = document.getElementById("chatUserProfileJoined"); if (j) { j.textContent = ""; j.style.display = "none"; } const sn = document.getElementById("chatUserProfileSeen"); if (sn) { sn.textContent = ""; sn.style.display = "none"; } }
   stopProfileSong();
   $chatUserProfileSong.replaceChildren(); $chatUserProfileSong.style.display = "none";
@@ -4258,7 +4338,7 @@ function fillProfileCard(prof, accountKey) {
       usersRef.child(key).child("lastSeen").get().then(snap => { if (snap.exists()) { prof.lastSeen = snap.val(); if ($chatUserProfileName.textContent === prof.username) paint(); } }).catch(() => {});
     }
   }
-  if (prof.bio) { renderBioInto($chatUserProfileBio, prof.bio); $chatUserProfileBioWrap.style.display = "block"; }
+  if (prof.bio) { renderBioInto($chatUserProfileBio, prof.bio); $chatUserProfileBioWrap.style.display = "block"; fitProfileBio(); }
   paintBanNotice(prof);
   paintActiveTime(prof);
   {   // "Inventory": look at their items and collection (public information)
@@ -4273,6 +4353,7 @@ function fillProfileCard(prof, accountKey) {
 
   if (accountKey !== currentSession.accountKey) {
     setupProfileMute(prof);
+    setupProfileNick(prof);
     renderStaffActions(prof);
     if (!(currentUserData && currentUserData.blockedUsers && currentUserData.blockedUsers[accountKey])) {
       $chatUserProfileMsgBtn.style.display = "inline-block";

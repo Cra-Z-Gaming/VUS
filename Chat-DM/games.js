@@ -883,6 +883,9 @@
     Object.keys(games).forEach(function (k) { var g = games[k]; if (!g || !g.p || g.status !== "done") return; if ((g.p.a && g.p.a.id === id) || (g.p.b && g.p.b.id === id)) send("s:" + k, k, "secure", g); });
   }
   setInterval(function () { try { questScan(); } catch (e) {} }, 5000);
+  // Your crate count loads (and changes) without any game data changing, so watch it too: otherwise the lobby stays on "0x only".
+  var seenStock = -1;
+  setInterval(function () { if (!open) return; var n = stock(); if (n !== seenStock) { seenStock = n; onGames(); } }, 1000);
   function badge() { var g = myGid ? viewOf(myGid, myMode) : null; btn.style.color = g && g.status !== "done" ? "#4ade80" : ""; }
   function waitingList() {
     var out = [], t = now();
@@ -914,7 +917,7 @@
   }, 2000);
 
   // ── drawing ──
-  var picked = 1, selGame = "ttt", busy = false, lastViewKey = "";
+  var picked = 1, betChosen = false, selGame = "ttt", busy = false, lastViewKey = "";   // betChosen: you clicked a bet yourself (until then it follows your crate count)
   function render() {
     if (!open) return;
     var viewKey = myGid ? "g" + myGid : spectate ? "s" + spectate.gid : "l", keepY = viewKey === lastViewKey ? pane.scrollTop : 0;   // keep your scroll position while the same screen redraws
@@ -937,7 +940,7 @@
   function renderLobby(wrap) {
     gcSweep();
     var have = stock(), opts = BETS.filter(function (b) { return b <= have; });   // only amounts you actually have
-    if (opts.indexOf(picked) < 0) picked = opts.length > 1 ? opts[1] : 0;   // 0x is always possible; start on 1x when you have a crate
+    if (!betChosen || opts.indexOf(picked) < 0) picked = opts.length > 1 ? opts[1] : 0;   // 0x is always possible; start on 1x when you have a crate
     var c = el("div", "gm-card"); c.appendChild(el("h3", "", "Create a game"));
     var sel = document.createElement("select"); sel.className = "gm-sel";
     ORDER.forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = NAMES[k]; sel.appendChild(o); });
@@ -956,7 +959,7 @@
       if (opts.length === 1) c.appendChild(el("div", "gm-note", "You have no crates, so only free 0x games are open to you. A new crate can be earned every hour by chatting."));
       c.appendChild(el("div", "gm-note", "Pick how many crates to bet. 0x is a free game: no crates are bet, and it still counts as a real game for quests. Otherwise the winner takes both bets. Leaving, or being disconnected for 15 seconds, gives your bet to the other player."));
       var bets = el("div", "gm-bets");
-      opts.forEach(function (n) { var b = el("button", "gm-bet" + (n === picked ? " on" : ""), n + "x"); b.type = "button"; b.onclick = function () { picked = n; render(); }; bets.appendChild(b); });
+      opts.forEach(function (n) { var b = el("button", "gm-bet" + (n === picked ? " on" : ""), n + "x"); b.type = "button"; b.onclick = function () { picked = n; betChosen = true; render(); }; bets.appendChild(b); });
       c.appendChild(bets);
       var go = el("button", "gm-btn p", picked === 0 ? "Create free game (0x)" : "Create game (" + crates(picked) + ")"); go.type = "button"; go.disabled = busy || (cm === "secure" && serverUp === false);
       go.onclick = function () { act(function () { return cm === "direct" ? dCreate(selGame, picked, chCreateOpts()) : call("create", { game: selGame, bet: picked, opt: chCreateOpts() }).then(function (r) { return { gid: r.gid, mode: "secure" }; }); }); };
