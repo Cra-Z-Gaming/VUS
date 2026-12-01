@@ -75,7 +75,7 @@ textarea:focus{height:96px}
     <div class="field"><span id="ics"></span><input id="search" placeholder="Search links" autocomplete="off"></div>
     <div class="field sm"><span id="icso"></span><select id="sort"><option value="top">Highest first</option><option value="low">Lowest first</option><option value="new">Newest</option><option value="old">Oldest</option><option value="most">Most clicked</option><option value="least">Least clicked</option></select></div>
   </div>
-  <div class="tabs"><button class="tab on" data-t="today">Today's group<b id="tc">0</b></button><button class="tab" data-t="approved">Approved<b id="ac">0</b></button></div>
+  <div class="tabs"><button class="tab on" data-t="today">Today's group<b id="tc">0</b></button><button class="tab" data-t="all">All<b id="nc">0</b></button><button class="tab" data-t="approved">Approved<b id="ac">0</b></button></div>
   <button id="pill"></button>
   <div id="list"></div>
 </div>
@@ -109,11 +109,15 @@ const $=id=>document.getElementById(id);
 $("logo").innerHTML=ic("link",20);$("ics").innerHTML=ic("search");$("icso").innerHTML=ic("sort");
 $("add").innerHTML=ic("plus")+"Add";
 
-let uid=null,links={},tab="today",shown=CFG.pageSize,toastT,view={key:"",ids:[],rk:{}},resort=true;
+let uid=null,links={},bl={},tab="today",shown=CFG.pageSize,toastT,view={key:"",ids:[],rk:{}},resort=true;
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(36)};
 const ago=t=>{if(!t)return"";const s=(Date.now()-t)/1e3;return s<60?"just now":s<3600?Math.floor(s/60)+"m ago":s<86400?Math.floor(s/3600)+"h ago":Math.floor(s/86400)+"d ago"};
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("show"),3200)}
+
+// Admin blacklist (/blacklist/{domain with . -> ,}): blocked domains and their subdomains are hidden and can't be submitted.
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"").toLowerCase()}catch{return""}};
+const blocked=u=>{const h=hostOf(u);return !!h&&Object.values(bl).some(b=>b&&typeof b.domain==="string"&&(h===b.domain||h.endsWith("."+b.domain)))};
 
 // Rank colour by upvotes: grey 0-9, green 10, blue 30, purple 50, gold 100, red/white 500
 const rank=up=>up>=500?5:up>=100?4:up>=50?3:up>=30?2:up>=10?1:0;
@@ -165,9 +169,9 @@ function card(l){
 function render(){
   const q=$("search").value.toLowerCase().trim(),today=dayKey(new Date()),sort=$("sort").value;
   const all=Object.entries(links).map(([id,l])=>({id,...l,s:stats(l)}))
-    .filter(l=>!l.deleted&&typeof l.url==="string"&&/^https?:\/\//i.test(l.url)&&(!q||l.url.toLowerCase().includes(q)));
-  const lists={today:all.filter(l=>!l.s.approved&&l.day===today),approved:all.filter(l=>l.s.approved)};
-  $("tc").textContent=lists.today.length;$("ac").textContent=lists.approved.length;
+    .filter(l=>!l.deleted&&typeof l.url==="string"&&/^https?:\/\//i.test(l.url)&&!blocked(l.url)&&(!q||l.url.toLowerCase().includes(q)));
+  const lists={today:all.filter(l=>!l.s.approved&&l.day===today),all,approved:all.filter(l=>l.s.approved)};
+  $("tc").textContent=lists.today.length;$("nc").textContent=lists.all.length;$("ac").textContent=lists.approved.length;
   const cmp={top:(a,b)=>b.s.net-a.s.net||b.createdAt-a.createdAt,low:(a,b)=>a.s.net-b.s.net||b.createdAt-a.createdAt,
     new:(a,b)=>(b.createdAt||0)-(a.createdAt||0),old:(a,b)=>(a.createdAt||0)-(b.createdAt||0),most:(a,b)=>(b.clicks||0)-(a.clicks||0),least:(a,b)=>(a.clicks||0)-(b.clicks||0)}[sort];
   const sorted=lists[tab].sort(cmp),box=$("list"),keep=box.scrollTop;
@@ -205,9 +209,9 @@ function render(){
     els.push(...g.items.slice(0,shown).map(card));
     if(g.items.length>shown){const b=document.createElement("button");b.className="more";b.textContent=`Show more (${g.items.length-shown} left)`;b.onclick=()=>{shown+=CFG.pageSize;render()};els.push(b)}
   }
-  if(!items.length){const e=document.createElement("div");e.className="empty";e.innerHTML=ic("link",40);e.append(q?"No links match your search":tab==="today"?"Nothing new today. Add some links!":"No approved links yet");els.push(e)}
+  if(!items.length){const e=document.createElement("div");e.className="empty";e.innerHTML=ic("link",40);e.append(q?"No links match your search":tab==="today"?"Nothing new today. Add some links!":tab==="all"?"No links yet. Add some!":"No approved links yet");els.push(e)}
   box.replaceChildren(...els);box.scrollTop=keep;
-  $("sub").textContent=`${Object.values(links).filter(l=>!l.deleted).length} links shared`;
+  $("sub").textContent=`${Object.values(links).filter(l=>!l.deleted&&!blocked(l.url)).length} links shared`;
 }
 
 async function vote(id,val){
@@ -219,19 +223,20 @@ async function submit(){
   if(!uid)return toast("Still connecting...");
   const tokens=$("url").value.split(/\s+/).map(t=>t.replace(/^[,;<(\[]+|[,;>)\]]+$/g,"")).filter(Boolean);
   if(!tokens.length)return toast("Paste at least one link");
-  const batch={},seen=new Set();let bad=0,dupes=0;
+  const batch={},seen=new Set();let bad=0,dupes=0,nb=0;
   for(const t of tokens){
     const u=normalize(t);if(!u){bad++;continue}
+    if(blocked(u)){nb++;continue}
     const id=hash(u);
     if(links[id]||seen.has(id)){dupes++;continue}
     seen.add(id);batch[id]={url:u,day:dayKey(new Date()),createdAt:serverTimestamp(),by:uid};
   }
   const n=seen.size;
-  if(!n)return toast(bad?"No valid new links found":"Those links were already submitted");
+  if(!n)return toast(nb?"Those sites aren't allowed here":bad?"No valid new links found":"Those links were already submitted");
   try{
     await update(ref(db,"links"),batch);$("url").value="";tab="today";
     document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
-    toast(`Added ${n} link${n>1?"s":""}`+(dupes?`, ${dupes} duplicate${dupes>1?"s":""} skipped`:"")+(bad?`, ${bad} invalid skipped`:""));
+    toast(`Added ${n} link${n>1?"s":""}`+(dupes?`, ${dupes} duplicate${dupes>1?"s":""} skipped`:"")+(bad?`, ${bad} invalid skipped`:"")+(nb?`, ${nb} not allowed`:""));
   }catch{toast("Couldn't add those links")}
 }
 
@@ -264,6 +269,7 @@ onAuthStateChanged(auth,user=>{
   if(listening){render();return}
   listening=true;
   onValue(ref(db,"links"),snap=>{links=snap.val()||{};render()},()=>toast("Couldn't load links"));
+  onValue(ref(db,"blacklist"),snap=>{bl=snap.val()||{};resort=true;render()},()=>{});
 });
 </script>
 </body>
