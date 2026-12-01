@@ -4484,7 +4484,7 @@ function findModerationTarget(name) {
 // Real account with this 6-digit ID? (checks both DM databases)
 // Real account with this exact username? (checks both DM databases) Lets staff ban
 // people who are offline by name, not just by 6-digit ID.
-async function lookupAccountByUsername(name) {
+async function lookupAccountByUsername(name, strict) {   // strict: a failed read throws instead of counting as "no account"
   const lower = String(name || "").trim().toLowerCase();
   if (!/^[a-z0-9_]{3,24}$/.test(lower)) return null;
   for (const database of [dmAuthDb]) {
@@ -4494,7 +4494,7 @@ async function lookupAccountByUsername(name) {
       if (!keySnap.exists()) continue;
       const account = (await database.ref("users/" + keySnap.val()).get()).val();
       if (account && account.id) return { loginId: String(account.id), username: account.username || lower };
-    } catch (e) {}
+    } catch (e) { if (strict) throw e; }
   }
   return null;
 }
@@ -4726,8 +4726,11 @@ function rankByHandNotice(role) {
   return role.label + " can only be added by hand in the Firebase console: roleIds/" + role.id + "/<6-digit ID> = true.";
 }
 
-async function handleModerationCommand(text) {
+async function handleModerationCommand(text, pin) {
   if (!text.startsWith("/")) return false;
+  // a name that came from a nickname or a list pick is looked up by that account's ID, so it can't land on someone else
+  const pinned = raw => pin && String(raw || "").trim().toLowerCase() === pin.name ? pin.id : raw;
+  const resolve = (raw, opts) => resolveModerationTarget(pinned(raw), opts);
   const parts = text.trim().split(/\s+/);
   let command = parts[0].toLowerCase();
   if (command === "/staff") { VUS_STAFF.open(); return true; }
@@ -4763,7 +4766,7 @@ async function handleModerationCommand(text) {
     if (!mine.includes(tagKey)) { showComposerNotice(TAG_GRANTS[tagKey] ? "You are not allowed to give " + TAG_GRANTS[tagKey].cmd + "." : "Unknown tag. " + usage); return true; }
     const rawTarget = parts.slice(2).join(" ").replace(/^[@#]/, "");
     let target = null;
-    try { target = await resolveModerationTarget(rawTarget, { allowOfflineId: true }); } catch (e) {}
+    try { target = await resolve(rawTarget, { allowOfflineId: true }); } catch (e) {}
     if (!target || !target.loginId) { showComposerNotice("Couldn't find that user. Use their username, @username or #6-digit ID (online or offline)."); return true; }
     try {
       const res = await giveTagTo(tagKey, target.loginId);
@@ -4779,7 +4782,7 @@ async function handleModerationCommand(text) {
   if (command === "/unban") {
     if (parts.length < 2) { showComposerNotice("Use /unban username or /unban loginID"); return true; }
     try {
-      const loginId = await ChatBackend.unbanUser(parts.slice(1).join(" "));
+      const loginId = await ChatBackend.unbanUser(pinned(parts.slice(1).join(" ")));
       showComposerNotice("Unbanned login ID #" + loginId + ".");
     } catch (e) {
       showComposerNotice("Couldn't unban that user: " + (e && e.message ? e.message : "check your connection") + ".");
@@ -4812,7 +4815,7 @@ async function handleModerationCommand(text) {
       showComposerNotice("Use /media on username or /media off username");
       return true;
     }
-    const target = await resolveModerationTarget(parts.slice(2).join(" "));
+    const target = await resolve(parts.slice(2).join(" "));
     if (!guardModerationTarget(target, "change media access for")) return true;
     try {
       await ChatBackend.setImageAccess(target.loginId, mode === "on");
@@ -4829,7 +4832,7 @@ async function handleModerationCommand(text) {
       showComposerNotice("Use /kick name inside a private room.");
       return true;
     }
-    const target = await resolveModerationTarget(parts.slice(1).join(" "));
+    const target = await resolve(parts.slice(1).join(" "));
     if (!guardModerationTarget(target, "kick")) return true;
     await RoomManager.kickFromRoom(currentRoomCode, target.loginId);
     showComposerNotice("Removed " + target.name + " from the room.");
@@ -4847,7 +4850,7 @@ async function handleModerationCommand(text) {
     const problem = checkDurationLimits(durationMs, limits);
     if (problem) { showComposerNotice(problem); return true; }
     const reason = parts.slice(3).join(" ").slice(0, 100);   // anything after the name is the reason
-    const target = await resolveModerationTarget(parts[2], { allowOfflineId: true });   // works on offline people too (name or 6-digit ID)
+    const target = await resolve(parts[2], { allowOfflineId: true });   // works on offline people too (name or 6-digit ID)
     if (!guardModerationTarget(target, "mute")) return true;
 
     const isJustMod = rank < ROLES.admin.rank;
@@ -4874,7 +4877,7 @@ async function handleModerationCommand(text) {
   // ── /unmute (Mod and up; Mods only for mutes they set) ──
   if (command === "/unmute") {
     if (parts.length < 2) { showComposerNotice("Use /unmute username or /unmute loginID"); return true; }
-    const target = await resolveModerationTarget(parts.slice(1).join(" "), { allowOfflineId: true });
+    const target = await resolve(parts.slice(1).join(" "), { allowOfflineId: true });
     if (!guardModerationTarget(target, "unmute")) return true;
     await unmuteTarget(target, false);
     return true;
@@ -4902,7 +4905,7 @@ async function handleModerationCommand(text) {
       banReason = parts.slice(2).join(" ").slice(0, 100);
       if (myRank() < ROLES.crown.rank) durationMs = banLimitsForRank(myRank()).max;   // no permanent bans for this rank: use the longest allowed
     }
-    const target = await resolveModerationTarget(nameParts.join(" "), { allowOfflineId: true });
+    const target = await resolve(nameParts.join(" "), { allowOfflineId: true });
     if (!target) {
       showComposerNotice("Couldn't find that user. Use their exact username or a real 6-digit account ID.");
       return true;
@@ -4924,7 +4927,7 @@ async function handleModerationCommand(text) {
       if (!mine.includes(tagWord)) { showComposerNotice(TAG_GRANTS[tagWord] ? "You are not allowed to remove " + TAG_GRANTS[tagWord].cmd + "." : "Unknown tag. " + usage); return true; }
       const rawTarget = parts.slice(2).join(" ").replace(/^[@#]/, "");
       let target = null;
-      try { target = await resolveModerationTarget(rawTarget, { allowOfflineId: true }); } catch (e) {}
+      try { target = await resolve(rawTarget, { allowOfflineId: true }); } catch (e) {}
       if (!target || !target.loginId) { showComposerNotice("Couldn't find that user. Use their username, @username or #6-digit ID (online or offline)."); return true; }
       if (String(target.loginId) === String(myLoginId)) { showComposerNotice("You can't remove your own tag."); return true; }
       const who = (target.name || ("#" + target.loginId));
@@ -4948,7 +4951,7 @@ async function handleModerationCommand(text) {
       showComposerNotice("You can't remove that rank from chat. Normie: Mod and up. Mod: Co-owner and Owner. Other ranks are changed in the Firebase console.");
       return true;
     }
-    const target = await resolveModerationTarget(parts.slice(2).join(" "), { allowOfflineId: true });
+    const target = await resolve(parts.slice(2).join(" "), { allowOfflineId: true });
     if (!guardModerationTarget(target, "remove a rank from")) return true;
     try {
       await ChatBackend.removeRoleFromId(roleToRemove.id, target.loginId);
@@ -4995,7 +4998,7 @@ async function handleModerationCommand(text) {
       showComposerNotice(checkDurationLimits(0, TIME_LIMITS.tempGrant));
       return true;
     }
-    const target = await resolveModerationTarget(nameParts.join(" "), { allowOfflineId: true });
+    const target = await resolve(nameParts.join(" "), { allowOfflineId: true });
     if (!guardModerationTarget(target, "grant a rank to")) return true;
 
     const alreadyPermanent = roleIdRaw[roleToGrant.id] && roleIdRaw[roleToGrant.id][target.loginId] === true;
@@ -5032,7 +5035,24 @@ async function sendMessage() {
   }
   // Moderation commands must run before timeout and send-cooldown guards so
   // an Owner/Admin can always issue them and receives a useful response.
-  if (await handleModerationCommand(text)) {
+  // Nicknames in a command become real names first, so the command and its log show who it really was.
+  let command = text, pin = null;
+  if (text.startsWith("/") && canRunCommand(text)) {
+    if (commandChecking) return;
+    commandChecking = true;
+    let r;
+    try { r = await expandCommandNicknames(text); } finally { commandChecking = false; }
+    if ($msgInput.value.trim() !== text) return;   // you changed the box while it was checking: send again
+    if (r.error) {
+      showComposerNotice(r.error);
+      const caret = r.caret + $msgInput.value.length - $msgInput.value.trimStart().length;
+      setTimeout(() => { $msgInput.focus(); $msgInput.selectionStart = $msgInput.selectionEnd = caret; handleMentionTrigger(); }, 0);   // reopen the list
+      return;
+    }
+    command = r.text; pin = r.pin;
+  }
+  if (await handleModerationCommand(command, pin)) {
+    commandPicks.clear();
     $msgInput.value = "";
     updateCharCounter();
     autosizeInput();
@@ -8016,7 +8036,10 @@ function clearMention() {
   syncMentionMirror();
 }
 $msgInput.addEventListener("input", e => {
-  popupFor = !e.isComposing && String(e.inputType || "").startsWith("insert") ? expandTypedNickname() : null;
+  const typing = !e.isComposing && String(e.inputType || "").startsWith("insert");
+  if (!$msgInput.value) commandPicks.clear();
+  popupFor = typing ? expandTypedNickname() : null;
+  if (typing) expandTypedTarget();
   syncMentionMirror();
 });
 ["keyup", "click", "focus"].forEach(ev => $msgInput.addEventListener(ev, () => updateMentionPopup()));
@@ -8028,7 +8051,10 @@ setInterval(() => { if ($msgInput.value !== lastMirrorText) syncMentionMirror();
 /* ══════════ Nicknames ══════════
    Your own private name for someone, set from their profile card (dm.js). Saved in this browser, separately for each
    login. Typing @nickname turns into their real @name as you finish it (or when you send), so everyone else sees who
-   you meant instead of your private nickname. A real username always wins over a nickname. */
+   you meant instead of your private nickname. In a chat message a real username wins over a nickname.
+   In commands the nickname (with or without @) turns into their real name before the command runs and is logged, and the
+   command acts on their account ID. If the word is also someone else's username, the command waits until you pick from the
+   list. Lists mark nickname matches with a "nickname" tag. */
 const NICK_KEY = "vus_chat_nicks_v1:";          // + your login ID
 const NICK_RE = /^[\p{L}\p{N}_\-]{1,24}$/u;
 const mentionable = n => !!n && n.length <= 40 && !/[\s@⁣⁤​]/.test(n);
@@ -8074,14 +8100,13 @@ async function setNickname(id, name, nick) {     // an empty nickname removes it
   if (!mentionable(name)) return fail("Their name can't be @mentioned, so a nickname wouldn't work.");
   const low = nick.toLowerCase();
   if (low === name.toLowerCase()) return fail("That's already their name.");
-  let taken = isRealName(nick);
-  if (!taken && window.VUS_DM && window.VUS_DM.searchUsernames) taken = (await window.VUS_DM.searchUsernames(nick)).some(u => String(u.username).toLowerCase() === low);
-  if (taken) return fail("That's someone's username. Pick a different nickname.");
-  if (myLoginId !== me) return fail("You switched accounts. Try again.");
-  const map = nickMap();   // read after the search: another tab may have saved meanwhile
+  if (low === String(myName).toLowerCase()) return fail("That's your own username. Pick a different nickname.");
+  if (/^\d{6}$/.test(nick)) return fail("A 6-digit number looks like an account ID. Pick a different nickname.");
+  const map = nickMap();   // someone else's username is allowed: the lists tag which one is the nickname
   if (Object.keys(map).some(k => k !== id && map[k].nick.toLowerCase() === low)) return fail("You already use that nickname for someone else.");
   map[id] = { nick, name };
   rememberPerson(id, name);
+  lookupAccountByUsername(low).then(other => { if (other && other.loginId !== id) rememberPerson(other.loginId, other.username); }).catch(() => {});
   return save(map);
 }
 function refreshNickname(id, name) {             // the profile card just loaded their latest name
@@ -8094,7 +8119,7 @@ function noteMention(name) { if (!picked.has(name) && picked.size < MENTION_MAX)
 // as you finish typing "@bestie" (a space or punctuation after it)
 function expandTypedNickname() {
   const v = $msgInput.value, cur = $msgInput.selectionStart;
-  if (v.trimStart().startsWith("/")) return null;
+  if (isCommandText(v)) return null;   // commands have their own swap (expandTypedTarget / expandCommandNicknames)
   const m = v.slice(0, cur).match(/(?<![\p{L}\p{N}_@.\/])@([\p{L}\p{N}_\-]{1,24})([\s,!?;:)])$/u);
   const name = m ? nameForNickname(m[1]) : "";
   if (!name) return null;
@@ -8104,11 +8129,12 @@ function expandTypedNickname() {
   noteMention(name);
   return name;
 }
-// every @nickname still in the box, right before sending
+const NICK_AT_RE = /(?<![\p{L}\p{N}_@.\/])@([\p{L}\p{N}_\-]{1,24})(?![\p{L}\p{N}_\-]|\.[\p{L}\p{N}_])/gu;
+// every @nickname still in a chat message, right before sending
 function expandNicknames() {
   const v = $msgInput.value;
-  if (v.indexOf("@") < 0 || v.trimStart().startsWith("/")) return;   // commands are left as typed
-  const out = v.replace(/(?<![\p{L}\p{N}_@.\/])@([\p{L}\p{N}_\-]{1,24})(?![\p{L}\p{N}_\-]|\.[\p{L}\p{N}_])/gu, (all, word) => {
+  if (v.indexOf("@") < 0 || isCommandText(v)) return;
+  const out = v.replace(NICK_AT_RE, (all, word) => {
     const name = nameForNickname(word);
     if (!name) return all;
     noteMention(name);
@@ -8116,6 +8142,124 @@ function expandNicknames() {
   });
   if (out === v) return;
   $msgInput.value = out; autosizeInput(); updateCharCounter();
+}
+
+/* ── Nicknames in commands ── */
+const commandPicks = new Map();   // name picked from a command list (lower case) -> that account's ID
+let commandChecking = false;      // a command is waiting for its nickname lookup
+function commandWord(text) {
+  const c = String(text || "").trim().split(/\s+/)[0].toLowerCase();
+  return c === "/timeout" ? "/mute" : c === "/image" ? "/media" : c;
+}
+// would handleModerationCommand take this, instead of it being sent as a chat message?
+function isCommandText(text) {
+  const v = String(text || "").trim();
+  if (!v.startsWith("/")) return false;
+  const c = commandWord(v);
+  if (c === "/staff") return true;
+  const def = SLASH_COMMANDS.find(x => x.name === c);
+  if (!def || (def.only && !def.only())) return availableSlashCommands().length > 0;
+  return true;
+}
+const canRunCommand = text => availableSlashCommands().some(c => c.name === commandWord(text));
+// which word of a command names the person (-1: none)
+function commandTargetIndex(words) {
+  const c = commandWord(words[0]);
+  if (c === "/ban" || c === "/kick" || c === "/unmute" || c === "/unban") return 1;
+  if (c === "/mute" || c === "/tempban" || c === "/media" || c === "/remove" || c === "/give") return 2;
+  if (c === "/grant") return words.length >= 4 && (PERMANENT_WORDS.has(String(words[2]).toLowerCase()) || parseModerationDuration(words[2]) > 0) ? 3 : 2;
+  return -1;
+}
+// the name an account goes by right now ("" if it can't be checked)
+async function currentNameOf(id) {
+  const on = latestPresenceList.find(p => String(p.loginId || "") === id);
+  if (on && on.name) return on.name;
+  const account = await lookupAccountByLoginId(id);
+  return (account && account.username) || "";
+}
+// null: not one of your nicknames. { id, name }: who it stands for. { clash }: it is also someone else's username, so a
+// command must not guess. { error }: couldn't check.
+async function commandNickname(word) {
+  const w = String(word || "").toLowerCase();
+  if (!w || /^\d{6}$/.test(w)) return null;
+  const map = nickMap();
+  const id = Object.keys(map).find(k => map[k].nick.toLowerCase() === w);
+  if (!id) return null;
+  if (String(myName).toLowerCase() === w || latestPresenceList.some(p => String(p.name).toLowerCase() === w && String(p.loginId || "") !== id)) return { clash: true };
+  try {
+    const other = await lookupAccountByUsername(w, true);
+    if (other && other.loginId !== id) return { clash: true };
+    const name = await currentNameOf(id);
+    if (!mentionable(name)) return { error: true };
+    refreshNickname(id, name);
+    return { id, name };
+  } catch (e) { return { error: true }; }
+}
+// Run right before a command: -> { text, pin } with real names in place of nicknames, or { error, caret }.
+// pin = the account the target name stands for, so the command can't land on someone else.
+async function expandCommandNicknames(text) {
+  const parts = text.split(/(\s+)/);                  // words sit at the even places, so spacing stays as typed
+  const words = parts.filter((x, i) => i % 2 === 0);
+  const at = commandTargetIndex(words);
+  let pin = null;
+  if (at > 0 && words[at] && words[at][0] !== "#") {  // "#123456" is already an exact account
+    const word = words[at].replace(/^@+/, "");
+    const caret = parts.slice(0, at * 2 + 1).join("").length;
+    const chosen = commandPicks.get(word.toLowerCase());
+    let found = null;
+    if (chosen) found = { id: chosen, name: (await currentNameOf(chosen).catch(() => "")) || word };
+    else found = await commandNickname(word);
+    if (found && found.clash) return { error: "“" + word + "” is your nickname and also someone's username. Pick the one you mean from the list.", caret };
+    if (found && found.error) return { error: "Couldn't check your nickname “" + word + "”. Try again, or use their 6-digit ID.", caret };
+    parts[at * 2] = found ? found.name : word;
+    if (found) pin = { name: found.name.toLowerCase(), id: found.id };
+  }
+  for (let i = 1; i < words.length; i++) {             // "@nickname" anywhere else, such as in a reason
+    if (i === at) continue;
+    parts[i * 2] = parts[i * 2].replace(NICK_AT_RE, (all, word) => { const name = nameForNickname(word); return name ? "@" + name : all; });
+  }
+  return { text: parts.join(""), pin };
+}
+// as you finish the name in a command ("/ban bestie ") it turns into their real name
+async function expandTypedTarget() {
+  const v = $msgInput.value, cur = $msgInput.selectionStart;
+  const m = v.slice(0, cur).match(/(\S+)\s$/);
+  if (!m || !v.trimStart().startsWith("/") || !canRunCommand(v)) return;
+  const raw = m[1], start = m.index;
+  const words = v.slice(0, start + raw.length).trim().split(/\s+/);
+  const at = words.length - 1;
+  if (at < 1 || raw[0] === "#" || commandTargetIndex(words) !== at) return;
+  const word = raw.replace(/^@+/, "");
+  if (commandWord(v) === "/grant" && at === 2 && (PERMANENT_WORDS.has(word.toLowerCase()) || parseModerationDuration(word) > 0)) return;
+  if (commandPicks.has(word.toLowerCase())) return;
+  const found = await commandNickname(word);
+  if (!found || !found.name) return;
+  const now = $msgInput.value, end = start + raw.length;
+  if (now.slice(0, end) !== v.slice(0, end) || !/^\s/.test(now.slice(end))) return;   // changed while checking
+  const caret = $msgInput.selectionStart, shift = found.name.length - raw.length;
+  $msgInput.value = now.slice(0, start) + found.name + now.slice(end);
+  $msgInput.selectionStart = $msgInput.selectionEnd = caret >= end ? caret + shift : Math.min(caret, start);
+  commandPicks.set(found.name.toLowerCase(), found.id);
+  autosizeInput(); updateCharCounter(); syncMentionMirror();
+}
+// typed a nickname that still needs turning into a real name: Enter fills it in instead of sending
+function typedNickname(q, people) {
+  return !!q && !commandPicks.has(q) && people.some(c => c && c.nick && c.nick.toLowerCase() === q && String(c.name).toLowerCase() !== q);
+}
+const nickNameChecked = new Set();
+function checkNickName(id) {                          // an offline person may have renamed: ask once, then redraw the list
+  if (nickNameChecked.has(id)) return;
+  nickNameChecked.add(id);
+  lookupAccountByLoginId(id).then(account => {
+    if (!account || !account.username || account.username === nickTargetName(id, "")) return;
+    refreshNickname(id, account.username);
+    refreshMentionDropdownIfOpen();
+  }).catch(() => {});
+}
+function nicknameTag(nick) {
+  const tag = el("span", "mo-tag mo-nick", "nickname: " + nick);
+  tag.title = "Your nickname for them";
+  return tag;
 }
 
 function mentionCandidates(q) {
@@ -8136,9 +8280,11 @@ function mentionCandidates(q) {
   });
   online.concat(offline).forEach(c => { c.nick = nickOf.get(c.name) || ""; });
   const rank = c => { const l = c.name.toLowerCase(), k = c.nick.toLowerCase(); return !q || l.startsWith(q) || (k && k.startsWith(q)) ? 0 : l.includes(q) || k.includes(q) ? 1 : 2; };
-  const exact = q && !isRealName(q) ? online.concat(offline).filter(c => c.nick.toLowerCase() === q) : [];   // goes first, so Enter picks it
-  const f = list => list.filter(c => !exact.includes(c) && rank(c) < 2).sort((p, r) => rank(p) - rank(r) || p.name.localeCompare(r.name));
-  return { exact, online: f(online), offline: f(offline) };
+  const all = online.concat(offline);
+  const exact = q ? all.filter(c => c.nick.toLowerCase() === q && c.name.toLowerCase() !== q) : [];   // goes first, so Enter picks it
+  const real = exact.length ? all.filter(c => c.name.toLowerCase() === q) : [];   // ...unless that word is also a username: that goes above it
+  const f = list => list.filter(c => !exact.includes(c) && !real.includes(c) && rank(c) < 2).sort((p, r) => rank(p) - rank(r) || p.name.localeCompare(r.name));
+  return { real, exact, online: f(online), offline: f(offline) };
 }
 function pickMention(name) {
   if (picked.size >= MENTION_MAX && !picked.has(name)) { showComposerNotice("You can mention up to " + MENTION_MAX + " people in one message."); return; }
@@ -8159,7 +8305,7 @@ function pickMention(name) {
 function renderMentionDropdown() {
   $mentionDropdown.innerHTML = "";
   addMentionCancelRow(mentionQuery ? "Mention “" + mentionQuery + "”…" : "Mention someone");
-  const { exact, online, offline } = mentionCandidates(mentionQuery);
+  const { real, exact, online, offline } = mentionCandidates(mentionQuery);
   const rows = [];
   const group = (label, list) => {
     if (!list.length) return;
@@ -8174,7 +8320,7 @@ function renderMentionDropdown() {
       const dot = document.createElement("span"); dot.className = "mo-dot " + (c.online ? "on" : "off");
       const nm = document.createElement("span"); nm.className = "mo-name"; nm.textContent = c.name;
       btn.append(dot, nm);
-      if (c.nick) { const k = document.createElement("span"); k.className = "mo-tag mo-nick"; k.textContent = "@" + c.nick; k.title = "Your nickname for them"; btn.appendChild(k); }
+      if (c.nick) btn.appendChild(nicknameTag(c.nick));
       if (!c.online) { const t = document.createElement("span"); t.className = "mo-tag"; t.textContent = "offline"; btn.appendChild(t); }
       btn.addEventListener("mousedown", e => e.preventDefault());
       btn.addEventListener("click", () => pickMention(c.name));
@@ -8182,6 +8328,7 @@ function renderMentionDropdown() {
       rows.push(btn);
     });
   };
+  group("Exact username", real);
   group("Your nickname", exact);
   group("Online", online);
   group("Offline (they’ll see it when they’re back)", offline);
@@ -8210,6 +8357,8 @@ function openMentionDropdown(triggerIndex, query) {
     window.VUS_DM.searchUsernames(q).then(list => {
       if (token !== mentionSearchToken || !mentionDropdownOpen || mentionDropdownMode !== "mention") return;
       mentionSearchHits = list.map(x => x.username);
+      const mine = Object.values(nickMap()).map(e => e.nick.toLowerCase());
+      list.forEach(x => { if (mine.includes(String(x.username).toLowerCase())) rememberPerson(x.id, x.username); });
       renderMentionDropdown();
     }).catch(() => {});
   }
@@ -8253,45 +8402,103 @@ function addMentionCancelRow(labelText) {
   $mentionDropdown.appendChild(row);
 }
 
+/* ══════════ Command target list ══════════
+   The name step of /ban, /mute, /grant and the rest. People match by name or by your nickname for them; picking one fills in
+   their real name. Up/Down move and Tab picks. Enter picks after you moved, or when what you typed is a nickname; otherwise it
+   sends as usual. */
+let modActiveIdx = 0, modQuery = "", modCommand = "", modNavUsed = false, modHits = [], modSearchToken = 0;
+function moderationCandidates(q, command) {
+  const nicks = nickMap(), seen = new Set(), people = [];
+  const onlineIds = new Set(latestPresenceList.map(e => String(e.loginId || "")));
+  const add = (id, name) => {
+    id = String(id || "");
+    if (!id || !name || seen.has(id) || id === String(myLoginId) || name === myName) return;
+    seen.add(id);
+    people.push({ id, name, online: onlineIds.has(id), nick: nicks[id] ? nicks[id].nick : "" });
+  };
+  if (command !== "/unban") latestPresenceList.forEach(e => add(e.loginId, e.name));
+  if (command !== "/kick" && command !== "/media") {   // these also work on people who are offline
+    Object.keys(nicks).forEach(id => add(id, nickTargetName(id, nicks[id].name)));
+    modHits.forEach(h => add(h.id, h.name));
+  }
+  const rank = c => {
+    if (!q) return c.online ? 2 : 3;
+    const n = c.name.toLowerCase(), k = c.nick.toLowerCase();
+    return n === q ? 0 : k === q ? 1 : n.startsWith(q) ? 2 : k.startsWith(q) ? 3 : 9;
+  };
+  return people.filter(c => rank(c) < 9).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
+function acceptModerationTarget(c) {
+  const cursor = $msgInput.selectionStart;
+  const before = $msgInput.value.slice(0, mentionTriggerCharIndex);
+  const after = $msgInput.value.slice(cursor);
+  $msgInput.value = before + c.name + after;
+  $msgInput.selectionStart = $msgInput.selectionEnd = before.length + c.name.length;
+  commandPicks.set(c.name.toLowerCase(), c.id);
+  closeMentionDropdown();
+  $msgInput.focus();
+  autosizeInput(); updateCharCounter();
+}
+function renderModerationDropdown() {
+  $mentionDropdown.innerHTML = "";
+  addMentionCancelRow("Pick a user");
+  const people = moderationCandidates(modQuery, modCommand);
+  const rows = people.map(c => {
+    const btn = el("button", "mention-option mod-pick");
+    btn.type = "button"; btn._who = c;
+    btn.appendChild(el("span", "mo-dot " + (c.online ? "on" : "off")));
+    btn.appendChild(el("span", "mo-name", c.name));
+    if (c.nick) btn.appendChild(nicknameTag(c.nick));
+    btn.appendChild(el("span", "mo-id", "#" + c.id));
+    if (!c.online) btn.appendChild(el("span", "mo-tag", "offline"));
+    btn.addEventListener("mousedown", e => e.preventDefault());   // keep focus in the message box
+    btn.addEventListener("click", () => acceptModerationTarget(c));
+    $mentionDropdown.appendChild(btn);
+    if (c.nick && !c.online) checkNickName(c.id);
+    return btn;
+  });
+  if (!rows.length) $mentionDropdown.appendChild(el("div", "mention-empty", "No users match."));
+  modActiveIdx = Math.min(modActiveIdx, Math.max(0, rows.length - 1));
+  if (rows[modActiveIdx]) rows[modActiveIdx].classList.add("active");
+}
 function openModerationTargetDropdown(tokenStart) {
+  const q = $msgInput.value.slice(tokenStart, $msgInput.selectionStart).trim().replace(/^@+/, "").toLowerCase();
+  const command = commandWord($msgInput.value);
+  const same = mentionDropdownOpen && mentionDropdownMode === "moderation" && q === modQuery && command === modCommand;
+  if (!same) { modActiveIdx = 0; modNavUsed = false; modHits = []; }
+  modQuery = q; modCommand = command;
+  // /unban only suggests your nicknamed people (banned people aren't in the online list)
+  if (command === "/unban" && !moderationCandidates(q, command).length) { if (mentionDropdownOpen && mentionDropdownMode === "moderation") closeMentionDropdown(); return; }
   mentionDropdownMode = "moderation";
   mentionTriggerCharIndex = tokenStart;
   mentionDropdownOpen = true;
   $mentionDropdown.style.display = "block";
-  $mentionDropdown.innerHTML = "";
-  addMentionCancelRow("Pick a user");
-
-  const typed = $msgInput.value.slice(tokenStart).trim().toLowerCase();
-  const candidates = latestPresenceList
-    .filter(entry => entry.name !== myName && entry.loginId)
-    .filter(entry => !typed || entry.name.toLowerCase().startsWith(typed))
-    .sort((a, b) => a.name.localeCompare(b.name));
-
-  if (candidates.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "mention-empty";
-    empty.textContent = "No logged-in users match.";
-    $mentionDropdown.appendChild(empty);
+  renderModerationDropdown();
+  // your nickname may also be the username of someone who is offline: list them too, so you can pick either
+  if (!same && q && Object.values(nickMap()).some(e => e.nick.toLowerCase() === q)) {
+    const token = ++modSearchToken;
+    lookupAccountByUsername(q).then(account => {
+      if (!account || token !== modSearchToken || !mentionDropdownOpen || mentionDropdownMode !== "moderation" || modQuery !== q) return;
+      modHits = [{ id: account.loginId, name: account.username }];
+      renderModerationDropdown();
+    }).catch(() => {});
+  }
+}
+$msgInput.addEventListener("keydown", e => {
+  if (!mentionDropdownOpen || mentionDropdownMode !== "moderation") return;
+  const rows = [...$mentionDropdown.querySelectorAll(".mod-pick")];
+  if (!rows.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault(); e.stopImmediatePropagation();
+    modActiveIdx = (modActiveIdx + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
+    modNavUsed = true;
+    rows.forEach((r, i) => r.classList.toggle("active", i === modActiveIdx));
+    rows[modActiveIdx].scrollIntoView({ block: "nearest" });
     return;
   }
-
-  candidates.forEach(entry => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "mention-option";
-    btn.textContent = entry.name + " (#" + entry.loginId + ")";
-    btn.addEventListener("click", () => {
-      const cursor = $msgInput.selectionStart;
-      const before = $msgInput.value.slice(0, mentionTriggerCharIndex);
-      const after = $msgInput.value.slice(cursor);
-      $msgInput.value = before + entry.name + after;
-      $msgInput.selectionStart = $msgInput.selectionEnd = before.length + entry.name.length;
-      closeMentionDropdown();
-      $msgInput.focus();
-    });
-    $mentionDropdown.appendChild(btn);
-  });
-}
+  const pick = (e.key === "Tab" && !e.shiftKey) || (e.key === "Enter" && !e.shiftKey && (modNavUsed || typedNickname(modQuery, rows.map(r => r._who))));
+  if (pick) { e.preventDefault(); e.stopImmediatePropagation(); rows[Math.min(modActiveIdx, rows.length - 1)].click(); }
+}, true);
 
 /* ══════════ /give autofill ══════════
    Typing "/give " opens a list above the message box, in two steps:
@@ -8327,10 +8534,17 @@ function giveCandidates(raw) {
     if (!/^[0-9]{6}$/.test(id) || seen.has(id) || !h.name) return;
     seen.add(id); offline.push({ id, name: h.name, online: false });
   });
+  const nicks = nickMap();
+  Object.keys(nicks).forEach(id => {
+    if (!/^[0-9]{6}$/.test(id) || seen.has(id)) return;
+    seen.add(id); offline.push({ id, name: nickTargetName(id, nicks[id].name), online: false });
+  });
+  online.concat(offline).forEach(c => { c.nick = nicks[c.id] ? nicks[c.id].nick : ""; });
   const rank = c => {
     if (!q) return 0;
-    const s = digits ? c.id : String(c.name).toLowerCase();
-    return s.startsWith(q) ? 0 : s.includes(q) ? 1 : 2;
+    if (digits) return c.id.startsWith(q) ? 0 : c.id.includes(q) ? 1 : 2;
+    const s = String(c.name).toLowerCase(), k = c.nick.toLowerCase();
+    return s === q ? -2 : k === q ? -1 : s.startsWith(q) || (k && k.startsWith(q)) ? 0 : s.includes(q) || (k && k.includes(q)) ? 1 : 2;
   };
   const keep = list => list.filter(c => rank(c) < 2)
     .sort((a, b) => rank(a) - rank(b) || (a.online ? String(a.name).localeCompare(String(b.name)) : 0))
@@ -8349,8 +8563,11 @@ function giveAcceptPerson(c) {
   const v = $msgInput.value, cur = $msgInput.selectionStart, cmd = TAG_GRANTS[giveTagKey].cmd;
   const m = v.slice(0, cur).match(/^\/give[ \t]+\S+[ \t]+/i);
   const head = m ? m[0] : "/give " + cmd + " ";
-  $msgInput.value = head + "#" + c.id + v.slice(cur);
-  $msgInput.selectionStart = $msgInput.selectionEnd = head.length + 1 + String(c.id).length;
+  const byName = !!c.nick && mentionable(c.name);   // someone you nicknamed goes in by real name, so the log reads normally
+  const who = byName ? c.name : "#" + c.id;
+  if (byName) commandPicks.set(c.name.toLowerCase(), c.id);
+  $msgInput.value = head + who + v.slice(cur);
+  $msgInput.selectionStart = $msgInput.selectionEnd = head.length + who.length;
   closeMentionDropdown();
   $msgInput.focus();
   autosizeInput(); updateCharCounter();
@@ -8385,9 +8602,11 @@ function renderGiveDropdown() {
         const btn = el("button", "mention-option");
         btn.appendChild(el("span", "mo-dot " + (c.online ? "on" : "off")));
         btn.appendChild(el("span", "mo-name", c.name + (c.id === String(myLoginId) ? " (you)" : "")));
+        if (c.nick) btn.appendChild(nicknameTag(c.nick));
         btn.appendChild(el("span", "mo-id", "#" + c.id));
         btn.addEventListener("click", () => giveAcceptPerson(c));
         addPick(btn, c);
+        if (c.nick && !c.online) checkNickName(c.id);
       });
     };
     group("Online", online);
@@ -8414,6 +8633,11 @@ function renderGiveDropdown() {
     if (!picks.length && !$mentionDropdown.querySelector(".mention-empty")) {
       $mentionDropdown.appendChild(el("div", "mention-empty", q ? "No one found. Try the start of their username, or type their 6-digit ID." : "No one to suggest yet. Type a username or a 6-digit ID."));
     }
+  }
+  if (giveStage === 2 && !giveNavUsed) {   // an exact username is highlighted first, even when a nickname matches too
+    const want = String(giveQuery || "").trim().replace(/^[@#]/, "").toLowerCase();
+    const exact = picks.findIndex(b => b._give && String(b._give.name || "").toLowerCase() === want);
+    if (exact >= 0) giveActiveIdx = exact;
   }
   giveActiveIdx = Math.min(giveActiveIdx, Math.max(0, picks.length - 1));
   if (picks[giveActiveIdx]) picks[giveActiveIdx].classList.add("active");
@@ -8460,7 +8684,7 @@ $msgInput.addEventListener("keydown", e => {
   let pick = e.key === "Tab";
   if (e.key === "Enter" && !e.shiftKey) {
     const q = String(giveQuery || "").trim().replace(/^[@#]/, "").toLowerCase();
-    pick = giveStage === 1 || !q || giveNavUsed || !rows.some(r => r._give && (String(r._give.name || "").toLowerCase() === q || String(r._give.id || "") === q));
+    pick = giveStage === 1 || !q || giveNavUsed || typedNickname(q, rows.map(r => r._give)) || !rows.some(r => r._give && (String(r._give.name || "").toLowerCase() === q || String(r._give.id || "") === q));
   }
   if (pick) { e.preventDefault(); e.stopImmediatePropagation(); rows[Math.min(giveActiveIdx, rows.length - 1)].click(); }
 }, true);
@@ -8468,7 +8692,7 @@ $msgInput.addEventListener("keydown", e => {
 function refreshMentionDropdownIfOpen() {
   if (!mentionDropdownOpen) return;
   if (mentionDropdownMode === "moderation") {
-    openModerationTargetDropdown(mentionTriggerCharIndex);
+    renderModerationDropdown();
   } else if (mentionDropdownMode === "give") {
     renderGiveDropdown();
   } else {
@@ -8645,11 +8869,12 @@ function handleMentionTrigger() {
   if (openGiveDropdown()) return;   // "/give " -> tag list, then people list
   const cursor = $msgInput.selectionStart;
   const before = $msgInput.value.slice(0, cursor);
-  const moderationMatch = before.match(/(?:^|\s)\/(?:ban\s+|kick\s+|image\s+(?:on|off)\s+|(?:timeout|mute)\s+\S+\s+|tempban\s+\S+\s+|remove\s+\S+\s+|grant\s+(?:normie|mod|admin|coowner)\s+(?:(?:\S+\s+)?))([^\s]*)$/i);
-  if (moderationMatch) {
+  const moderationMatch = before.match(/^\s*\/(?:(?:ban|kick|unmute|unban)\s+|(?:media|image)\s+(?:on|off)\s+|(?:timeout|mute|tempban|remove)\s+\S+\s+|grant\s+(?:normie|mod|admin|coowner)\s+(?:\S+\s+)?)([^\s]*)$/i);
+  if (moderationMatch && availableSlashCommands().some(c => c.name === commandWord(before))) {
     openModerationTargetDropdown(cursor - moderationMatch[1].length);
     return;
   }
+  if (mentionDropdownOpen && mentionDropdownMode === "moderation") closeMentionDropdown();
   const am = before.match(/(^|\s)@([^\s@\u2063\u2064]{0,24})$/);
   if (am) openMentionDropdown(cursor - am[2].length - 1, am[2]);
   else if (mentionDropdownOpen && mentionDropdownMode === "mention") closeMentionDropdown();

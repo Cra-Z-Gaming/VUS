@@ -4099,7 +4099,7 @@ function setupProfileNick(prof) {
   $chatUserProfileNickBtn.hidden = false;
   $chatUserProfileNickBtn.onclick = () => {
     $nickInput.value = chat.nicknameOf(prof.id);
-    $nickNote.textContent = "Only you see it. Type @nickname in chat to mention them.";
+    $nickNote.textContent = "Only you see it. Use it after @ or in a / command.";
     $nickNote.classList.remove("bad");
     $nickForm.hidden = false;
     $nickInput.focus(); $nickInput.select();
