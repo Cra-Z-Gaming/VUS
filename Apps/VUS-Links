@@ -1,210 +1,251 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Links</title>
-
-    <style>
-        body {
-            margin: 0;
-            padding: 20px;
-            background: #111;
-            color: white;
-            font-family: Arial, sans-serif;
-        }
-
-        #refreshBtn {
-            width: 100%;
-            padding: 14px;
-            margin-bottom: 10px;
-            border: none;
-            border-radius: 8px;
-            background: #333;
-            color: white;
-            font-size: 16px;
-            cursor: pointer;
-        }
-
-        #refreshBtn:hover {
-            background: #444;
-        }
-
-        #search {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 14px;
-            margin-bottom: 15px;
-            border: none;
-            border-radius: 8px;
-            background: #222;
-            color: white;
-            font-size: 15px;
-            outline: none;
-        }
-
-        #search:focus {
-            background: #292929;
-        }
-
-        #search::placeholder {
-            color: #888;
-        }
-
-        #links {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .link-btn {
-            width: 100%;
-            padding: 14px;
-            border: none;
-            border-radius: 8px;
-            background: #222;
-            color: white;
-            text-align: left;
-            font-size: 15px;
-            cursor: pointer;
-            transition: background 0.15s;
-            word-break: break-all;
-        }
-
-        .link-btn:hover {
-            background: #333;
-        }
-
-        #status {
-            margin-bottom: 15px;
-            color: #aaa;
-            font-size: 14px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Links</title>
+<style>
+:root{--bg:#0b0d12;--card:#141824;--hov:#1b2133;--line:#242b3d;--txt:#e8ebf3;--mut:#8791a7;--acc:#7c8cff;--up:#34d399;--down:#f87171}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+svg{display:block;flex:none}
+#app{max-width:820px;height:100%;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;gap:10px}
+.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#7c8cff,#b06cff);display:grid;place-items:center;color:#fff}
+h1{font-size:19px;margin:0}header small{color:var(--mut);font-size:12px;display:block}
+.add{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.add:focus-within{border-color:var(--acc)}
+textarea{flex:1;resize:none;height:38px;max-height:130px;background:none;border:0;outline:0;padding:9px 8px;transition:height .15s}
+textarea:focus{height:96px}
+.btn{display:flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:0 14px;background:var(--acc);color:#0b0d12;font-weight:600;cursor:pointer;align-self:flex-end;height:38px}
+.btn:hover{filter:brightness(1.1)}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+.field{flex:1;min-width:150px;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 10px;color:var(--mut)}
+.field:focus-within{border-color:var(--acc)}
+.field input,.field select{flex:1;min-width:0;background:none;border:0;outline:0;padding:10px 0}
+.field select{cursor:pointer}.field option{background:var(--card)}
+.field.sm{flex:0 0 auto;min-width:0}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tab{flex:1;border:0;background:none;border-radius:8px;padding:8px 12px;cursor:pointer;color:var(--mut);font-weight:600;white-space:nowrap}
+.tab.on{background:var(--hov);color:var(--txt)}.tab b{color:var(--acc);margin-left:4px}
+#list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+#list::-webkit-scrollbar{width:8px}#list::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+.card{position:relative;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px;flex:none;--rk:#5b6478}
+.card::before{content:"";position:absolute;left:-1px;top:-1px;bottom:-1px;width:5px;border-radius:12px 0 0 12px;background:var(--rk)}
+.gh{--rk:#5b6478;flex:none;display:flex;align-items:center;gap:8px;background:none;border:0;padding:8px 4px 2px;color:var(--mut);font-weight:700;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;text-align:left}
+.gh i{width:10px;height:10px;border-radius:50%;background:var(--rk)}.gh.k5 i{background:linear-gradient(135deg,#ff3b3b,#fff)}
+.gh b{color:var(--txt);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1px 8px;font-size:11px}
+.gh svg{margin-left:auto;transition:transform .15s}.gh.c svg{transform:rotate(-90deg)}
+.k1{--rk:#34d399}.k2{--rk:#4da3ff}.k3{--rk:#a855f7}.k4{--rk:#f5c542}
+.card .vt em{color:var(--rk)}
+.k5::before{background:linear-gradient(180deg,#ff3b3b,#fff,#ff3b3b,#fff,#ff3b3b);background-size:100% 400%;animation:fade 4s linear infinite}
+.k5 .vt em{background:linear-gradient(90deg,#ff5555,#fff,#ff5555);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 3s linear infinite}
+@keyframes fade{to{background-position:0 400%}}@keyframes shine{to{background-position:-200% 0}}
+.card:hover{background:var(--hov)}
+.card.red{background:#1d1318}.card.red::before{background:var(--down)}
+#pill{flex:none;display:none;align-items:center;justify-content:center;gap:8px;border:0;border-radius:20px;padding:8px 14px;background:var(--acc);color:#0b0d12;font-weight:600;cursor:pointer;box-shadow:0 4px 14px #0006;font-size:13px}#pill.show{display:flex}
+.main{flex:1;min-width:0;cursor:pointer}
+.host{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.path{color:var(--mut);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{display:flex;align-items:center;gap:10px;margin-top:3px;font-size:11.5px;color:var(--mut)}
+.meta span{display:flex;align-items:center;gap:4px}.flag{color:var(--down)}
+.prog{width:60px;height:4px;background:var(--line);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;background:var(--up)}
+.vt{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;flex:none}
+.vt button{width:32px;height:34px;border:0;background:none;color:var(--mut);cursor:pointer;display:grid;place-items:center;border-radius:8px}
+.vt button:hover{color:var(--txt);background:var(--hov)}
+.vt .u.on{color:var(--up)}.vt .d.on{color:var(--down)}
+.vt em{min-width:28px;text-align:center;font-style:normal;font-weight:700;font-size:13px}
+.open{width:34px;height:34px;border:1px solid var(--line);background:none;border-radius:10px;color:var(--mut);cursor:pointer;display:grid;place-items:center;flex:none}
+.open:hover{color:var(--acc);border-color:var(--acc)}
+.more{flex:none;border:1px dashed var(--line);background:none;border-radius:12px;padding:10px;color:var(--mut);cursor:pointer}
+.more:hover{color:var(--txt);border-color:var(--mut)}
+.empty{margin:auto;text-align:center;color:var(--mut);padding:30px}.empty svg{margin:0 auto 8px;opacity:.5}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);background:#222a3d;border:1px solid var(--line);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;font-size:14px;max-width:90%}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:520px){.prog{display:none}}
+</style>
 </head>
-
 <body>
+<div id="app">
+  <header><div class="logo" id="logo"></div><div><h1>Links</h1><small id="sub">Connecting...</small></div></header>
+  <div class="add"><textarea id="url" placeholder="Paste one or more links (one per line or separated by spaces)"></textarea><button class="btn" id="add"></button></div>
+  <div class="bar">
+    <div class="field"><span id="ics"></span><input id="search" placeholder="Search links" autocomplete="off"></div>
+    <div class="field sm"><span id="icso"></span><select id="sort"><option value="top">Highest first</option><option value="low">Lowest first</option><option value="new">Newest</option><option value="old">Oldest</option><option value="most">Most clicked</option><option value="least">Least clicked</option></select></div>
+  </div>
+  <div class="tabs"><button class="tab on" data-t="today">Today's group<b id="tc">0</b></button><button class="tab" data-t="approved">Approved<b id="ac">0</b></button></div>
+  <button id="pill"></button>
+  <div id="list"></div>
+</div>
+<div id="toast"></div>
 
-    <button id="refreshBtn">↻ Refresh Links</button>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getDatabase,ref,onValue,set,update,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-    <input
-        type="text"
-        id="search"
-        placeholder="Search links..."
-        autocomplete="off"
-    >
+const app=initializeApp({
+  apiKey:"AIzaSyDprkoXQoLuKiSq2ba2Vk35raypu60ySis",
+  authDomain:"linkbin2212.firebaseapp.com",
+  databaseURL:"https://linkbin2212-default-rtdb.firebaseio.com", // must match the URL on your Realtime Database page
+  projectId:"linkbin2212",
+  appId:"1:1055772284354:web:443488ac6e4fbbd2b6b25b"
+});
+const db=getDatabase(app),auth=getAuth(app);
+const CFG={approveUp:10,pendingRedNet:-10,approvedRedDown:50,pageSize:40}; // keep thresholds identical in the admin page
 
-    <div id="status">Loading...</div>
-    <div id="links"></div>
+const P={
+  plus:'<path d="M12 5v14M5 12h14"/>',refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',click:'<path d="m9 9 5 12 1.8-5.2L21 14 9 9z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',
+  ext:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',sort:'<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'
+};
+const ic=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+const $=id=>document.getElementById(id);
+$("logo").innerHTML=ic("link",20);$("ics").innerHTML=ic("search");$("icso").innerHTML=ic("sort");
+$("add").innerHTML=ic("plus")+"Add";
 
-    <script>
-        const LINK_URL =
-            "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/LinkBin";
+let uid=null,links={},tab="today",shown=CFG.pageSize,toastT,view={key:"",ids:[],rk:{}},resort=true;
+const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(36)};
+const ago=t=>{if(!t)return"";const s=(Date.now()-t)/1e3;return s<60?"just now":s<3600?Math.floor(s/60)+"m ago":s<86400?Math.floor(s/3600)+"h ago":Math.floor(s/86400)+"d ago"};
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("show"),3200)}
 
-        const linksContainer = document.getElementById("links");
-        const status = document.getElementById("status");
-        const refreshBtn = document.getElementById("refreshBtn");
-        const search = document.getElementById("search");
+// Rank colour by upvotes: grey 0-9, green 10, blue 30, purple 50, gold 100, red/white 500
+const rank=up=>up>=500?5:up>=100?4:up>=50?3:up>=30?2:up>=10?1:0;
+const RK=[["Grey","0–9"],["Green","10+"],["Blue","30+"],["Purple","50+"],["Gold","100+"],["Legendary","500+"]];
+const collapsed=new Set();
+// Click counter lives under the link (links/{id}/clicks), so deleting a link deletes its stats.
+// Counted at most once per link per 10 minutes per person to limit spam.
+const lastClick={};
+function go(l){
+  window.open(l.url,"_blank","noopener");
+  if(!uid||Date.now()-(lastClick[l.id]||0)<6e5)return;
+  lastClick[l.id]=Date.now();
+  runTransaction(ref(db,`links/${l.id}/clicks`),c=>(c||0)+1).catch(()=>{});
+}
+function normalize(raw){
+  let u=raw.trim();if(!u)return null;
+  if(!/^[a-z][a-z\d+.-]*:\/\//i.test(u))u="https://"+u;
+  try{const x=new URL(u);if(!/^https?:$/.test(x.protocol)||!x.hostname.includes("."))return null;x.hash="";return x.href}catch{return null}
+}
+function stats(l){
+  let up=0,down=0;
+  for(const v of Object.values(l.votes||{}))v===1?up++:down++;
+  const approved=up>=CFG.approveUp;
+  return {up,down,net:up-down,approved,red:approved?down>=CFG.approvedRedDown:(up-down)<=CFG.pendingRedNet};
+}
 
-        function normalizeUrl(originalUrl) {
-            let url = originalUrl.trim();
+function card(l){
+  let host=l.url,path="";
+  try{const x=new URL(l.url);host=x.hostname.replace(/^www\./,"");path=(x.pathname+x.search).replace(/^\/$/,"")}catch{}
+  const mine=(l.votes||{})[uid];
+  const c=document.createElement("div");c.className="card k"+rank(l.s.up)+(l.s.red?" red":"");
+  const m=document.createElement("div");m.className="main";m.title=l.url;m.onclick=()=>go(l);
+  const h=document.createElement("div");h.className="host";h.textContent=host;
+  const p=document.createElement("div");p.className="path";p.textContent=path||"/";
+  const meta=document.createElement("div");meta.className="meta";
+  const t=document.createElement("span");t.innerHTML=ic("clock",12);t.append(ago(l.createdAt)||"new");
+  const k=document.createElement("span");k.innerHTML=ic("click",12);k.append((l.clicks||0)+((l.clicks||0)===1?" click":" clicks"));meta.append(t,k);
+  if(l.s.red){const f=document.createElement("span");f.className="flag";f.innerHTML=ic("alert",12);f.append("Possible delete");meta.append(f)}
+  else if(!l.s.approved){const pr=document.createElement("span");pr.className="prog";pr.innerHTML=`<i style="width:${Math.max(0,Math.min(100,l.s.up/CFG.approveUp*100))}%"></i>`;pr.title=`${l.s.up}/${CFG.approveUp} upvotes to approve`;meta.append(pr)}
+  m.append(h,p,meta);
+  const vt=document.createElement("div");vt.className="vt";vt.title=l.s.up+" upvotes";
+  const mk=(cls,icn,val)=>{const b=document.createElement("button");b.className=cls+(mine===val?" on":"");b.innerHTML=ic(icn);b.onclick=()=>vote(l.id,val);return b};
+  const sc=document.createElement("em");sc.textContent=l.s.net;
+  vt.append(mk("u","up",1),sc,mk("d","down",-1));
+  const o=document.createElement("button");o.className="open";o.innerHTML=ic("ext",16);o.title="Open";o.onclick=()=>go(l);
+  c.append(m,vt,o);return c;
+}
 
-            // If there is no protocol, use HTTPS
-            if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(url)) {
-                url = "https://" + url;
-            }
+function render(){
+  const q=$("search").value.toLowerCase().trim(),today=dayKey(new Date()),sort=$("sort").value;
+  const all=Object.entries(links).map(([id,l])=>({id,...l,s:stats(l)}))
+    .filter(l=>!l.deleted&&typeof l.url==="string"&&/^https?:\/\//i.test(l.url)&&(!q||l.url.toLowerCase().includes(q)));
+  const lists={today:all.filter(l=>!l.s.approved&&l.day===today),approved:all.filter(l=>l.s.approved)};
+  $("tc").textContent=lists.today.length;$("ac").textContent=lists.approved.length;
+  const cmp={top:(a,b)=>b.s.net-a.s.net||b.createdAt-a.createdAt,low:(a,b)=>a.s.net-b.s.net||b.createdAt-a.createdAt,
+    new:(a,b)=>(b.createdAt||0)-(a.createdAt||0),old:(a,b)=>(a.createdAt||0)-(b.createdAt||0),most:(a,b)=>(b.clicks||0)-(a.clicks||0),least:(a,b)=>(a.clicks||0)-(b.clicks||0)}[sort];
+  const sorted=lists[tab].sort(cmp),box=$("list"),keep=box.scrollTop;
+  // Order is frozen between refreshes so rows never move under someone's finger.
+  const byId={};all.forEach(l=>byId[l.id]=l);
+  const newIds=sorted.map(l=>l.id),key=tab+"|"+sort+"|"+q;
+  if(resort||view.key!==key||!view.ids.length){view={key,ids:newIds,rk:{}};sorted.forEach(l=>view.rk[l.id]=rank(l.s.up));resort=false}
+  else{
+    view.ids=view.ids.filter(id=>byId[id]);
+    const have=new Set(view.ids);
+    const mineIds=newIds.filter(id=>!have.has(id)&&byId[id].by===uid);
+    mineIds.forEach(id=>view.rk[id]=rank(byId[id].s.up));
+    view.ids=[...mineIds,...view.ids]; // your own new links show up right away
+  }
+  const have2=new Set(view.ids),want=new Set(newIds);
+  const fresh=newIds.filter(id=>!have2.has(id)).length;
+  const cur=view.ids.filter(id=>want.has(id)),tgt=newIds.filter(id=>have2.has(id));
+  const moved=cur.some((id,i)=>id!==tgt[i])||view.ids.some(id=>rank(byId[id].s.up)!==view.rk[id]),parts=[];
+  if(fresh)parts.push(`${fresh} new link${fresh>1?"s":""}`);
+  if(moved)parts.push("order changed");
+  const pill=$("pill");pill.className=parts.length?"show":"";
+  pill.innerHTML=ic("refresh",16)+`<span>${parts.join(" · ")} — tap to refresh</span>`;
+  const items=view.ids.map(id=>byId[id]);
+  const gorder=sort==="low"?[0,1,2,3,4,5]:[5,4,3,2,1,0];
+  const groups=gorder.map(r=>({r,items:items.filter(l=>view.rk[l.id]===r)})).filter(g=>g.items.length);
+  const els=[];
+  for(const g of groups){
+    const off=collapsed.has(g.r)&&groups.length>1;
+    if(groups.length>1){
+      const h=document.createElement("button");h.className="gh k"+g.r+(off?" c":"");
+      h.innerHTML=`<i></i><span>${RK[g.r][0]} · ${RK[g.r][1]}</span><b>${g.items.length}</b>`+ic("down",14);
+      h.onclick=()=>{collapsed.has(g.r)?collapsed.delete(g.r):collapsed.add(g.r);render()};els.push(h);
+    }
+    if(off)continue;
+    els.push(...g.items.slice(0,shown).map(card));
+    if(g.items.length>shown){const b=document.createElement("button");b.className="more";b.textContent=`Show more (${g.items.length-shown} left)`;b.onclick=()=>{shown+=CFG.pageSize;render()};els.push(b)}
+  }
+  if(!items.length){const e=document.createElement("div");e.className="empty";e.innerHTML=ic("link",40);e.append(q?"No links match your search":tab==="today"?"Nothing new today. Add some links!":"No approved links yet");els.push(e)}
+  box.replaceChildren(...els);box.scrollTop=keep;
+  $("sub").textContent=`${Object.values(links).filter(l=>!l.deleted).length} links shared`;
+}
 
-            return url;
-        }
+async function vote(id,val){
+  if(!uid)return toast("Still connecting...");
+  const mine=(links[id]?.votes||{})[uid];
+  try{await set(ref(db,`links/${id}/votes/${uid}`),mine===val?null:val)}catch{toast("Vote failed")}
+}
+async function submit(){
+  if(!uid)return toast("Still connecting...");
+  const tokens=$("url").value.split(/\s+/).map(t=>t.replace(/^[,;<(\[]+|[,;>)\]]+$/g,"")).filter(Boolean);
+  if(!tokens.length)return toast("Paste at least one link");
+  const batch={},seen=new Set();let bad=0,dupes=0;
+  for(const t of tokens){
+    const u=normalize(t);if(!u){bad++;continue}
+    const id=hash(u);
+    if(links[id]||seen.has(id)){dupes++;continue}
+    seen.add(id);batch[id]={url:u,day:dayKey(new Date()),createdAt:serverTimestamp(),by:uid};
+  }
+  const n=seen.size;
+  if(!n)return toast(bad?"No valid new links found":"Those links were already submitted");
+  try{
+    await update(ref(db,"links"),batch);$("url").value="";tab="today";
+    document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+    toast(`Added ${n} link${n>1?"s":""}`+(dupes?`, ${dupes} duplicate${dupes>1?"s":""} skipped`:"")+(bad?`, ${bad} invalid skipped`:""));
+  }catch{toast("Couldn't add those links")}
+}
 
-        async function loadLinks() {
-            status.textContent = "Checking for links...";
-            refreshBtn.disabled = true;
+$("add").onclick=submit;
+$("url").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))submit()});
+$("search").addEventListener("input",()=>{shown=CFG.pageSize;render()});
+$("sort").onchange=()=>{shown=CFG.pageSize;render()};
+$("pill").onclick=()=>{resort=true;shown=CFG.pageSize;$("list").scrollTop=0;render()};
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.t;shown=CFG.pageSize;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b));$("list").scrollTop=0;render()});
 
-            try {
-                const response = await fetch(
-                    LINK_URL + "?t=" + Date.now()
-                );
-
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-
-                const text = await response.text();
-
-                const lines = text
-                    .split(/\r?\n/)
-                    .map(line => line.trim())
-                    .filter(Boolean);
-
-                linksContainer.innerHTML = "";
-
-                for (const originalUrl of lines) {
-                    const url = normalizeUrl(originalUrl);
-
-                    const button = document.createElement("button");
-
-                    button.className = "link-btn";
-                    button.textContent = originalUrl;
-                    button.dataset.link = originalUrl.toLowerCase();
-
-                    button.addEventListener("click", () => {
-                        const newTab = window.open("about:blank", "_blank");
-
-                        if (newTab) {
-                            try {
-                                newTab.location.replace(url);
-                            } catch (error) {
-                                newTab.location.href = url;
-                            }
-                        }
-                    });
-
-                    linksContainer.appendChild(button);
-                }
-
-                updateSearch();
-
-            } catch (error) {
-                console.error(error);
-
-                status.textContent =
-                    "Failed to load links. Check the console.";
-            } finally {
-                refreshBtn.disabled = false;
-            }
-        }
-
-        function updateSearch() {
-            const query = search.value.toLowerCase().trim();
-            let visible = 0;
-
-            document.querySelectorAll(".link-btn").forEach(button => {
-                const matches = button.dataset.link.includes(query);
-
-                button.style.display = matches ? "" : "none";
-
-                if (matches) {
-                    visible++;
-                }
-            });
-
-            const total = linksContainer.children.length;
-
-            if (query) {
-                status.textContent =
-                    `${visible} of ${total} links match "${search.value}"`;
-            } else {
-                status.textContent =
-                    `${total} links loaded`;
-            }
-        }
-
-        search.addEventListener("input", updateSearch);
-        refreshBtn.addEventListener("click", loadLinks);
-
-        loadLinks();
-    </script>
-
+onAuthStateChanged(auth,user=>{
+  if(!user)return;uid=user.uid;
+  onValue(ref(db,"links"),snap=>{links=snap.val()||{};render()},()=>toast("Couldn't load links"));
+});
+signInAnonymously(auth).catch(()=>{$("sub").textContent="Sign-in failed (is Anonymous auth enabled?)"});
+</script>
 </body>
 </html>
