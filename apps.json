@@ -1,6 +1,6 @@
 {
-"updated":"November 30, 2026 - 7:48 PM",
-"message":"New Apps: 54's Hoops. Updated VUS Links, anyone can upload links, anyone can vote which links are best",
+"updated":"December 2, 2026 - 1:03 AM",
+"message":"New Apps: 54's Hoops. Updated VUS Links, Unblocked scratch editor (possible mods soon)",
 "apps":[
 {"name":"VUS-OS","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS-OS/refs/heads/main/index.html","desc":"Desktop version of VUS Hub","icon":"OS","color":"white"},
 {"name":"VUS Launcher","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Apps/VUSL","desc":"Main game hub — V17.4","icon":"🎮","color":"green"},
@@ -40,8 +40,8 @@
 {"name":"TESTING / PRE-RELEASE","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/testing/refs/heads/main/index.html","desc":"","icon":"⚠️","color":"black"},
 {"name":"","url":"","desc":"","icon":"","color":""},
 {"name":"","url":"","desc":"","icon":"","color":""},
-{"name":"","url":"","desc":"","icon":"","color":""},
-{"name":"","url":"","desc":"","icon":"","color":""},
+{"name":"","url":"","desc":"","icon":"","color":""},, 
+{"name":"VUS Scratch","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/scratch-editor/refs/heads/develop/scratch-launcher.html","desc":"unblocked scratch ~200MB, possible mods, but for now vanilla","icon":"SE","color":"purple"},
 {"name":"","url":"","desc":"","icon":"","color":""},
 {"name":"","url":"","desc":"","icon":"","color":""},
 {"name":"","url":"","desc":"","icon":"","color":""},
