@@ -4398,7 +4398,12 @@ const TAG_GRANTS = {
   "tag-owna":    { cmd: "tag_owna",    granters: ["822414"] },
   "tag-bb":      { cmd: "tag_BB",      granters: ["328760"] },
   "tag-99":      { cmd: "tag_99",      granters: ["767280"] },
-  "tag-66":      { cmd: "tag_66",      granters: ["474432"] }
+  "tag-66":      { cmd: "tag_66",      granters: ["474432"] },
+  "tag-soccer":  { cmd: "tag_soccer",  granters: ["646316"] },
+  "tag-zahru":   { cmd: "tag_zahru",   granters: ["117167"] },
+  "tag-eden":    { cmd: "tag_eden",    granters: ["127003"] },
+  "tag-kero":    { cmd: "tag_kero",    granters: ["235847"] },
+  "tag-leafy":   { cmd: "tag_leafy",   granters: ["970075"] }
 };
 function myGrantableTags() { return Object.keys(TAG_GRANTS).filter(id => TAG_GRANTS[id].granters.includes(String(myLoginId || ""))); }
 // Records the grant (tagGrants/<receiver>/<tag> = who gave it and when), then puts the tag in the receiver's inventory. Works for offline people too. Firebase only.
@@ -10552,6 +10557,12 @@ const CRATE_ITEMS = [
   { id: "tag-bb", type: "tag", rar: "legendary", name: "BB", fb: true },   // grant-only: only #328760 can give it (/give tag_BB)
   { id: "tag-99", type: "tag", rar: "legendary", name: "99", fb: true },   // grant-only: only #767280 (99ricky) can give it (/give tag_99)
   { id: "tag-66", type: "tag", rar: "legendary", name: "66", fb: true },   // grant-only: only #474432 can give it (/give tag_66)
+  // Animated owner tags (look: style.css "Animated owner tags", built by fxTagEl / TAG_FX). Grant-only; their owners get their own tag automatically.
+  { id: "tag-soccer", type: "tag", rar: "legendary", name: "soccer", fb: true },   // only #646316 can give it (/give tag_soccer)
+  { id: "tag-zahru", type: "tag", rar: "legendary", name: "zahru", fb: true },   // only #117167 can give it (/give tag_zahru)
+  { id: "tag-eden", type: "tag", rar: "legendary", name: "EDN", fb: true },   // only #127003 can give it (/give tag_eden)
+  { id: "tag-kero", type: "tag", rar: "legendary", name: "kero", fb: true },   // only #235847 can give it (/give tag_kero)
+  { id: "tag-leafy", type: "tag", rar: "legendary", name: "LFY", fb: true },   // only #970075 can give it (/give tag_leafy)
   // Shop-only (1000 coins in the Shop, never from a crate): a shiny gold tag
   { id: "tag-loaded",  type: "tag", rar: "legendary", name: "Loaded 💰", shop: true, price: 1000, legacy: true, blurb: "A shiny gold tag. Only sold here, never found in crates." },
   // ── Shop-only items (never in a crate). Ids start with "shp-". The price list lives in the database rules too (coins → sh), so a new
@@ -10804,7 +10815,47 @@ lpInterval(() => crateTick(false), 5000, 3);
 
 // ── look of items ──
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-function tagEl(id) { const it = itemOf(id, "tag"); if (!it) return null; return el("span", "msg-tag tg-" + it.id + " r-" + it.rar, it.name); }
+// Animated owner tags have side symbols, one span per letter and drifting sparkles, so they are built from parts instead of plain text.
+// t = the letters shown, s = the symbol on both sides, f = Google Font query (loaded once, the first time the tag is drawn). Look: style.css "Animated owner tags".
+const TAG_FX = {
+  "tag-soccer": { t: "soccer", s: "\u26BD", f: "family=Cinzel:wght@800" },
+  "tag-zahru":  { t: "zahru",  s: "\uD83E\uDED8" },
+  "tag-eden":   { t: "EDN",    s: "\u2726", f: "family=Orbitron:wght@700" },
+  "tag-kero":   { t: "kero",   s: "\uD83C\uDFF3\uFE0F\u200D\u26A7\uFE0F", f: "family=Permanent+Marker&family=Courier+Prime:wght@700&family=Cinzel:wght@900&family=Rubik+Glitch" },
+  "tag-leafy":  { t: "LFY",    s: "\uD83C\uDF43", f: "family=Cinzel+Decorative:wght@700" },
+  "tag-99":     { t: "99",     crown: true,       f: "family=Cinzel+Decorative:wght@900" }   // replaces the old plain 99 badge (same id, same owner #767280)
+};
+const tagFontsRequested = new Set();
+function loadTagFonts(id, f) {
+  if (!f || tagFontsRequested.has(id)) return;
+  tagFontsRequested.add(id);
+  try { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + f + "&display=swap"; document.head.appendChild(l); } catch (e) {}
+}
+let crownSeq = 0;
+function crownSvg() {   // white-to-blue crown; every copy gets its own gradient id so several tags on one page never share one
+  const NS = "http://www.w3.org/2000/svg", gid = "tfxcg" + (++crownSeq), mk = n => document.createElementNS(NS, n);
+  const s = mk("svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "tfx-crown"); s.setAttribute("aria-hidden", "true");
+  const defs = mk("defs"), g = mk("linearGradient");
+  g.setAttribute("id", gid); g.setAttribute("x1", "0%"); g.setAttribute("y1", "0%"); g.setAttribute("x2", "0%"); g.setAttribute("y2", "100%");
+  [["0%", "#ffffff"], ["55%", "#dbeafe"], ["100%", "#60a5fa"]].forEach(c => { const st = mk("stop"); st.setAttribute("offset", c[0]); st.setAttribute("stop-color", c[1]); g.appendChild(st); });
+  defs.appendChild(g); s.appendChild(defs);
+  const p = mk("path"); p.setAttribute("d", "M2 19h20v2H2v-2zm0-11l5 4 5-7 5 7 5-4-2 9H4L2 8z"); p.setAttribute("fill", "url(#" + gid + ")"); s.appendChild(p);
+  return s;
+}
+function fxTagEl(it, fx) {
+  const e = el("span", "msg-tag tfx tg-" + it.id + " r-" + it.rar);
+  e.setAttribute("aria-label", it.name);
+  loadTagFonts(it.id, fx.f);
+  e.appendChild(el("span", "tfx-snow"));
+  const sym = side => { const s = el("span", "tfx-sym tfx-" + side); s.appendChild(fx.crown ? crownSvg() : el("span", "tfx-ic", fx.s)); return s; };
+  e.appendChild(sym("l"));
+  const letters = el("span", "tfx-letters");
+  Array.from(fx.t).forEach(ch => letters.appendChild(el("span", "tfx-ch", ch)));
+  e.appendChild(letters);
+  e.appendChild(sym("r"));
+  return e;
+}
+function tagEl(id) { const it = itemOf(id, "tag"); if (!it) return null; const fx = TAG_FX[it.id]; return fx ? fxTagEl(it, fx) : el("span", "msg-tag tg-" + it.id + " r-" + it.rar, it.name); }
 // ── Cosmetics only show when the sender really owns them ──
 // A message (or profile) can claim any tag / text effect / font / bubble / ring effect, so every viewer's client checks the sender's
 // inventory (crateInv/<id>/items) and simply doesn't show what they don't own. An inventory is read once and remembered; an item that

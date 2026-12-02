@@ -2601,13 +2601,7 @@ body.hide-bubcolors .msg-bubble.bubfx { animation: none !important; box-shadow: 
   font-weight: 800; letter-spacing: 1px;
   box-shadow: 0 0 7px rgba(220,38,38,.6);
 }
-/* "99" tag (grant-only, /give tag_99, only by #767280): crisp white on solid black, a tight white inner halo inside a wider black shadow. */
-.msg-tag.tg-tag-99 {
-  background: #000; border: 0; border-radius: 6px; color: #fff; text-align: center;
-  font-size: 11.5px; font-weight: 800; letter-spacing: .6px; line-height: 1.35; padding: 3px 11px; margin-left: 12px; margin-right: 6px;
-  text-shadow: none; animation: none;
-  box-shadow: 0 0 2px 1px #fff, 0 0 6px 2px rgba(255,255,255,.75), 0 0 11px 6px rgba(0,0,0,.8), 0 0 18px 9px rgba(0,0,0,.45);
-}
+/* "99" tag (grant-only, /give tag_99, only by #767280): now an animated tag, see "99" in the Animated owner tags block below. */
 /* "66" tag (grant-only, /give tag_66, only by #474432): the 99 tag turned inside out. */
 .msg-tag.tg-tag-66 {
   background: #fff; border: 0; border-radius: 6px; color: #000; text-align: center;
@@ -2615,6 +2609,167 @@ body.hide-bubcolors .msg-bubble.bubfx { animation: none !important; box-shadow: 
   text-shadow: none; animation: none;
   box-shadow: 0 0 2px 1px #000, 0 0 6px 2px rgba(0,0,0,.75), 0 0 11px 6px rgba(255,255,255,.55), 0 0 18px 9px rgba(255,255,255,.25);
 }
+/* ── Animated owner tags: soccer, zahru, eden (EDN), kero, leafy (LFY). Grant-only (/give tag_<name>); built from parts by fxTagEl() in chat.js:
+   .tfx-snow = drifting sparkles, .tfx-sym > .tfx-ic = the two side symbols, .tfx-letters > .tfx-ch = one span per letter.
+   Sparkle colours and the breathing glow come from the variables --p1 --p2 --aura-lo --aura-hi (and --sheen for the light sweep). ── */
+.msg-tag.tfx {
+  position: relative; overflow: hidden; isolation: isolate; display: inline-flex; align-items: center; justify-content: center;
+  gap: 5px; padding: 3px 10px; margin-left: 8px; margin-right: 4px; border-radius: 999px; line-height: 1; box-sizing: border-box;
+  user-select: none; cursor: default; text-shadow: none; font-weight: 700; letter-spacing: 0;
+  background-size: 200% 100%; box-shadow: var(--aura-lo);
+  transition: transform .25s cubic-bezier(.22,1,.36,1), border-color .25s ease;
+}
+.msg-tag.tfx:hover { transform: scale(1.06); }
+.msg-tag.tfx::after { content: ""; position: absolute; top: 0; left: -100%; width: 50%; height: 100%; background: linear-gradient(115deg, transparent 0%, var(--sheen, transparent) 50%, transparent 100%); transform: skewX(-20deg); pointer-events: none; z-index: 3; animation: tfxSheen 3.5s ease-in-out infinite; }
+.tfx .tfx-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.tfx .tfx-snow::before, .tfx .tfx-snow::after { content: ""; position: absolute; inset: 0; background-repeat: repeat; }
+.tfx .tfx-snow::before {
+  background-image: radial-gradient(circle, var(--p1) 0 1px, transparent 1.6px), radial-gradient(circle, var(--p1) 0 .9px, transparent 1.5px);
+  background-size: 37px 23px, 53px 31px; background-position: 4px 0, 20px 9px; animation: tfxFallA 3.4s linear infinite;
+}
+.tfx .tfx-snow::after {
+  background-image: radial-gradient(circle, var(--p2) 0 1px, transparent 1.6px), radial-gradient(circle, var(--p2) 0 .9px, transparent 1.5px);
+  background-size: 43px 27px, 61px 19px; background-position: 11px 0, 33px 5px; animation: tfxFallB 4.6s linear infinite;
+}
+.tfx .tfx-sym { position: relative; z-index: 2; flex-shrink: 0; font-size: 11px; line-height: 1; animation: tfxPulse 4s ease-in-out infinite; }
+.tfx .tfx-sym.tfx-r { animation-delay: -2s; }
+.tfx .tfx-ic { display: inline-block; }
+.tfx .tfx-letters { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 1px; }
+.tfx .tfx-ch { display: inline-block; }
+@keyframes tfxFallA { to { background-position: 4px 23px, 20px 40px; } }
+@keyframes tfxFallB { to { background-position: 11px 27px, 33px 24px; } }
+@keyframes tfxPulse { 0%, 100% { transform: scale(.93); } 50% { transform: scale(1.08); } }
+@keyframes tfxGrad { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+@keyframes tfxAura { 0%, 100% { box-shadow: var(--aura-lo); } 50% { box-shadow: var(--aura-hi); } }
+@keyframes tfxSheen { 0% { left: -100%; } 50%, 100% { left: 200%; } }
+@keyframes tfxSwing { 0%, 100% { transform: translateX(-.6px) rotate(-4deg); } 50% { transform: translateX(.6px) rotate(4deg); } }
+@keyframes tfxPendulum { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+@keyframes tfxBounce { 0%, 35%, 100% { transform: translateY(0); } 15% { transform: translateY(-2.5px); } 25% { transform: translateY(.5px); } }
+@keyframes tfxWind { 0%, 100% { transform: translateY(0) rotate(-3deg) skewX(-3deg); } 50% { transform: translateY(-1.5px) rotate(4deg) skewX(5deg); } }
+@keyframes tfxPop {
+  0%, 45%, 100% { transform: rotate(var(--rot)) scale(1, 1) translateY(0); }
+  8%  { transform: rotate(var(--rot)) scale(1.15, .8) translateY(1px); }
+  18% { transform: rotate(var(--rot)) scale(1.25, 1.3) translateY(-2px); }
+  27% { transform: rotate(var(--rot)) scale(.86, .86) translateY(.5px); }
+  35% { transform: rotate(var(--rot)) scale(1.08, 1.08) translateY(-.5px); }
+}
+
+/* eden (EDN): soft blue and pink drifting gradient, Orbitron letters that swing like pendulums, glowing ✦ on both sides. */
+.msg-tag.tfx.tg-tag-eden {
+  --p1: #3b82f6; --p2: #ec4899;
+  --aura-lo: inset 0 1px 2px rgba(255,255,255,.9), inset 0 -1px 3px rgba(236,72,153,.25), 0 0 6px rgba(59,130,246,.35), 0 0 10px rgba(236,72,153,.3);
+  --aura-hi: inset 0 1px 2px rgba(255,255,255,.9), inset 0 -1px 3px rgba(236,72,153,.25), 0 0 9px rgba(59,130,246,.5), 0 0 16px rgba(244,114,182,.55);
+  font-family: 'Orbitron', system-ui, sans-serif; font-size: 12px; letter-spacing: 2px; gap: 6px; padding: 3px 11px 3px 12px; color: #1d4ed8;
+  border: 1.5px solid rgba(59,130,246,.45);
+  background: linear-gradient(110deg, #bfdbfe 0%, #fbcfe8 25%, #93c5fd 50%, #f9a8d4 75%, #bfdbfe 100%); background-size: 200% 100%;
+  animation: tfxGrad 12s linear infinite, tfxAura 5.5s ease-in-out infinite;
+}
+.msg-tag.tfx.tg-tag-eden::after { display: none; }
+.tg-tag-eden .tfx-letters { gap: 2px; }
+.tg-tag-eden .tfx-ch { background: linear-gradient(180deg, #1d4ed8 15%, #0038b8 55%, #be185d 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; transform-origin: top center; animation: tfxSwing 3.2s ease-in-out infinite; }
+.tg-tag-eden .tfx-ch:nth-child(2) { animation-delay: -.4s; }
+.tg-tag-eden .tfx-ch:nth-child(3) { animation-delay: -.8s; }
+.tg-tag-eden .tfx-ic { background: linear-gradient(180deg, #1d4ed8 15%, #be185d 85%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 3px rgba(236,72,153,.5)); }
+
+/* kero: black pill with a glowing electric-blue border; every letter is a different ransom-note cut-out that pops one after the other; trans flags on both sides. */
+.msg-tag.tfx.tg-tag-kero {
+  --p1: #38bdf8; --p2: #bae6fd; --sheen: rgba(186,230,253,.25);
+  --aura-lo: inset 0 0 7px rgba(56,189,248,.45), inset 0 -1px 3px rgba(0,0,0,.9), 0 0 7px rgba(56,189,248,.55), 0 0 12px rgba(37,99,235,.35);
+  --aura-hi: inset 0 0 7px rgba(56,189,248,.45), inset 0 -1px 3px rgba(0,0,0,.9), 0 0 11px rgba(56,189,248,.9), 0 0 20px rgba(59,130,246,.65);
+  gap: 6px; padding: 3px 10px; color: #fff;
+  border: 1.5px solid #38bdf8;
+  background: linear-gradient(110deg, #000 0%, #090d16 35%, #000 50%, #0c162c 75%, #000 100%); background-size: 200% 100%;
+  animation: tfxGrad 10s linear infinite, tfxAura 4s ease-in-out infinite;
+}
+.msg-tag.tfx.tg-tag-kero:hover { border-color: #7dd3fc; }
+.tg-tag-kero .tfx-letters { gap: 3px; }
+.tg-tag-kero .tfx-ic { filter: drop-shadow(0 0 3px rgba(56,189,248,.8)); }
+.tg-tag-kero .tfx-ch { --rot: 0deg; display: inline-flex; align-items: center; justify-content: center; padding: 1px 3px; line-height: 1; box-shadow: 0 1px 3px rgba(0,0,0,.9); transform-origin: center center; animation: tfxPop 2s cubic-bezier(.34,1.56,.64,1) infinite; }
+.tg-tag-kero .tfx-ch:nth-child(1) { --rot: -7deg; font-family: 'Permanent Marker', cursive; font-size: 12px; font-weight: 400; text-transform: uppercase; background: #f8fafc; color: #09090b; border-radius: 2px; }
+.tg-tag-kero .tfx-ch:nth-child(2) { --rot: 5deg; font-family: 'Courier Prime', monospace; font-size: 11.5px; font-weight: 700; text-transform: lowercase; background: #0284c7; color: #fff; border: 1px dashed #bae6fd; animation-delay: .14s; }
+.tg-tag-kero .tfx-ch:nth-child(3) { --rot: -4deg; font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 900; text-transform: uppercase; background: #1e293b; color: #38bdf8; border: 1px solid #38bdf8; animation-delay: .28s; }
+.tg-tag-kero .tfx-ch:nth-child(4) { --rot: 8deg; font-family: 'Rubik Glitch', system-ui; font-size: 12.5px; font-weight: 400; text-transform: lowercase; background: #e0f2fe; color: #0369a1; border-radius: 3px; animation-delay: .42s; }
+
+/* leafy (LFY): deep forest green with a mint border and a sunlight sweep; Cinzel Decorative letters and two leaves (the right one mirrored) that sway in the wind one after another. */
+.msg-tag.tfx.tg-tag-leafy {
+  --p1: #86efac; --p2: #fef08a; --sheen: rgba(187,247,208,.35);
+  --aura-lo: inset 0 0 8px rgba(74,222,128,.4), inset 0 -1px 3px rgba(0,0,0,.9), 0 0 7px rgba(74,222,128,.45), 0 0 12px rgba(34,197,94,.25);
+  --aura-hi: inset 0 0 8px rgba(74,222,128,.4), inset 0 -1px 3px rgba(0,0,0,.9), 0 0 11px rgba(74,222,128,.85), 0 0 20px rgba(134,239,172,.55);
+  gap: 7px; padding: 3px 11px; color: #f0fdf4;
+  border: 1.5px solid #86efac;
+  background: linear-gradient(110deg, #052e16 0%, #14532d 35%, #052e16 50%, #166534 75%, #052e16 100%); background-size: 200% 100%;
+  animation: tfxGrad 10s linear infinite, tfxAura 4s ease-in-out infinite;
+}
+.msg-tag.tfx.tg-tag-leafy:hover { border-color: #bbf7d0; }
+.tg-tag-leafy .tfx-sym { font-size: 13.5px; transform-origin: bottom center; filter: drop-shadow(0 0 4px rgba(74,222,128,.8)); animation: tfxWind 2.8s ease-in-out infinite; }
+.tg-tag-leafy .tfx-sym.tfx-r { animation-delay: .8s; }
+.tg-tag-leafy .tfx-r .tfx-ic { transform: scaleX(-1); }
+.tg-tag-leafy .tfx-letters { gap: 3px; }
+.tg-tag-leafy .tfx-ch { font-family: 'Cinzel Decorative', Georgia, serif; font-weight: 700; font-size: 12.5px; color: #f0fdf4; text-transform: uppercase; text-shadow: 0 0 5px rgba(74,222,128,.85), 0 1px 2px rgba(0,0,0,.95); transform-origin: bottom center; animation: tfxWind 2.8s ease-in-out infinite; }
+.tg-tag-leafy .tfx-ch:nth-child(1) { animation-delay: .2s; }
+.tg-tag-leafy .tfx-ch:nth-child(2) { animation-delay: .4s; }
+.tg-tag-leafy .tfx-ch:nth-child(3) { animation-delay: .6s; }
+
+/* soccer: white and ice-blue shifting gradient with a bright sweep, Cinzel capitals that bounce one by one from left to right, a soccer ball on each side. */
+.msg-tag.tfx.tg-tag-soccer {
+  --p1: #38bdf8; --p2: #fff; --sheen: rgba(255,255,255,.8);
+  --aura-lo: inset 0 1px 3px rgba(255,255,255,.9), inset 0 -1px 3px rgba(14,116,144,.25), 0 0 7px rgba(125,211,252,.45), 0 0 12px rgba(186,230,253,.35);
+  --aura-hi: inset 0 1px 3px rgba(255,255,255,.9), inset 0 -1px 3px rgba(14,116,144,.25), 0 0 11px rgba(56,189,248,.55), 0 0 20px rgba(186,230,253,.4);
+  font-family: 'Cinzel', Georgia, serif; font-size: 11.5px; letter-spacing: 2px; text-transform: uppercase; gap: 6px; padding: 4px 11px; color: #0369a1;
+  border: 1.5px solid rgba(125,211,252,.85);
+  background: linear-gradient(110deg, #fff 0%, #bae6fd 25%, #fff 50%, #7dd3fc 75%, #fff 100%); background-size: 200% 100%;
+  animation: tfxGrad 10s linear infinite, tfxAura 5.5s ease-in-out infinite;
+}
+.msg-tag.tfx.tg-tag-soccer:hover { border-color: #38bdf8; }
+.tg-tag-soccer .tfx-letters { gap: 1px; }
+.tg-tag-soccer .tfx-ic { filter: drop-shadow(0 1px 2px rgba(14,116,144,.35)); }
+.tg-tag-soccer .tfx-ch { font-weight: 800; background: linear-gradient(180deg, #0284c7 10%, #0369a1 55%, #0c4a6e 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; -webkit-text-stroke: .3px rgba(255,255,255,.7); animation: tfxBounce 2.2s ease-in-out infinite; }
+.tg-tag-soccer .tfx-ch:nth-child(2) { animation-delay: .14s; }
+.tg-tag-soccer .tfx-ch:nth-child(3) { animation-delay: .28s; }
+.tg-tag-soccer .tfx-ch:nth-child(4) { animation-delay: .42s; }
+.tg-tag-soccer .tfx-ch:nth-child(5) { animation-delay: .56s; }
+.tg-tag-soccer .tfx-ch:nth-child(6) { animation-delay: .70s; }
+
+/* zahru: yellow and black stripes sliding past, white-to-gold marquee letters that swing like pendulums, a bean on each side. */
+.msg-tag.tfx.tg-tag-zahru {
+  --p1: #ffd600; --p2: #fff; --sheen: rgba(255,255,255,.45);
+  --aura-lo: inset 0 1px 2px rgba(255,255,255,.45), inset 0 -1px 3px rgba(0,0,0,.75), 0 0 7px rgba(255,214,0,.3), 0 0 12px rgba(255,193,7,.2);
+  --aura-hi: inset 0 1px 2px rgba(255,255,255,.45), inset 0 -1px 3px rgba(0,0,0,.75), 0 0 11px rgba(255,214,0,.5), 0 0 20px rgba(255,193,7,.32);
+  font-family: Arial, Helvetica, sans-serif; font-size: 12px; letter-spacing: 2px; gap: 6px; padding: 3px 11px; color: #fff176;
+  border: 1.5px solid rgba(255,214,0,.7);
+  background: linear-gradient(110deg, #111 0%, #ffd600 25%, #111 50%, #ffd600 75%, #111 100%); background-size: 200% 100%;
+  animation: tfxGrad 10s linear infinite, tfxAura 5.5s ease-in-out infinite;
+}
+.msg-tag.tfx.tg-tag-zahru:hover { border-color: #ffd600; }
+.tg-tag-zahru .tfx-letters { gap: 1px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.9)); }
+.tg-tag-zahru .tfx-ic { filter: drop-shadow(0 1px 2px rgba(0,0,0,.8)); }
+.tg-tag-zahru .tfx-ch { transform-origin: 50% -20%; background: linear-gradient(180deg, #fff 10%, #fff176 50%, #ffb300 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; -webkit-text-stroke: .5px rgba(17,17,17,.85); animation: tfxPendulum 2.4s ease-in-out infinite; }
+.tg-tag-zahru .tfx-ch:nth-child(2) { animation-delay: -.2s; }
+.tg-tag-zahru .tfx-ch:nth-child(3) { animation-delay: -.4s; }
+.tg-tag-zahru .tfx-ch:nth-child(4) { animation-delay: -.6s; }
+.tg-tag-zahru .tfx-ch:nth-child(5) { animation-delay: -.8s; }
+
+/* 99 (replaces the old plain badge; same id tag-99, owner #767280): dark navy-and-black gradient with a fast glass sheen, silver Cinzel Decorative digits that bob, a white-to-blue crown on each side, mostly dark sparkles with a few blue ones. */
+.msg-tag.tfx.tg-tag-99 {
+  --p1: #020305; --p2: #93c5fd;
+  --aura-lo: inset 0 1px 2px rgba(255,255,255,.35), inset 0 -1px 3px rgba(0,0,0,.95), 0 0 7px rgba(15,30,65,.7), 0 0 12px rgba(10,20,45,.45);
+  --aura-hi: inset 0 1px 2px rgba(255,255,255,.35), inset 0 -1px 3px rgba(0,0,0,.95), 0 0 11px rgba(30,58,138,.85), 0 0 18px rgba(15,30,65,.6);
+  font-family: 'Cinzel Decorative', Georgia, serif; font-size: 13px; font-weight: 900; letter-spacing: .5px; gap: 6px; padding: 3px 10px; color: #e2e8f0;
+  border: 1.5px solid rgba(255,255,255,.55);
+  background: linear-gradient(110deg, #020305 0%, #0a152e 12.5%, #132752 25%, #081024 37.5%, #020305 50%, #0a152e 62.5%, #132752 75%, #081024 87.5%, #020305 100%); background-size: 200% 100%;
+  animation: tfxGrad 12s linear infinite, tfxAura 5.5s ease-in-out infinite;
+}
+.msg-tag.tfx.tg-tag-99:hover { border-color: rgba(255,255,255,.9); }
+.msg-tag.tfx.tg-tag-99::after { left: -130%; width: 110%; background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.06) 30%, rgba(255,255,255,.26) 50%, rgba(255,255,255,.06) 70%, transparent 100%); transform: skewX(-25deg); animation: tfx99Sheen 1.8s linear infinite; }
+.tg-tag-99 .tfx-sym { display: inline-flex; filter: drop-shadow(0 1px 2px rgba(0,0,0,.95)) drop-shadow(0 0 4px rgba(59,130,246,.5)); }
+.tg-tag-99 .tfx-crown { display: block; width: 11px; height: 11px; }
+.tg-tag-99 .tfx-letters { gap: 1px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.95)); }
+.tg-tag-99 .tfx-ch { background: linear-gradient(180deg, #fff 15%, #cbd5e1 60%, #64748b 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: tfxBob 3.6s ease-in-out infinite; }
+.tg-tag-99 .tfx-ch:nth-child(2) { animation-delay: -1.8s; }
+@keyframes tfx99Sheen { 0% { left: -130%; } 100% { left: 130%; } }
+@keyframes tfxBob { 0%, 100% { transform: translateY(-.6px); } 50% { transform: translateY(.6px); } }
+
+@media (prefers-reduced-motion: reduce) { .msg-tag.tfx, .msg-tag.tfx::after, .tfx .tfx-snow::before, .tfx .tfx-snow::after, .tfx .tfx-sym, .tfx .tfx-ch { animation: none !important; } }
 .fxtext { -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; background-size: 200% 100%; }
 .fxt-fx-sunset { background-image: linear-gradient(90deg,#f97316,#ec4899,#a855f7); background-size: 100% 100%; }
 .fxt-fx-ocean { background-image: linear-gradient(90deg,#22d3ee,#3b82f6,#6366f1); background-size: 100% 100%; }
