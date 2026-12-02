@@ -2609,7 +2609,7 @@ body.hide-bubcolors .msg-bubble.bubfx { animation: none !important; box-shadow: 
   text-shadow: none; animation: none;
   box-shadow: 0 0 2px 1px #000, 0 0 6px 2px rgba(0,0,0,.75), 0 0 11px 6px rgba(255,255,255,.55), 0 0 18px 9px rgba(255,255,255,.25);
 }
-/* ── Animated owner tags: soccer, zahru, eden (EDN), kero, leafy (LFY). Grant-only (/give tag_<name>); built from parts by fxTagEl() in chat.js:
+/* ── Animated owner tags: soccer, zahru, eden (EDN), kero, leafy (LFY), 99, vargas (ISRAEL), snipes (SNIPES). Grant-only (/give tag_<name>); built from parts by fxTagEl() in chat.js:
    .tfx-snow = drifting sparkles, .tfx-sym > .tfx-ic = the two side symbols, .tfx-letters > .tfx-ch = one span per letter.
    Sparkle colours and the breathing glow come from the variables --p1 --p2 --aura-lo --aura-hi (and --sheen for the light sweep). ── */
 .msg-tag.tfx {
@@ -2768,6 +2768,56 @@ body.hide-bubcolors .msg-bubble.bubfx { animation: none !important; box-shadow: 
 .tg-tag-99 .tfx-ch:nth-child(2) { animation-delay: -1.8s; }
 @keyframes tfx99Sheen { 0% { left: -130%; } 100% { left: 130%; } }
 @keyframes tfxBob { 0%, 100% { transform: translateY(-.6px); } 50% { transform: translateY(.6px); } }
+
+/* vargas (ISRAEL; owner #822414): white and pearl-blue gradient with a bright glass sweep, royal-blue Cinzel Decorative letters that bob in a wave, an outlined Star of David on each side, soft blue sparkles. (Uses the tfx99Sheen and tfxBob keyframes from the 99 block above.) */
+.msg-tag.tfx.tg-tag-vargas {
+  --p1: #93c5fd; --p2: #0038b8; --sheen: rgba(255,255,255,.85);
+  --aura-lo: inset 0 1px 2px rgba(255,255,255,1), inset 0 -1px 3px rgba(0,56,184,.15), 0 0 7px rgba(59,130,246,.3), 0 0 12px rgba(147,197,253,.35);
+  --aura-hi: inset 0 1px 2px rgba(255,255,255,1), inset 0 -1px 3px rgba(0,56,184,.25), 0 0 11px rgba(37,99,235,.5), 0 0 18px rgba(96,165,250,.45);
+  font-family: 'Cinzel Decorative', Georgia, serif; font-size: 12px; font-weight: 900; gap: 6px; padding: 3px 11px; color: #0038b8;
+  border: 1.5px solid rgba(0,56,184,.35);
+  background: linear-gradient(110deg, #ffffff 0%, #f1f5f9 12.5%, #e0f2fe 25%, #f8fafc 37.5%, #ffffff 50%, #f1f5f9 62.5%, #e0f2fe 75%, #f8fafc 87.5%, #ffffff 100%); background-size: 200% 100%;
+  animation: tfxGrad 12s linear infinite, tfxAura 5.5s ease-in-out infinite;
+}
+.msg-tag.tfx.tg-tag-vargas:hover { border-color: rgba(0,56,184,.75); }
+.msg-tag.tfx.tg-tag-vargas::after { left: -130%; width: 110%; background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.2) 30%, rgba(255,255,255,.85) 50%, rgba(255,255,255,.2) 70%, transparent 100%); transform: skewX(-25deg); animation: tfx99Sheen 1.8s linear infinite; }
+.tg-tag-vargas .tfx-sym { display: inline-flex; filter: drop-shadow(0 1px 1px rgba(0,56,184,.3)) drop-shadow(0 0 3px rgba(59,130,246,.4)); }
+.tg-tag-vargas .tfx-star { display: block; width: 11px; height: 11px; }
+.tg-tag-vargas .tfx-letters { gap: 1.5px; filter: drop-shadow(0 1px 1px rgba(0,56,184,.25)); }
+.tg-tag-vargas .tfx-ch { background: linear-gradient(180deg, #1d4ed8 15%, #0038b8 60%, #1e3a8a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: tfxBob 3.6s ease-in-out infinite; }
+.tg-tag-vargas .tfx-ch:nth-child(2) { animation-delay: -.6s; }
+.tg-tag-vargas .tfx-ch:nth-child(3) { animation-delay: -1.2s; }
+.tg-tag-vargas .tfx-ch:nth-child(4) { animation-delay: -1.8s; }
+.tg-tag-vargas .tfx-ch:nth-child(5) { animation-delay: -2.4s; }
+.tg-tag-vargas .tfx-ch:nth-child(6) { animation-delay: -3s; }
+
+/* snipes (SNIPES; owner #297357): fast-flowing red and black gradient with a glowing red border and a metallic red sweep, bold Cinzel Decorative letters that twitch with snappy random micro-motions (each letter on its own timing), a sniper scope on each side that pulses and turns. */
+.msg-tag.tfx.tg-tag-snipes {
+  --p1: #f87171; --p2: #fecaca; --sheen: rgba(254,202,202,.35);
+  --aura-lo: inset 0 0 6px rgba(239,68,68,.5), inset 0 -1px 3px rgba(0,0,0,.95), 0 0 8px rgba(239,68,68,.55), 0 0 15px rgba(220,38,38,.35);
+  --aura-hi: inset 0 0 6px rgba(239,68,68,.5), inset 0 -1px 3px rgba(0,0,0,.95), 0 0 12px rgba(239,68,68,.9), 0 0 22px rgba(248,113,113,.6);
+  gap: 7px; padding: 3px 11px; color: #fef2f2;
+  border: 1.5px solid #f87171;
+  background: linear-gradient(110deg, #09090b 0%, #7f1d1d 25%, #dc2626 40%, #09090b 55%, #991b1b 75%, #09090b 100%); background-size: 200% 100%;
+  animation: tfxGrad 2.2s linear infinite, tfxAura 3s ease-in-out infinite;
+}
+.msg-tag.tfx.tg-tag-snipes:hover { border-color: #fecaca; }
+.msg-tag.tfx.tg-tag-snipes::after { animation-duration: 2.5s; }
+.tg-tag-snipes .tfx-sym { display: inline-flex; color: #fca5a5; filter: drop-shadow(0 0 4px rgba(239,68,68,.95)); animation: tfxScope 2.4s ease-in-out infinite; }
+.tg-tag-snipes .tfx-sym.tfx-r { animation-delay: .7s; }
+.tg-tag-snipes .tfx-scope { display: block; width: 13px; height: 13px; }
+.tg-tag-snipes .tfx-letters { gap: 3px; }
+.tg-tag-snipes .tfx-ch { font-family: 'Cinzel Decorative', Georgia, serif; font-weight: 700; font-size: 12.5px; color: #fef2f2; text-transform: uppercase; text-shadow: 0 0 5px rgba(239,68,68,.9), 0 1px 2px rgba(0,0,0,.95); transform-origin: center center; will-change: transform; }
+.tg-tag-snipes .tfx-ch:nth-child(1) { animation: tfxSnapA 1.7s cubic-bezier(.15,1.4,.3,1) infinite -.2s; }
+.tg-tag-snipes .tfx-ch:nth-child(2) { animation: tfxSnapB 1.9s cubic-bezier(.15,1.4,.3,1) infinite -1.1s; }
+.tg-tag-snipes .tfx-ch:nth-child(3) { animation: tfxSnapC 1.5s cubic-bezier(.15,1.4,.3,1) infinite -.5s; }
+.tg-tag-snipes .tfx-ch:nth-child(4) { animation: tfxSnapA 2.1s cubic-bezier(.15,1.4,.3,1) infinite reverse -.8s; }
+.tg-tag-snipes .tfx-ch:nth-child(5) { animation: tfxSnapB 1.6s cubic-bezier(.15,1.4,.3,1) infinite reverse -1.4s; }
+.tg-tag-snipes .tfx-ch:nth-child(6) { animation: tfxSnapC 1.8s cubic-bezier(.15,1.4,.3,1) infinite -.9s; }
+@keyframes tfxScope { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.12) rotate(45deg); } }
+@keyframes tfxSnapA { 0%, 14% { transform: translate(0, 0) rotate(0deg); } 18%, 34% { transform: translate(-1px, -1.5px) rotate(-4deg); } 38%, 54% { transform: translate(1.2px, 1px) rotate(3deg); } 58%, 74% { transform: translate(-.6px, 1.2px) rotate(-2deg); } 78%, 92% { transform: translate(1px, -1px) rotate(4deg); } 96%, 100% { transform: translate(0, 0) rotate(0deg); } }
+@keyframes tfxSnapB { 0%, 16% { transform: translate(0, 0) rotate(0deg); } 20%, 36% { transform: translate(1.2px, -1.2px) rotate(4deg); } 40%, 58% { transform: translate(-1.2px, .6px) rotate(-3deg); } 62%, 78% { transform: translate(.6px, 1.5px) rotate(2deg); } 82%, 94% { transform: translate(-1px, -1.2px) rotate(-4deg); } 98%, 100% { transform: translate(0, 0) rotate(0deg); } }
+@keyframes tfxSnapC { 0%, 12% { transform: translate(0, 0) rotate(0deg); } 16%, 32% { transform: translate(0, 1.5px) rotate(3deg); } 36%, 52% { transform: translate(-1.2px, -1px) rotate(-4deg); } 56%, 72% { transform: translate(1.2px, -1.2px) rotate(2deg); } 76%, 90% { transform: translate(-.6px, 1px) rotate(-3deg); } 95%, 100% { transform: translate(0, 0) rotate(0deg); } }
 
 @media (prefers-reduced-motion: reduce) { .msg-tag.tfx, .msg-tag.tfx::after, .tfx .tfx-snow::before, .tfx .tfx-snow::after, .tfx .tfx-sym, .tfx .tfx-ch { animation: none !important; } }
 .fxtext { -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; background-size: 200% 100%; }

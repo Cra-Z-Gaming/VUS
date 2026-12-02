@@ -4403,7 +4403,9 @@ const TAG_GRANTS = {
   "tag-zahru":   { cmd: "tag_zahru",   granters: ["117167"] },
   "tag-eden":    { cmd: "tag_eden",    granters: ["127003"] },
   "tag-kero":    { cmd: "tag_kero",    granters: ["235847"] },
-  "tag-leafy":   { cmd: "tag_leafy",   granters: ["970075"] }
+  "tag-leafy":   { cmd: "tag_leafy",   granters: ["970075"] },
+  "tag-vargas":  { cmd: "tag_vargas",  granters: ["822414"] },
+  "tag-snipes":  { cmd: "tag_snipes",  granters: ["297357"] }
 };
 function myGrantableTags() { return Object.keys(TAG_GRANTS).filter(id => TAG_GRANTS[id].granters.includes(String(myLoginId || ""))); }
 // Records the grant (tagGrants/<receiver>/<tag> = who gave it and when), then puts the tag in the receiver's inventory. Works for offline people too. Firebase only.
@@ -10563,6 +10565,8 @@ const CRATE_ITEMS = [
   { id: "tag-eden", type: "tag", rar: "legendary", name: "EDN", fb: true },   // only #127003 can give it (/give tag_eden)
   { id: "tag-kero", type: "tag", rar: "legendary", name: "kero", fb: true },   // only #235847 can give it (/give tag_kero)
   { id: "tag-leafy", type: "tag", rar: "legendary", name: "LFY", fb: true },   // only #970075 can give it (/give tag_leafy)
+  { id: "tag-vargas", type: "tag", rar: "legendary", name: "ISRAEL", fb: true },   // only #822414 can give it (/give tag_vargas)
+  { id: "tag-snipes", type: "tag", rar: "legendary", name: "SNIPES", fb: true },   // only #297357 can give it (/give tag_snipes)
   // Shop-only (1000 coins in the Shop, never from a crate): a shiny gold tag
   { id: "tag-loaded",  type: "tag", rar: "legendary", name: "Loaded 💰", shop: true, price: 1000, legacy: true, blurb: "A shiny gold tag. Only sold here, never found in crates." },
   // ── Shop-only items (never in a crate). Ids start with "shp-". The price list lives in the database rules too (coins → sh), so a new
@@ -10823,7 +10827,9 @@ const TAG_FX = {
   "tag-eden":   { t: "EDN",    s: "\u2726", f: "family=Orbitron:wght@700" },
   "tag-kero":   { t: "kero",   s: "\uD83C\uDFF3\uFE0F\u200D\u26A7\uFE0F", f: "family=Permanent+Marker&family=Courier+Prime:wght@700&family=Cinzel:wght@900&family=Rubik+Glitch" },
   "tag-leafy":  { t: "LFY",    s: "\uD83C\uDF43", f: "family=Cinzel+Decorative:wght@700" },
-  "tag-99":     { t: "99",     crown: true,       f: "family=Cinzel+Decorative:wght@900" }   // replaces the old plain 99 badge (same id, same owner #767280)
+  "tag-99":     { t: "99",     svg: "crown",     f: "family=Cinzel+Decorative:wght@900" },   // replaces the old plain 99 badge (same id, same owner #767280)
+  "tag-vargas": { t: "ISRAEL", svg: "star",      f: "family=Cinzel+Decorative:wght@900" },   // owner #822414
+  "tag-snipes": { t: "SNIPES", svg: "scope",     f: "family=Cinzel+Decorative:wght@700" }    // owner #297357
 };
 const tagFontsRequested = new Set();
 function loadTagFonts(id, f) {
@@ -10831,15 +10837,30 @@ function loadTagFonts(id, f) {
   tagFontsRequested.add(id);
   try { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + f + "&display=swap"; document.head.appendChild(l); } catch (e) {}
 }
-let crownSeq = 0;
-function crownSvg() {   // white-to-blue crown; every copy gets its own gradient id so several tags on one page never share one
-  const NS = "http://www.w3.org/2000/svg", gid = "tfxcg" + (++crownSeq), mk = n => document.createElementNS(NS, n);
-  const s = mk("svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "tfx-crown"); s.setAttribute("aria-hidden", "true");
-  const defs = mk("defs"), g = mk("linearGradient");
-  g.setAttribute("id", gid); g.setAttribute("x1", "0%"); g.setAttribute("y1", "0%"); g.setAttribute("x2", "0%"); g.setAttribute("y2", "100%");
-  [["0%", "#ffffff"], ["55%", "#dbeafe"], ["100%", "#60a5fa"]].forEach(c => { const st = mk("stop"); st.setAttribute("offset", c[0]); st.setAttribute("stop-color", c[1]); g.appendChild(st); });
-  defs.appendChild(g); s.appendChild(defs);
-  const p = mk("path"); p.setAttribute("d", "M2 19h20v2H2v-2zm0-11l5 4 5-7 5 7 5-4-2 9H4L2 8z"); p.setAttribute("fill", "url(#" + gid + ")"); s.appendChild(p);
+let fxSvgSeq = 0;
+function fxSymSvg(kind) {   // side symbols drawn as SVG instead of an emoji: "crown" (99), "star" (Star of David, vargas), "scope" (sniper scope, snipes). Every copy gets its own gradient id so several tags on one page never share one.
+  const NS = "http://www.w3.org/2000/svg", gid = "tfxg" + (++fxSvgSeq), mk = n => document.createElementNS(NS, n);
+  const at = (n, o) => { for (const k in o) n.setAttribute(k, o[k]); return n; };
+  const s = at(mk("svg"), { viewBox: "0 0 24 24", "class": "tfx-svg tfx-" + kind, "aria-hidden": "true" });
+  const grad = stops => {
+    const defs = mk("defs"), g = at(mk("linearGradient"), { id: gid, x1: "0%", y1: "0%", x2: "0%", y2: "100%" });
+    stops.forEach(c => g.appendChild(at(mk("stop"), { offset: c[0], "stop-color": c[1] })));
+    defs.appendChild(g); s.appendChild(defs);
+  };
+  if (kind === "crown") {   // white-to-blue crown
+    grad([["0%", "#ffffff"], ["55%", "#dbeafe"], ["100%", "#60a5fa"]]);
+    s.appendChild(at(mk("path"), { d: "M2 19h20v2H2v-2zm0-11l5 4 5-7 5 7 5-4-2 9H4L2 8z", fill: "url(#" + gid + ")" }));
+  } else if (kind === "star") {   // two crossed triangles, royal-blue outline
+    grad([["0%", "#3b82f6"], ["50%", "#0038b8"], ["100%", "#1e3a8a"]]);
+    at(s, { fill: "none", stroke: "url(#" + gid + ")", "stroke-width": "2", "stroke-linejoin": "round" });
+    s.appendChild(at(mk("polygon"), { points: "12,2.5 20.5,17 3.5,17" }));
+    s.appendChild(at(mk("polygon"), { points: "12,21.5 20.5,7 3.5,7" }));
+  } else {   // scope: takes its colour from the CSS (currentColor)
+    at(s, { fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" });
+    s.appendChild(at(mk("circle"), { cx: "12", cy: "12", r: "9" }));
+    s.appendChild(at(mk("circle"), { cx: "12", cy: "12", r: "3" }));
+    [[12, 1, 12, 5], [12, 19, 12, 23], [1, 12, 5, 12], [19, 12, 23, 12]].forEach(l => s.appendChild(at(mk("line"), { x1: l[0], y1: l[1], x2: l[2], y2: l[3] })));
+  }
   return s;
 }
 function fxTagEl(it, fx) {
@@ -10847,7 +10868,7 @@ function fxTagEl(it, fx) {
   e.setAttribute("aria-label", it.name);
   loadTagFonts(it.id, fx.f);
   e.appendChild(el("span", "tfx-snow"));
-  const sym = side => { const s = el("span", "tfx-sym tfx-" + side); s.appendChild(fx.crown ? crownSvg() : el("span", "tfx-ic", fx.s)); return s; };
+  const sym = side => { const s = el("span", "tfx-sym tfx-" + side); s.appendChild(fx.svg ? fxSymSvg(fx.svg) : el("span", "tfx-ic", fx.s)); return s; };
   e.appendChild(sym("l"));
   const letters = el("span", "tfx-letters");
   Array.from(fx.t).forEach(ch => letters.appendChild(el("span", "tfx-ch", ch)));
