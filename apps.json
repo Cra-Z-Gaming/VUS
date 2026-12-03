@@ -1,13 +1,15 @@
 {
-"updated":"December 2, 2026 - 1:41 AM",
-"message":"New Apps: 54's Hoops. Updated VUS Links, Unblocked scratch editor (possible mods soon)",
+"updated":"December 2, 2026 - 7:50 PM",
+"message":"New Apps: 54's Hoops. Updated VUS Links, Unblocked scratch editor (with github extention avalible)",
 "apps":[
 {"name":"VUS-OS","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS-OS/refs/heads/main/index.html","desc":"Desktop version of VUS Hub","icon":"OS","color":"white"},
 {"name":"VUS Launcher","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Apps/VUSL","desc":"Main game hub — V17.4","icon":"🎮","color":"green"},
 {"name":"VusCut","url":"https://raw.githubusercontent.com/mini-manz/VusCut/refs/heads/main/index.html","desc":"CapCut but it sucks","icon":"VC","color":""},
 {"name":"VUS D.C","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Chat-DM/Chat-DM.html","desc":"VUS Dm+Chat & Discord Layout","icon":"VDC","color":""},
 {"name":"VUS Links","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/VUS-Links","desc":"A community based linkbin, share links or just use them","icon":"Links","color":"blue"},
-{"name":"Itsuki's Chat Hub","url":"https://raw.githubusercontent.com/AniItsukiCoded/backups/refs/heads/main/(USE)%20-%20Launcher%20Loader.html","desc":"A global chatting hub made by (Jace), inspired by VUS chat rooms. Name Inspo: TQQ","icon":"💬","color":"blue"},
+
+{"name":"Itsuki's Chat Hub","url":"","desc":"A global chatting hub made by (Jace), inspired by VUS chat rooms. Name Inspo: TQQ","icon":"💬","color":"blue"},
+
 {"name":"Statik","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Statik/index.html","desc":"basicly instagram but it sucks","icon":"SK","color":"blue"},
 {"name":"MZK PLAYA","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/MZK","desc":"listen to music unblocked on VUS","icon":"MZK","color":"blue"},
 {"name":"54’s HOOPS","url":"https://raw.githubusercontent.com/speedrunnerthis/hoops/refs/heads/main/index.html","desc":"a PEAK game me and 54 worked on (his game)","icon":"54H","color":"orange"},
