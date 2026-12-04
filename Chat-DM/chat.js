@@ -13174,7 +13174,9 @@ const VUS_STAFF = (function () {
     setTimeout(() => { if (em.style.display !== "none") em.focus(); }, 30);
   }
   setTimeout(start, 1500);
-  return { start, open: openModal, mountBar, status, enforced: () => enforced, signedIn: () => !!user };
+  const api = { start, open: openModal, mountBar, status, enforced: () => enforced, signedIn: () => !!user, signIn };
+  try { window.VUS_STAFF = api; } catch (e) {}   // dm.js files the /staff request right after someone signs up for MZK there
+  return api;
 })();
 
 init();

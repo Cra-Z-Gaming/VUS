@@ -45,6 +45,10 @@
           ".write": true,
           ".validate": "newData.isString() && newData.val().matches(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/)"
         },
+        "showListening": {
+          ".write": true,
+          ".validate": "newData.isBoolean()"
+        },
         "mzkUid": {
           ".write": true,
           ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20,40}$/)"

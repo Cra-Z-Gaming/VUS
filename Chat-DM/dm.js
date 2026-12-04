@@ -407,6 +407,7 @@ const MZK_UID_RE = /^[A-Za-z0-9]{20,40}$/;
    record points back at this same VUS id (both sides must agree). */
 function mzkSourceOf(prof) {
   if (!prof) return "";
+  if (prof.showListening === false) return "";   // the person turned "Show listening activity" off
   if (prof.mzkUid && MZK_UID_RE.test(String(prof.mzkUid)) && prof.id != null && prof.id !== "") return "uid:" + prof.mzkUid + "|" + String(prof.id);
   return prof.mzk || "";
 }
@@ -734,6 +735,59 @@ async function linkMzkAccount(email, password) {
     }
     return { ok: false, error: mzkAuthMessage(e) };
   }
+}
+/* ── Sign up for MZK from here ──
+   Creates the MZK account (same mzk-playa sign-in MZK itself uses) and sends the verification email, like MZK's own Create account.
+   Linking comes afterwards, once the email is verified (linkMzkAccount). */
+function mzkSignUpMessage(e) {
+  const c = String((e && e.code) || "");
+  if (/email-already-in-use/.test(c)) return "That email already has an MZK account. Tap \"I already have an account\" and sign in.";
+  if (/weak-password/.test(c)) return "Password needs at least 6 characters.";
+  if (/operation-not-allowed/.test(c)) return "Email sign-up isn't switched on for MZK.";
+  return mzkAuthMessage(e);
+}
+async function createMzkAccount(email, password) {
+  email = String(email || "").trim();
+  if (!email || !password) return { ok: false, error: "Enter an email and a password." };
+  if (password.length < 6) return { ok: false, error: "Password needs at least 6 characters." };
+  let auth;
+  try { auth = await loadMzkAuth(); } catch (e) { return { ok: false, error: mzkAuthMessage(e) }; }
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(email, password);
+    let sent = true;
+    try { await cred.user.sendEmailVerification(); } catch (e) { sent = false; }
+    await auth.signOut().catch(() => {});
+    return { ok: true, sent };
+  } catch (e) {
+    try { await auth.signOut(); } catch (_) {}
+    return { ok: false, error: mzkSignUpMessage(e) };
+  }
+}
+async function resendMzkVerification(email, password) {
+  email = String(email || "").trim();
+  if (!email || !password) return { ok: false, error: "Enter your email and password first." };
+  let auth;
+  try { auth = await loadMzkAuth(); } catch (e) { return { ok: false, error: mzkAuthMessage(e) }; }
+  try {
+    const cred = await auth.signInWithEmailAndPassword(email, password);
+    if (cred.user.emailVerified) { await auth.signOut().catch(() => {}); return { ok: true, already: true }; }
+    await cred.user.sendEmailVerification();
+    await auth.signOut().catch(() => {});
+    return { ok: true };
+  } catch (e) {
+    try { await auth.signOut(); } catch (_) {}
+    return { ok: false, error: /too-many-requests/.test(String((e && e.code) || "")) ? "Too many emails sent. Wait a few minutes and try again." : mzkAuthMessage(e) };
+  }
+}
+// Right after someone signs up here and links, file their /staff request for them (it still needs the Owner's approval).
+async function autoStaffRequest(email, password) {
+  const S = window.VUS_STAFF;
+  if (!S || !S.signIn) return "MZK linked. The staff request wasn't sent: reload the chat and use /staff.";
+  try {
+    const r = await S.signIn(email, password);
+    if (r && r.ok) return "MZK linked and your staff request was sent. It still needs the Owner's approval.";
+    return "MZK linked. Staff request not sent: " + ((r && r.error) || "use /staff in chat.");
+  } catch (e) { return "MZK linked. Staff request not sent: use /staff in chat."; }
 }
 async function clearMzkLink() {
   if (!currentSession) return { ok: false, error: "Not logged in." };
@@ -1400,10 +1454,10 @@ function fetchAccountProfile(accountKey) {
   if (hit && Date.now() - (hit._at || 0) < PROFILE_CACHE_MS) return Promise.resolve(hit);
   if (profileInflight[accountKey]) return profileInflight[accountKey];
   const base = usersRef.child(accountKey);
-  const p = Promise.all(["username", "id", "avatar", "bio", "mzk", "createdAt", "mzkUid", "banner", "bannerColor"].map(k => base.child(k).get())).then(snaps => {
+  const p = Promise.all(["username", "id", "avatar", "bio", "mzk", "createdAt", "mzkUid", "banner", "bannerColor", "showListening"].map(k => base.child(k).get())).then(snaps => {
     delete profileInflight[accountKey];
     if (!snaps[0].exists()) return null;
-    const prof = { accountKey, username: snaps[0].val(), id: snaps[1].val(), avatar: snaps[2].val() || null, bio: snaps[3].val() || "", mzk: snaps[4].val() || "", createdAt: Number(snaps[5].val()) || 0, mzkUid: snaps[6].val() || "", banner: safeBanner(snaps[7].val()), bannerColor: safeColor(snaps[8].val()), _at: Date.now() };
+    const prof = { accountKey, username: snaps[0].val(), id: snaps[1].val(), avatar: snaps[2].val() || null, bio: snaps[3].val() || "", mzk: snaps[4].val() || "", createdAt: Number(snaps[5].val()) || 0, mzkUid: snaps[6].val() || "", banner: safeBanner(snaps[7].val()), bannerColor: safeColor(snaps[8].val()), showListening: snaps[9].val() !== false, _at: Date.now() };
     profileCache[accountKey] = prof;
     if (prof.id) idToAccountKey[String(prof.id)] = accountKey;
     return prof;
@@ -1668,6 +1722,7 @@ function paintMzkLinkState() {
   { const st = document.getElementById("mzkOpenStatus"); if (st) st.textContent = linked ? "Linked \u00B7 tap to manage" : "Not linked \u00B7 tap to set up"; }
   $profileMzkLinked.style.display = linked ? "block" : "none";
   $profileMzkUnlinked.style.display = linked ? "none" : "block";
+  { const lb = document.getElementById("profileShowListening"); if (lb) lb.checked = !(currentUserData && currentUserData.showListening === false); }
   if (!linked) return;
   if (uid) {
     $profileMzkMasked.textContent = "MZK account linked";
@@ -1695,13 +1750,19 @@ function paintMzkLinkState() {
   const pw = h("input", { type: "password", id: "profileMzkPw", placeholder: "MZK password", autocomplete: "off" });
   const err = h("div", { id: "profileMzkSignInError", className: "profile-popover-fieldhint", style: "color:#ef4444;min-height:12px" });
   const btn = h("button", { type: "button", id: "profileMzkSignInBtn", style: "width:100%;margin-top:6px;padding:7px 10px;background:#22c55e;color:#06260f;border:none;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer" }, "Sign in to MZK");
+  let mode = "signin", signedUpHere = false;   // "signin" | "signup" | "verify"
   const go = async () => {
+    if (mode === "signup") { await doSignUp(); return; }
+    linkedNote.textContent = "";
     err.textContent = ""; err.style.color = "#ef4444";
     btn.disabled = true; btn.textContent = "Linking…";
-    const r = await linkMzkAccount(email.value, pw.value);
-    btn.disabled = false; btn.textContent = "Sign in to MZK";
-    pw.value = "";
+    const emv = email.value, pwv = pw.value;
+    const r = await linkMzkAccount(emv, pwv);
+    btn.disabled = false; paintMode();
+    if (r.ok || mode !== "verify") pw.value = "";
     if (!r.ok) { err.textContent = r.error; return; }
+    if (signedUpHere) { btn.disabled = true; btn.textContent = "Sending staff request..."; linkedNote.textContent = await autoStaffRequest(emv, pwv); btn.disabled = false; }
+    signedUpHere = false; mode = "signin"; paintMode();
     email.value = "";
     if (currentUserData) { currentUserData.mzkUid = r.uid; delete currentUserData.mzk; }
     paintMzkLinkState();
@@ -1709,7 +1770,61 @@ function paintMzkLinkState() {
   };
   btn.addEventListener("click", go);
   pw.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
-  const wrap = h("div", { style: "margin-top:10px;padding-top:8px;border-top:1px solid #334155" }, hint, h("div", { style: "margin-top:6px;display:flex;flex-direction:column;gap:6px" }, email, pw), btn, err);
+  // Sign up for MZK from here (no need to open the MZK app). Sign up -> verify the email -> Finish (links the account and files the /staff request).
+  const pw2 = h("input", { type: "password", id: "profileMzkPw2", placeholder: "Confirm password", autocomplete: "off", style: "display:none" });
+  const note = h("div", { className: "profile-popover-fieldhint", style: "display:none" }, "Use a password you don't use anywhere else. We'll email you a verification link. Check spam if you don't see it.");
+  const modeLink = h("button", { type: "button", className: "mini-link", style: "margin-top:6px" }, "Sign up for MZK");
+  const resend = h("button", { type: "button", className: "mini-link", style: "display:none;margin-top:6px" }, "Resend verification email");
+  const linkedNote = h("div", { className: "profile-popover-fieldhint", style: "color:#4ade80" });
+  $profileMzkLinked.appendChild(linkedNote);
+  // "Show listening activity" (on by default). Off hides the song in chat (members list, profile cards). Chat-side only: MZK itself still publishes it.
+  const listenRow = h("label", { style: "display:flex;align-items:center;gap:8px;margin:8px 0;font-size:12.5px;cursor:pointer" });
+  const listenBox = h("input", { type: "checkbox", id: "profileShowListening" });
+  listenBox.checked = true;
+  listenRow.append(listenBox, document.createTextNode("Show listening activity"));
+  $profileMzkLinked.insertBefore(listenRow, $profileMzkUnlink);
+  listenBox.addEventListener("change", async () => {
+    if (!currentSession) return;
+    const on = listenBox.checked;
+    listenBox.disabled = true;
+    try {
+      await usersRef.child(currentSession.accountKey).child("showListening").set(on ? null : false);
+      if (currentUserData) { if (on) delete currentUserData.showListening; else currentUserData.showListening = false; }
+      delete profileCache[currentSession.accountKey];
+      window.dispatchEvent(new CustomEvent("vus:profile"));
+    } catch (e) { listenBox.checked = !on; $profilePopoverError.textContent = "Couldn't save that setting (" + (e.code || e.message || "unknown") + "). Publish the latest vus-dm-rules.json."; }
+    listenBox.disabled = false;
+  });
+  function paintMode() {
+    pw2.style.display = mode === "signup" ? "" : "none";
+    note.style.display = mode === "signup" ? "" : "none";
+    resend.style.display = mode === "verify" ? "" : "none";
+    email.readOnly = mode === "verify";
+    btn.textContent = mode === "signup" ? "Sign up for MZK" : mode === "verify" ? "I've verified. Finish" : "Sign in to MZK";
+    modeLink.textContent = mode === "signin" ? "No MZK account? Sign up for MZK" : mode === "signup" ? "I already have an account" : "Back";
+  }
+  const doSignUp = async () => {
+    err.textContent = ""; err.style.color = "#ef4444";
+    if (pw.value !== pw2.value) { err.textContent = "Passwords don't match."; return; }
+    btn.disabled = true; btn.textContent = "Creating...";
+    const r = await createMzkAccount(email.value, pw.value);
+    btn.disabled = false;
+    if (!r.ok) { paintMode(); err.textContent = r.error; return; }
+    signedUpHere = true; mode = "verify"; pw2.value = ""; paintMode();
+    err.style.color = "#4ade80";
+    err.textContent = r.sent ? "Account created. Check your inbox (and spam) for the verification email, then press the button above." : "Account created, but the email didn't send. Press Resend verification email.";
+  };
+  pw2.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+  modeLink.addEventListener("click", () => { err.textContent = ""; pw2.value = ""; mode = mode === "signin" ? "signup" : "signin"; paintMode(); });
+  resend.addEventListener("click", async () => {
+    resend.disabled = true; err.textContent = "";
+    const r = await resendMzkVerification(email.value, pw.value);
+    err.style.color = r.ok ? "#4ade80" : "#ef4444";
+    err.textContent = r.ok ? (r.already ? "Your email is already verified. Press the button above." : "Sent again. Check your inbox and spam.") : r.error;
+    if (r.ok) setTimeout(() => { resend.disabled = false; }, 30000); else resend.disabled = false;
+  });
+  paintMode();
+  const wrap = h("div", { style: "margin-top:10px;padding-top:8px;border-top:1px solid #334155" }, hint, h("div", { style: "margin-top:6px;display:flex;flex-direction:column;gap:6px" }, email, pw, pw2), note, btn, err, modeLink, resend);
   $profileMzkUnlinked.appendChild(wrap);
 })();
 function resetUnlinkButton() {
@@ -1815,7 +1930,7 @@ $mzkSubView.id = "mzkSubView";
   document.getElementById("paneAccount").appendChild($mzkSubView);
 }
 // Opens MZK in a blank tab (about:blank), the same way the rest of the site opens apps.
-const MZK_URL = "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/MZK";
+const MZK_URL = "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/MZK";
 async function openMzkInNewTab() {
   const w = window.open("about:blank", "_blank");      // opened straight away so the browser allows it
   if (!w) { alert("Your browser blocked the new tab. Allow pop-ups for this site and try again."); return; }
