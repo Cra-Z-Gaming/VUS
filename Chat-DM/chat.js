@@ -9,15 +9,29 @@
    "vus:session", which starts the chat under their account username.
    ══════════════════════════════════════════════════════════ */
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDxMfGQ_xk-au8YgOvaFO2R9LxAe-pa9Rg",
-  authDomain: "vus-chat.firebaseapp.com",
-  databaseURL: "https://vus-chat-default-rtdb.firebaseio.com",
-  projectId: "vus-chat",
-  storageBucket: "vus-chat.firebasestorage.app",
-  messagingSenderId: "134456894391",
-  appId: "1:134456894391:web:bdf28487bf2b2eae593e32"
+  apiKey: "AIzaSyCB078QMFIRbgg7CxgXMMKvT1r9ZBXLtnY",
+  authDomain: "vus-dc.firebaseapp.com",
+  databaseURL: "https://vus-dc-default-rtdb.firebaseio.com",
+  projectId: "vus-dc",
+  storageBucket: "vus-dc.firebasestorage.app",
+  messagingSenderId: "528093886504",
+  appId: "1:528093886504:web:fe52c565cd1262a10e5d1d"
 };
 const FIREBASE_APP_NAME = "vusChat";
+/* DATABASE SPLIT (2026-12): the old vus-chat database was over its limits, so the data is split in two.
+   B = FIREBASE_CONFIG below (project vus-dc): everything that must be kept (coins, crates, tags, profiles, roles, bans, games...). ChatBackend._db
+   C = FIREBASE_CONFIG_C (project vus-chatz): temporary, bulky room data (messages, images, presence, typing, reactions, edits, polls). ChatBackend._dbC
+   Its rules file is vus-chatz-rules.json. Moderation data (bans, mutes, command log) stays in B. */
+const FIREBASE_CONFIG_C = {
+  apiKey: "AIzaSyDwjyxJ1SOlO0-qva6SBvX-osSRDifcagI",
+  authDomain: "vus-chatz.firebaseapp.com",
+  databaseURL: "https://vus-chatz-default-rtdb.firebaseio.com",
+  projectId: "vus-chatz",
+  storageBucket: "vus-chatz.firebasestorage.app",
+  messagingSenderId: "1040977663438",
+  appId: "1:1040977663438:web:0e8d635a4ea326a632879f"
+};
+const FIREBASE_APP_NAME_C = "vusChatC";
 
 let dmAuthDb = null; // accounts database (vus-dm), shared with dm.js
 // Load order: the main chat's messages come first. Everything else (DM/group unread counts, offline names) goes in this queue, runs one job at a
@@ -314,7 +328,12 @@ const ChatBackend = {
   init() {
     const app = firebase.apps.find(a => a.name === FIREBASE_APP_NAME) || firebase.initializeApp(FIREBASE_CONFIG, FIREBASE_APP_NAME);
     this._db = app.database();
-    this._connectedRef = this._db.ref(".info/connected");
+    // Database C (room data: messages, images, presence...). If it can't start, fall back to B so nothing crashes.
+    try {
+      const appC = firebase.apps.find(a => a.name === FIREBASE_APP_NAME_C) || firebase.initializeApp(FIREBASE_CONFIG_C, FIREBASE_APP_NAME_C);
+      this._dbC = appC.database();
+    } catch (e) { this._dbC = this._db; }
+    this._connectedRef = this._dbC.ref(".info/connected");   // presence lives in C, so watch C's connection
     // Firebase keeps this value current (serverTime - this device's clock).
     this._db.ref(".info/serverTimeOffset").on("value", snap => {
       const v = Number(snap.val());
@@ -542,7 +561,7 @@ const ChatBackend = {
 
     this.currentRoomId = roomId;
     this._msgsPath = "rooms/" + roomId + "/messages";
-    this._ref = this._db.ref(this._msgsPath);
+    this._ref = this._dbC.ref(this._msgsPath);
     this._pushRaw = this._ref.push.bind(this._ref);   // the original push, no ticket
     // Messages pushed here go through _signedPush; everything else on the ref is untouched.
     const selfBackend = this;
@@ -553,21 +572,21 @@ const ChatBackend = {
       p.then(r => { try { coinClaim(room, r && r.key, d); } catch (e) {} }, () => {});
       return p;
     };
-    this._typingRef = this._db.ref("rooms/" + roomId + "/typing");
-    this._presenceRef = this._db.ref("rooms/" + roomId + "/presence");
-    this._atPingCooldownRef = this._db.ref("rooms/" + roomId + "/atPingCooldowns");
-    this._leaveEventsRef = this._db.ref("rooms/" + roomId + "/leaveEvents");
+    this._typingRef = this._dbC.ref("rooms/" + roomId + "/typing");
+    this._presenceRef = this._dbC.ref("rooms/" + roomId + "/presence");
+    this._atPingCooldownRef = this._dbC.ref("rooms/" + roomId + "/atPingCooldowns");
+    this._leaveEventsRef = this._dbC.ref("rooms/" + roomId + "/leaveEvents");
     // Channels (ch-*) share the main room's mutes and staff-command log, so a mute can't be dodged by switching channel.
     const modRoom = /^ch-/.test(roomId) ? MAIN_ROOM_ID : roomId;
     this._timeoutsRef = this._db.ref("rooms/" + modRoom + "/timeouts");
     this._modRetimeoutRef = this._db.ref("rooms/" + modRoom + "/modRetimeoutCooldowns");
     this._commandHistoryRef = this._db.ref("rooms/" + modRoom + "/commandHistory");
-    this._mediaMetaRef = this._db.ref("rooms/" + roomId + "/mediaMeta");
-    this._mediaDataRef = this._db.ref("rooms/" + roomId + "/mediaData");
-    this._editsRef = this._db.ref("rooms/" + roomId + "/edits");
-    this._reactionsRef = this._db.ref("rooms/" + roomId + "/reactions");
-    this._pollsRef = this._db.ref("rooms/" + roomId + "/polls");
-    this._pollVotesRef = this._db.ref("rooms/" + roomId + "/pollVotes");
+    this._mediaMetaRef = this._dbC.ref("rooms/" + roomId + "/mediaMeta");
+    this._mediaDataRef = this._dbC.ref("rooms/" + roomId + "/mediaData");
+    this._editsRef = this._dbC.ref("rooms/" + roomId + "/edits");
+    this._reactionsRef = this._dbC.ref("rooms/" + roomId + "/reactions");
+    this._pollsRef = this._dbC.ref("rooms/" + roomId + "/polls");
+    this._pollVotesRef = this._dbC.ref("rooms/" + roomId + "/pollVotes");
   },
 
   // ── Polls: polls/<id> = end time (write-once; the vote rules read it), pollVotes/<id>/<loginId> = option (write-once) ──
@@ -721,8 +740,8 @@ const ChatBackend = {
       try {
         const skey = this._pushRaw().key, sup = {}; noteMySend(skey);
         sup[this._msgsPath + "/" + skey] = Object.assign({}, data, { ticket: soft });
-        sup["tickets/" + data.loginId + "/" + soft] = null;
-        await this._db.ref().update(sup);
+        await this._dbC.ref(this._msgsPath + "/" + skey).set(sup[this._msgsPath + "/" + skey]);   // message goes to C, the spent ticket is cleared in B (best effort)
+        try { this._db.ref("tickets/" + data.loginId + "/" + soft).remove().catch(() => {}); } catch (e) {}
         return { key: skey };
       } catch (e) { return this._pushKeyed(data); }   // anything goes wrong: plain send, nobody is blocked
     }
@@ -737,8 +756,8 @@ const ChatBackend = {
     }
     const key = this._pushRaw().key, updates = {}; noteMySend(key);
     updates[this._msgsPath + "/" + key] = Object.assign({}, data, { ticket });
-    updates["tickets/" + data.loginId + "/" + ticket] = null;
-    await this._db.ref().update(updates);
+    await this._dbC.ref(this._msgsPath + "/" + key).set(updates[this._msgsPath + "/" + key]);   // message goes to C, the spent ticket is cleared in B (best effort)
+    try { this._db.ref("tickets/" + data.loginId + "/" + ticket).remove().catch(() => {}); } catch (e) {}
     return { key };
   },
 
@@ -1095,7 +1114,7 @@ const ChatBackend = {
     if (!waiting || !Object.keys(waiting).length) return;
 
     // Elect ONE poster. The lock expires so a poster who vanishes can't jam it.
-    const lockRef = this._db.ref("rooms/" + roomId + "/leaveFlushLock");
+    const lockRef = this._dbC.ref("rooms/" + roomId + "/leaveFlushLock");
     let won = false;
     try {
       const result = await lockRef.transaction(current => {
@@ -1792,6 +1811,7 @@ const RoomManager = {
     const safe = this._safeCode(code);
     await this._metaRootRef.child(safe).remove();
     await this._db.ref("rooms/" + safe).remove();
+    try { await this._dbC.ref("rooms/" + safe).remove(); } catch (e) {}   // room data (messages, images) lives in C
   }
 };
 
@@ -2593,7 +2613,7 @@ function applyTokenCheck() {
   });
 }
 let tokenConfigReady = Promise.resolve();
-try { tokenConfigReady = Promise.race([fetch("https://vus-chat-default-rtdb.firebaseio.com/config/tokensRequiredSince.json", { cache: "no-store" }).then(r => r.json()).then(v => { if (typeof v === "number") { tokenCutover = v; applyTokenCheck(); } }), new Promise(res => setTimeout(res, 2500))]).catch(() => {}); } catch (e) {}
+try { tokenConfigReady = Promise.race([fetch("https://vus-dc-default-rtdb.firebaseio.com/config/tokensRequiredSince.json", { cache: "no-store" }).then(r => r.json()).then(v => { if (typeof v === "number") { tokenCutover = v; applyTokenCheck(); } }), new Promise(res => setTimeout(res, 2500))]).catch(() => {}); } catch (e) {}
 const BOTMUTE_KEY = "vus_chat_botmuted_v1";
 let botMutedMap = {};                  // loginId -> { name }   (saved)
 try { botMutedMap = JSON.parse(localStorage.getItem(BOTMUTE_KEY) || "{}") || {}; } catch (e) { botMutedMap = {}; }
@@ -10278,7 +10298,7 @@ const annPopupSeen = new Set();
 function startAnnouncementWatch() {
   if (annWatchRef || !ChatBackend._db) return;
   annWatchStart = srvNow();
-  annWatchRef = ChatBackend._db.ref("rooms/" + ANNOUNCE_ROOM + "/messages").limitToLast(1);
+  annWatchRef = ChatBackend._dbC.ref("rooms/" + ANNOUNCE_ROOM + "/messages").limitToLast(1);
   annWatchRef.on("child_added", snap => { onAnnouncementLive({ id: snap.key, ...snap.val() }); });
 }
 async function onAnnouncementLive(msg) {
@@ -12838,7 +12858,7 @@ function watchChannelCounts() {
   if (channelCountRefs.length || !ChatBackend._db) return;
   CHANNELS.forEach(ch => {
     if (ch.hidden) return;
-    const ref = ChatBackend._db.ref("rooms/" + ch.room + "/presence");
+    const ref = ChatBackend._dbC.ref("rooms/" + ch.room + "/presence");
     ref.on("value", snap => { const n = snap.numChildren(); if (channelCounts[ch.id] !== n) { channelCounts[ch.id] = n; renderChannelList(); } });
     channelCountRefs.push(ref);
   });

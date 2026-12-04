@@ -27,6 +27,12 @@ Browser chat + DM web app (main chat, channels, DMs, shop, crates, coins, tags/b
 
 ## Status / to do
 Publish and push order: **rules first, scripts last.**
+
+### Database split (started 2026-12-03, NOT live yet)
+B = `vus-dc` (kept data), C = `vus-chatz` (messages, images, presence, typing, reactions, edits, polls); DM database unchanged. `chat.js`, `dev.js`, `staff-tool/server.js` and `approve-staff.js` now point at the new projects. `split-database.html` was run: `chat.js` syntax OK, and the one line it listed (`deleteRoom`, line 1813) is intended. The two rules files and two import files are in `E:\downloaddddd`. Still to do: publish rules, import data, new `service-account.json` from vus-dc, re-create staff logins, then push `chat.js` and `dev.js`. `api/` (Vercel) was not moved.
+Weaker than before: C cannot check bans, mutes, closed chat or message tickets, and the coin rule no longer checks that a message exists.
+Until the old rules file is retired, rule changes must be made there and the new files regenerated.
+
 1. [ ] Publish `vus-chat-rules.json` in Firebase (quests, checkers, chess, Rainbow pack, `tag-owna`, `tag-99`, `tag-66`) and `vus-dm-rules.json` in the DM database (500-character bios). If Firebase refuses the chat rules as too large, minify them.
 2. [ ] Deploy `api/game.js` to Vercel (Secure checkers and chess).
 3. [ ] Push to GitHub `Chat-DM/`: `quests.js`, `games.js`, `bots.js`, `chat.js`, `dm.js`, `style.css`, `Chat-DM.html`.
