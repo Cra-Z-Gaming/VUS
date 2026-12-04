@@ -91,6 +91,7 @@ const PING_YOU_STORAGE_KEY = "vusChatLastPingYou";
 const AT_PING_COOLDOWN_MS = 30 * 1000;
 
 const PING_SOUND_URL = "https://github.com/Cra-Z-Gaming/VUS/raw/refs/heads/main/ping.mp3";
+const PING_SOUND_BACKUP_URL = "https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/ping.mp3";   // used if the GitHub link above fails
 
 /* ══════════════════════════════════════════════════════════
    ROLES
@@ -8917,8 +8918,12 @@ function preloadPingSound() {
     console.log("Ping sound loaded!");
   }, { once: true });
 
+  // If the GitHub link fails, switch to the jsDelivr backup (the canplaythrough listener above still fires for it).
   $pingSound.addEventListener("error", () => {
-    console.error("Ping sound failed to load:", $pingSound.error);
+    console.error("Ping sound failed to load from GitHub, trying the jsDelivr backup:", $pingSound.error);
+    $pingSound.addEventListener("error", () => { console.error("Ping sound backup failed to load too:", $pingSound.error); }, { once: true });
+    $pingSound.src = PING_SOUND_BACKUP_URL;
+    $pingSound.load();
   }, { once: true });
 
   $pingSound.load();
@@ -12630,7 +12635,7 @@ let gamesList = null, gamesLoading = null;
 function loadGames() {
   if (gamesList) return Promise.resolve(gamesList);
   if (gamesLoading) return gamesLoading;
-  gamesLoading = fetch(GAMES_URL + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" })
+  gamesLoading = window.vusFetchWithBackup(GAMES_URL + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" })
     .then(r => { if (!r.ok) throw new Error("http " + r.status); return r.text(); })
     .then(t => { const g = parseGamesText(t); gamesList = g.length ? g : DEFAULT_GAMES; return gamesList; })
     .catch(() => { gamesList = DEFAULT_GAMES; return gamesList; })
@@ -12719,7 +12724,7 @@ function openGameWindow(game) {
     r.addEventListener("pointermove", mv); r.addEventListener("pointerup", up); r.addEventListener("pointercancel", up);
     e.preventDefault(); e.stopPropagation();
   }));
-  fetch(game.url, { cache: "no-store" })
+  window.vusFetchWithBackup(game.url, { cache: "no-store" })
     .then(r => { if (!r.ok) throw new Error("http " + r.status); return r.text(); })
     .then(t => { st.html = gameDoc(t); frame.srcdoc = st.html; status.style.display = "none"; })
     .catch(() => { status.textContent = "Couldn't load this game. Check the link in games.txt."; });
@@ -12774,7 +12779,7 @@ const VERSION_MANUAL_COOLDOWN_MS = 5000;
 let runningVersion = null, notifiedVersion = null, lastManualCheckAt = 0;
 async function fetchSiteVersion() {
   try {
-    const res = await fetch(VERSION_URL + "?t=" + Date.now(), { cache: "no-store" });
+    const res = await window.vusFetchWithBackup(VERSION_URL + "?t=" + Date.now(), { cache: "no-store" });
     if (!res.ok) return null;
     const v = (await res.text()).trim();
     return v && v.length <= 80 && !/[<>]/.test(v) ? v : null;

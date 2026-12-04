@@ -725,10 +725,28 @@
       (err && err.message ? err.message : String(err)) +
       "<br><br>Check that the file exists at the expected GitHub path and the repo/branch is public.</p></div>";
   }
-  function getText(url) {
+  /* BACKUP HOST: if raw.githubusercontent.com fails (blocked, down, rate-limited, bad response), the same file is
+     fetched from the jsDelivr GitHub mirror instead. jsDelivr caches branch files for a while, so it can lag a
+     little behind a fresh push -- that's why it is only the fallback. */
+  var RAW_PREFIX = "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/";
+  var CDN_PREFIX = "https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/";
+  function cdnUrl(url) {
+    return url.indexOf(RAW_PREFIX) === 0 ? CDN_PREFIX + url.slice(RAW_PREFIX.length) : url;
+  }
+  function fetchOnce(url) {
     return fetch(url, { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status + " fetching " + url.split("/").pop());
       return r.text();
+    });
+  }
+  function getText(url) {
+    return fetchOnce(url).catch(function (err) {
+      var alt = cdnUrl(url);
+      if (alt === url) throw err;
+      console.warn("raw.githubusercontent.com failed, trying jsDelivr backup:", url, err);
+      return fetchOnce(alt).catch(function (err2) {
+        throw new Error((err && err.message ? err.message : String(err)) + " (jsDelivr backup also failed: " + (err2 && err2.message ? err2.message : String(err2)) + ")");
+      });
     });
   }
   function loadCss() {

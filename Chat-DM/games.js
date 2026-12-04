@@ -653,7 +653,7 @@
   var lgames = {}, lviews = {}, lcommits = {}, lTimers = {}, lseq = 0, LVN = ["Easy", "Normal", "Hard"], prOpt = { game: "ttt", lvl: 1, tm: 600, pm: 0, c: "random" };
   function loadBots() {   // bots.js is fetched like the other scripts (raw.githubusercontent.com cannot be used as a plain <script src>)
     if (window.VUS_BOTS) return Promise.resolve();
-    if (!botsP) botsP = fetch(BOTS_URL, { cache: "no-cache" }).then(function (r) {
+    if (!botsP) botsP = window.vusFetchWithBackup(BOTS_URL, { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.text();
     }).then(function (t) {

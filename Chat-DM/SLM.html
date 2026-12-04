@@ -54,10 +54,12 @@
 (async function () {
   // slm.js comes from GitHub as text/plain, so load it the same way Chat-DM.html does.
   var SRC = "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Chat-DM/slm.js";
+  var SRC_BACKUP = "https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/Chat-DM/slm.js";   // jsDelivr mirror, used if GitHub raw fails
   var $ = function (id) { return document.getElementById(id); };
   var status = function (m, t) { $("status").textContent = m; $("status").className = "status " + (t || ""); };
+  var getCode = function (u) { return fetch(u, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); }); };
   try {
-    var code = await (await fetch(SRC, { cache: "no-store" })).text();
+    var code = await getCode(SRC).catch(function () { return getCode(SRC_BACKUP); });
     await new Promise(function (ok, bad) { var s = document.createElement("script"); s.src = URL.createObjectURL(new Blob([code], { type: "application/javascript" })); s.onload = ok; s.onerror = bad; document.body.appendChild(s); });
   } catch (e) { return status("Couldn't load the viewer code. Check your connection.", "error"); }
   var SLM = window.VUS_SLM, cur = null, timer = null;

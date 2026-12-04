@@ -1,6 +1,29 @@
 (function () {
 "use strict";
 /* ══════════════════════════════════════════════════════════
+   GitHub fetch with a jsDelivr backup (shared: chat.js and games.js use window.vusFetchWithBackup too).
+   Tries the given raw.githubusercontent.com URL first; if that throws (blocked / offline) or answers with an
+   error status, the same file is fetched from cdn.jsdelivr.net/gh instead. jsDelivr caches branch files for a
+   while, so it can lag a little behind a fresh push -- which is why it is only the backup.
+   Any URL that isn't raw.githubusercontent.com is fetched normally.
+   ══════════════════════════════════════════════════════════ */
+window.vusCdnUrl = function (url) {
+  const m = /^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/(?:refs\/heads\/)?([^\/]+)\/(.+)$/.exec(String(url || ""));
+  return m ? "https://cdn.jsdelivr.net/gh/" + m[1] + "/" + m[2] + "@" + m[3] + "/" + m[4] : null;
+};
+window.vusFetchWithBackup = function (url, opts) {
+  const alt = window.vusCdnUrl(url);
+  if (!alt) return fetch(url, opts);
+  return fetch(url, opts).then(function (r) {
+    if (r.ok) return r;
+    console.warn("GitHub raw answered " + r.status + ", trying jsDelivr backup:", url);
+    return fetch(alt, opts);
+  }, function (err) {
+    console.warn("GitHub raw failed, trying jsDelivr backup:", url, err);
+    return fetch(alt, opts);
+  });
+};
+/* ══════════════════════════════════════════════════════════
    DM / ACCOUNTS DATABASE  (Firebase project: vus-dm)
    Holds accounts, friends, DMs and group chats. The public chat room lives
    in a SEPARATE database (vus-chat) and is handled by chat.js. Both share
@@ -1936,12 +1959,12 @@ async function openMzkInNewTab() {
   if (!w) { alert("Your browser blocked the new tab. Allow pop-ups for this site and try again."); return; }
   try { w.document.title = "MZK"; w.document.body.style.cssText = "background:#0f172a;color:#cbd5e1;font:16px system-ui;padding:24px"; w.document.body.textContent = "Loading MZK\u2026"; } catch (e) {}
   try {
-    const res = await fetch(MZK_URL, { cache: "no-store" });
+    const res = await window.vusFetchWithBackup(MZK_URL, { cache: "no-store" });   // raw.githubusercontent.com, then the jsDelivr backup
     if (!res.ok) throw new Error("HTTP " + res.status);
     const html = await res.text();
     w.document.open(); w.document.write(html); w.document.close();
   } catch (e) {
-    try { w.location.href = MZK_URL; } catch (x) {}
+    try { w.location.href = window.vusCdnUrl(MZK_URL) || MZK_URL; } catch (x) {}
   }
 }
 function showMzkSub(on) {
