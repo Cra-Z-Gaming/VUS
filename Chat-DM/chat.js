@@ -2245,7 +2245,7 @@ function fillRoleBadge(row) {
   bubble.textContent = role.icon;
   bubble.title = role.label;
   row.appendChild(bubble);
-  const dev = devRoleOf(liveId);
+  const dev = shownDevRole(liveId);
   if (dev) row.appendChild(devBadgeEl(dev));
 }
 
@@ -3418,7 +3418,7 @@ function forgeryMismatch(msg, prof) {
   const color = prof.color || null;
   const wantRing = cos.ring || (color && color.ring) || "";
   if (msg.ring && low(msg.ring) !== low(wantRing)) return true;
-  for (const k of ["rfx", "tag", "fx", "font", "tfont", "bub", "bc"]) {
+  for (const k of ["rfx", "tag", "tag2", "tag3", "fx", "font", "tfont", "bub", "bc"]) {
     if (msg[k] && low(msg[k]) !== low(cos[k])) return true;
   }
   if (msg.bubble && (!color || low(msg.bubble) !== low(color.bubble))) return true;
@@ -3431,6 +3431,8 @@ function forgeryMismatch(msg, prof) {
     const isMediaMsg = !!(msg.gif || msg.imageData || msg.video);
     let missing = 0;
     if (cos.tag && !msg.tag) missing++;
+    if (cos.tag2 && !msg.tag2) missing++;
+    if (cos.tag3 && !msg.tag3) missing++;
     if (cos.rfx && !msg.rfx) missing++;
     if (wantRing && !msg.ring && !cos.rfx) missing++;
     if (cos.font && !msg.font) missing++;
@@ -3604,7 +3606,7 @@ function renderMessage(msg) {
   }
   meta.appendChild(nameLink);
   if (msg.bot === true) { const bt = document.createElement("span"); bt.className = "bot-tag"; bt.textContent = "(Bot)"; meta.appendChild(bt); }   // only the server can set bot:true, so this always means a token-sent message
-  if (msg.tag) { const te = tagEl(msg.tag); if (te) { const ph = document.createComment(""); meta.appendChild(ph); showIfOwned(msg, msg.tag, () => { if (ph.parentNode) ph.replaceWith(te); }); } }
+  for (const tk of ["tag", "tag2", "tag3"]) { const tv = msg[tk]; if (!tv) continue; const te = tagEl(tv); if (te) { const ph = document.createComment(""); meta.appendChild(ph); showIfOwned(msg, tv, () => { if (ph.parentNode) ph.replaceWith(te); }); } }
   if (msg.loginId) { const vt = document.createElement("span"); vt.className = "verified-tag"; vt.dataset.vid = String(msg.loginId); vt.textContent = "\u2713 Verified"; meta.appendChild(vt); paintVerifiedTag(vt); }
   if (msg.ts) meta.appendChild(document.createTextNode(" · " + formatTime(msg.ts)));
   el.appendChild(meta);
@@ -7330,7 +7332,7 @@ async function renderOwnerMenuList() {
     const nameEl = document.createElement("span");
     nameEl.className = "room-member-name";
     const rowRole = loginId ? ROLES[effectiveRoleForLoginId(loginId)] : null;
-    const badges = (rowRole && !rowRole.implicit ? rowRole.icon + " " : "") + (devRoleOf(loginId) ? "\uD83D\uDD28 " : "");
+    const badges = (rowRole && !rowRole.implicit ? rowRole.icon + " " : "") + (shownDevRole(loginId) ? "\uD83D\uDD28 " : "");
     nameEl.textContent = badges + name + (loginId ? " (#" + loginId + ")" : "");
     row.appendChild(nameEl);
 
@@ -7727,7 +7729,7 @@ function renderOnlineListPanel() {
     row.style.cssText = "display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #273549;font-size:13.5px";
     const nameEl = document.createElement("span");
     const safeName = ChatBackend._safeKey(entry.name);
-    const icons = Object.values(ROLES).filter(role => (roleHolders[role.id] || new Set()).has(safeName)).map(role => role.icon).concat(devRoleOf(nameToLoginId()[safeName]) ? ["\uD83D\uDD28"] : []).join(" ");
+    const icons = Object.values(ROLES).filter(role => (roleHolders[role.id] || new Set()).has(safeName)).map(role => role.icon).concat(shownDevRole(nameToLoginId()[safeName]) ? ["\uD83D\uDD28"] : []).join(" ");
     nameEl.textContent = (icons ? icons + " " : "") + entry.name;
     nameEl.style.cssText = "color:#f1f5f9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
     const timeEl = document.createElement("span");
@@ -9787,9 +9789,10 @@ function memberCosm(id) {
     memberCosmLoading.add(id);
     ChatBackend.getProfile(id).then(p => {
       const next = cosmFields((p && p.cosm) || {});
+      if (p && p.cosm && p.cosm.hdev === true) next.__hdev = true;   // their DEV badge is switched off
       const changed = JSON.stringify(next) !== JSON.stringify(c ? c.cos : null);
       memberCosmCache[id] = { cos: next, at: Date.now() };
-      if (changed) scheduleMembersRender();
+      if (changed) { scheduleMembersRender(); try { scheduleRoleBadgeRefresh(); } catch (e) {} }
     }).catch(() => { memberCosmCache[id] = { cos: c ? c.cos : {}, at: Date.now() }; }).then(() => memberCosmLoading.delete(id));
   }
   return c ? c.cos : null;
@@ -10734,6 +10737,8 @@ function cosmFields(c) {
   if (!c || typeof c !== "object") return out;
   const r = itemOf(c.ring, "ring"); if (r) { if (r.color) out.ring = r.color; else out.rfx = r.id; }
   const t = itemOf(c.tag, "tag"); if (t) out.tag = t.id;
+  const t2 = itemOf(c.tag2, "tag"); if (t2 && (!t || t2.id !== t.id)) out.tag2 = t2.id;   // extra tag slots (bought): the database rules check the slot is paid for
+  const t3 = itemOf(c.tag3, "tag"); if (t3 && (!t || t3.id !== t.id) && (!t2 || t3.id !== t2.id)) out.tag3 = t3.id;
   const f = itemOf(c.fx, "fx"); if (f) out.fx = f.id;
   const fo = itemOf(c.font, "font"); if (fo) out.font = fo.id;
   const tf = itemOf(c.tfont, "font"); if (tf) out.tfont = tf.id;   // message text can use a different (owned) font than the username
@@ -10741,6 +10746,116 @@ function cosmFields(c) {
   if (bu) { out.bub = bu.id; if (bu.custom && c.bubc) out.bc = bubColorsFor(bu, c.bubc).join(","); }
   return out;
 }
+/* ══════════ Tag slots ══════════
+   Up to 3 tags at once. Slot 1 (cosm.tag) is free; slot 2 (cosm.tag2) costs 500 and slot 3 (cosm.tag3) costs 1000, paid like a shop item
+   (coins/<id>/sh/shp-tagslot-2 and -3). The database rules check the price AND that the slot is paid for before tag2/tag3 can be saved or sent.
+   Verified and role badges don't use a slot. Only the tag in SLOT 1 earns royalties (the tagBank rules read cosm/tag).
+   The DEV badge can be switched off (cosm.hdev = true); every other role badge stays automatic. */
+const TAG_SLOT_KEYS = ["tag", "tag2", "tag3"];
+const TAG_SLOT_PRICE = { 2: 500, 3: 1000 };
+let tagSlotBusy = false, tagSlotMsg = "";
+function tagSlotPaid(n) { return n === 1 || !!(myCoinRec && myCoinRec.sh && Number(myCoinRec.sh["shp-tagslot-" + n]) === 1); }
+function tagSlotsOpen() { return tagSlotPaid(2) ? (tagSlotPaid(3) ? 3 : 2) : 1; }
+function myTagList() {   // the tags in slot order, no gaps, only slots that are unlocked
+  const c = myCosm || {};
+  return TAG_SLOT_KEYS.map(k => c[k]).filter((id, i, a) => id && itemOf(id, "tag") && a.indexOf(id) === i).slice(0, tagSlotsOpen());
+}
+async function saveTagList(list) {
+  const next = Object.assign({}, myCosm);
+  TAG_SLOT_KEYS.forEach(k => { delete next[k]; });
+  list.slice(0, 3).forEach((id, i) => { next[TAG_SLOT_KEYS[i]] = id; });
+  try {
+    await ChatBackend.updateProfile(myLoginId, { cosm: Object.keys(next).length ? next : null });
+    myCosm = next; paintCrateModal();
+  } catch (e) { tagSlotMsg = isPermissionDenied(e) ? "Equipping needs the updated database rules." : "Couldn't equip that."; paintCrateModal(); }
+}
+async function equipTag(id, on) {
+  const open = tagSlotsOpen(), list = myTagList();
+  tagSlotMsg = "";
+  if (!on) { await saveTagList(list.filter(x => x !== id)); return; }
+  if (list.includes(id)) return;
+  if (list.length < open) list.push(id);
+  else if (open === 1) list[0] = id;   // only one slot: a new tag replaces the old one, like before
+  else { tagSlotMsg = "All your tag slots are full. Take one off first (the \u2715 on a slot), or unlock another slot."; paintCrateModal(); return; }
+  if (list.indexOf(id) > 0 && TAG_GRANTS[id]) tagSlotMsg = "That tag is in Slot " + (list.indexOf(id) + 1) + ", so its owner earns no royalties from it. Only Slot 1 earns royalties. Use \u25C0 to move it to Slot 1.";
+  await saveTagList(list);
+}
+async function moveTag(i, d) {
+  const list = myTagList(), j = i + d;
+  if (j < 0 || j >= list.length) return;
+  tagSlotMsg = "";
+  const t = list[i]; list[i] = list[j]; list[j] = t;
+  await saveTagList(list);
+}
+async function buyTagSlot(n) {
+  if (tagSlotBusy || !myLoginId || n !== tagSlotsOpen() + 1 || !TAG_SLOT_PRICE[n]) return;
+  const key = "shp-tagslot-" + n, price = TAG_SLOT_PRICE[n];
+  tagSlotBusy = true; tagSlotMsg = "Buying..."; paintCrateModal();
+  try {
+    const ref = ChatBackend._db.ref("coins/" + String(myLoginId));
+    for (let attempt = 0; ; attempt++) {
+      const rec = (await ref.get()).val() || {}, have = Number(rec.n) || 0;
+      if (rec.sh && Number(rec.sh[key]) === 1) break;
+      if (have < price) throw new Error("You need " + price + " coins. You have " + have + ".");
+      const upd = { n: have - price, bk: key }; upd["sh/" + key] = 1;
+      try { await ref.update(upd); break; }
+      catch (e1) { if (!isPermissionDenied(e1) || attempt >= 2) throw e1; await annSleep(400); }   // a message coin may have landed between the read and the write: read again and retry
+    }
+    tagSlotMsg = "Slot " + n + " unlocked. Click a tag you own to put it in the slot.";
+  } catch (e) { tagSlotMsg = isPermissionDenied(e) ? "The database refused that purchase. Publish the newest vus-chat-rules.json." : ((e && e.message) || "Couldn't buy that slot."); }
+  tagSlotBusy = false; paintCrateModal();
+}
+function paintTagSlots(box) {
+  const open = tagSlotsOpen(), list = myTagList();
+  const bar = el("div", "tg-slots");
+  for (let i = 0; i < 3; i++) {
+    const slot = el("div", "tg-slot" + (i >= open ? " locked" : ""));
+    slot.appendChild(el("div", "tg-slot-h", "Slot " + (i + 1) + (i === 0 ? " \u00B7 earns royalties" : "")));
+    if (i >= open) {
+      const n = i + 1, price = TAG_SLOT_PRICE[n];
+      slot.appendChild(el("div", "tg-slot-lock", "\uD83D\uDD12 " + price.toLocaleString() + " \uD83E\uDE99"));
+      const b = el("button", "cr-count-b", "Unlock"); b.type = "button";
+      b.disabled = tagSlotBusy || n !== open + 1 || myCoins === null || myCoins < price;
+      b.title = n !== open + 1 ? "Unlock the slot before this one first" : (myCoins !== null && myCoins < price ? "You need " + price + " coins" : "Unlock Slot " + n + " for " + price + " coins");
+      b.addEventListener("click", () => buyTagSlot(n));
+      slot.appendChild(b);
+    } else if (list[i]) {
+      const pv = el("div", "tg-slot-tag"), te = tagEl(list[i]); if (te) pv.appendChild(te); slot.appendChild(pv);
+      const ctl = el("div", "tg-slot-ctl");
+      const mk = (txt, title, dis, fn) => { const x = el("button", "tg-mv", txt); x.type = "button"; x.title = title; x.disabled = dis; x.addEventListener("click", fn); return x; };
+      ctl.append(mk("\u25C0", "Move left", i === 0, () => moveTag(i, -1)), mk("\u25B6", "Move right", i >= list.length - 1, () => moveTag(i, 1)), mk("\u2715", "Take it off", false, () => equipTag(list[i], false)));
+      slot.appendChild(ctl);
+      if (i > 0 && TAG_GRANTS[list[i]]) slot.appendChild(el("div", "tg-slot-warn", "No royalties for its owner here"));
+    } else slot.appendChild(el("div", "tg-slot-empty", "Empty"));
+    bar.appendChild(slot);
+  }
+  box.appendChild(bar);
+  if (tagSlotMsg) box.appendChild(el("div", "tg-msg", tagSlotMsg));
+  box.appendChild(el("div", "cr-note tg-note", "Only the tag in Slot 1 earns royalties for its owner. Tags in Slots 2 and 3 are for show. Use \u25C0 \u25B6 to change the order (a tag moved into Slot 1 becomes your royalty tag). Verified and role badges don't use a slot."));
+  if (devLevelOf(myLoginId) > 0) {   // DEV holders can switch their DEV badge off
+    const hidden = !!(myCosm && myCosm.hdev === true);
+    const row = el("div", "tg-dev"), db = el("button", "cr-count-b", hidden ? "Show my DEV badge" : "Hide my DEV badge"); db.type = "button";
+    db.addEventListener("click", () => setDevHidden(!hidden));
+    row.append(el("span", "", "DEV badge: " + (hidden ? "hidden" : "shown")), db);
+    box.appendChild(row);
+  }
+}
+async function setDevHidden(h) {
+  const next = Object.assign({}, myCosm);
+  if (h) next.hdev = true; else delete next.hdev;
+  try {
+    await ChatBackend.updateProfile(myLoginId, { cosm: Object.keys(next).length ? next : null });
+    myCosm = next; paintCrateModal();
+    try { scheduleRoleBadgeRefresh(); scheduleMembersRender(); } catch (e) {}
+  } catch (e) { tagSlotMsg = isPermissionDenied(e) ? "Saving that needs the updated database rules." : "Couldn't save that."; paintCrateModal(); }
+}
+// Is this person's DEV badge switched off? (their own choice, saved in their profile; the DEV role itself still comes from roleIds)
+function devHidden(id) {
+  id = String(id || ""); if (!id) return false;
+  if (id === String(myLoginId)) return !!(myCosm && myCosm.hdev === true);
+  const c = memberCosm(id); return !!(c && c.__hdev);
+}
+function shownDevRole(id) { const r = devRoleOf(id); return r && !devHidden(id) ? r : null; }
 function crateWindow(now) { return Math.floor((now - CRATE_OFFSET_MS) / CRATE_WINDOW_MS); }
 function crateWindowEnd(w) { return (w + 1) * CRATE_WINDOW_MS + CRATE_OFFSET_MS; }
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -11355,13 +11470,14 @@ function paintCollection(box) {
   box.appendChild(tabs);
   const grid = el("div", "cr-grid");
   const order = { impossible: -1, legendary: 0, epic: 1, rare: 2, common: 3 };
+  if (collectionType === "tag") paintTagSlots(box);
   const cards = CRATE_ITEMS.filter(i => i.type === collectionType && shown(i)).sort((a, b) => (a.season ? 1 : 0) - (b.season ? 1 : 0) || order[a.rar] - order[b.rar]);
   if (collectionType === "tag") { const at = cards.findIndex(i => i.rar !== "impossible"); cards.splice(at < 0 ? cards.length : at, 0, ...DEV_CARDS.filter(devCardOwned)); }   // Impossible tier first
   cards.forEach(it => {
     if (it.devCard) { grid.appendChild(devCollectionCard(it)); return; }
     const own = crateOwned.has(it.id), isFont = it.type === "font";
     const onName = !!(myCosm && myCosm.font === it.id), onText = !!(myCosm && myCosm.tfont === it.id);
-    const on = isFont ? (onName || onText) : !!(myCosm && myCosm[it.type] === it.id);
+    const on = isFont ? (onName || onText) : (it.type === "tag" ? myTagList().includes(it.id) : !!(myCosm && myCosm[it.type] === it.id));
     const c = el(isFont ? "div" : "button", "cr-item r-" + it.rar + (own ? "" : " locked") + (on ? " equipped" : "")); if (!isFont) c.type = "button";
     const eqText = isFont ? (onName && onText ? " \u00B7 name + text" : onName ? " \u00B7 name" : onText ? " \u00B7 text" : "") : (on ? " \u00B7 equipped" : "");
     c.append(own ? itemPreview(it) : el("div", "cr-q", "?"), el("b", "", own ? it.name : "???"), el("small", "", RARITY[it.rar].label + (it.season ? " \u00B7 " + seasonName(it.season) : "") + (it.shop ? " \u00B7 Shop" : "") + eqText));
@@ -11402,7 +11518,7 @@ async function saveBubColors(cols) {
   try { await ChatBackend.updateProfile(myLoginId, { cosm: next }); myCosm = next; }
   catch (e) { showComposerNotice(isPermissionDenied(e) ? "Saving colours needs the updated database rules." : "Couldn't save those colours."); }
 }
-async function equipItem(it, on) { return equipSlot(it.type, on ? it.id : null); }
+async function equipItem(it, on) { if (it.type === "tag") return equipTag(it.id, on); return equipSlot(it.type, on ? it.id : null); }
 // slot: ring / tag / fx / font (username) / tfont (message text font) / bub; id null = take it off
 async function equipSlot(slot, id) {
   const next = Object.assign({}, myCosm);
@@ -12293,7 +12409,7 @@ async function paintRichTab(note, list, ov) {
       const who = el("div", ""); who.style.cssText = "flex:1;min-width:0";
       const nm = el("div", "", p.name); nm.style.cssText = "font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
       const role = ROLES[effectiveRoleForLoginId(p.id)] || ROLES.unranked;
-      const dev = devRoleOf(p.id);
+      const dev = shownDevRole(p.id);
       const rl = el("div", "", role.icon + " " + role.label + (dev ? " \u00B7 \uD83D\uDD28 DEV " + dev.tier : "")); rl.style.cssText = "font-size:.8em;opacity:.7";
       who.append(nm, rl);
       const cn = el("span", "", "\uD83E\uDE99 " + p.coins.toLocaleString()); cn.style.cssText = "font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums";
