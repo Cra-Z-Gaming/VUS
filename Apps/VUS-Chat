@@ -1514,6 +1514,7 @@ const PING_YOU_STORAGE_KEY = "vusChatLastPingYou";
 const AT_PING_COOLDOWN_MS = 30 * 1000;
 
 const PING_SOUND_URL = "https://github.com/Cra-Z-Gaming/VUS/raw/refs/heads/main/ping.mp3";
+const PING_SOUND_BACKUP_URL = "https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/ping.mp3";   // used if the GitHub link above fails
 
 /* ══════════════════════════════════════════════════════════
    ROLES
@@ -6310,7 +6311,10 @@ function preloadPingSound() {
   }, { once: true });
 
   $pingSound.addEventListener("error", () => {
-    console.error("Ping sound failed to load:", $pingSound.error);
+    console.error("Ping sound failed to load from GitHub, trying the jsDelivr backup:", $pingSound.error);
+    $pingSound.addEventListener("error", () => { console.error("Ping sound backup failed to load too:", $pingSound.error); }, { once: true });
+    $pingSound.src = PING_SOUND_BACKUP_URL;
+    $pingSound.load();
   }, { once: true });
 
   $pingSound.load();

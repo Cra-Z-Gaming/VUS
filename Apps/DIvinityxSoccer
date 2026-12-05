@@ -935,7 +935,7 @@ APPS.feedback = {
   }
 };
 
-const VUS_HTML = '<scr' + 'ipt>\nfetch("https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Chat-DM/Chat-DM.html")\n.then(r=>{if(!r.ok)throw Error(r.status);return r.text()})\n.then(h=>{document.open();document.write(h);document.close()});\n</scr' + 'ipt>';
+const VUS_HTML = '<scr' + 'ipt>\nfetch("https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Chat-DM/Chat-DM.html").then(r=>{if(!r.ok)throw Error(r.status);return r}).catch(()=>fetch("https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/Chat-DM/Chat-DM.html"))\n.then(r=>{if(!r.ok)throw Error(r.status);return r.text()})\n.then(h=>{document.open();document.write(h);document.close()});\n</scr' + 'ipt>';
 APPS.vusdc = {
   title: 'VUS DC (public chat)', icon: 'community',
   action() { if (!blankTab(VUS_HTML)) alert('Popup blocked. Allow popups for this site and click VUS DC again.'); }

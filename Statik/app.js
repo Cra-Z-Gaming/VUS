@@ -355,6 +355,9 @@ function openSubmitWindow(e) {
   close.onclick = shut;
   ov.addEventListener('click', (ev) => { if (ev.target === ov) shut(); });
   fetch(SUBMIT_SRC, { cache: 'no-store' })
+    // raw GitHub first; if it fails, the same file from the jsDelivr backup
+    .then((r) => (r.ok ? r : Promise.reject(new Error('HTTP ' + r.status))))
+    .catch(() => fetch(SUBMIT_SRC.replace('https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/', 'https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/'), { cache: 'no-store' }))
     .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
     .then((html) => { frame.srcdoc = html; })
     .catch((err) => { shut(); showToast('Could not load the post form: ' + err.message); });

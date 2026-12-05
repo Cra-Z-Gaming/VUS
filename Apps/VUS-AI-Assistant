@@ -653,6 +653,8 @@ select.key-input { cursor: pointer; }
    "id|Display Label" — otherwise the id is
    shown as-is.
 ════════════════════════════════════════ */
+// raw.githubusercontent.com -> jsDelivr backup: retries the same file on cdn.jsdelivr.net/gh if raw fails or answers with an error
+const ghFetch = (u, o) => { const m = /^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/(?:refs\/heads\/)?([^\/]+)\/(.+)$/.exec(u); if (!m) return fetch(u, o); const alt = 'https://cdn.jsdelivr.net/gh/' + m[1] + '/' + m[2] + '@' + m[3] + '/' + m[4]; return fetch(u, o).then(r => r.ok ? r : fetch(alt, o), () => fetch(alt, o)); };
 const KEYS_URL   = 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Other/GroqAPIKeys';
 const MODELS_URL = 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Other/GroqModels';
 
@@ -987,7 +989,7 @@ async function loadSharedKeys() {
   updateSendAvailability();
 
   try {
-    const res = await fetch(KEYS_URL + '?v=' + Date.now(), { cache: 'no-store' });
+    const res = await ghFetch(KEYS_URL + '?v=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const raw = await res.text();
 
@@ -1075,7 +1077,7 @@ async function fetchModelList() {
 }
 
 async function fetchModelsFile() {
-  const res = await fetch(MODELS_URL + '?v=' + Date.now(), { cache: 'no-store' });
+  const res = await ghFetch(MODELS_URL + '?v=' + Date.now(), { cache: 'no-store' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const raw = await res.text();
   return raw
@@ -1383,7 +1385,7 @@ async function checkAll() {
    HUB OPENER
 ════════════════════════════════════════ */
 async function openHub() {
-  const hubCode = await fetch(
+  const hubCode = await ghFetch(
     'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/index.html?v=' + Date.now()
   ).then(r => r.text());
   const win = window.open('about:blank', '_blank');

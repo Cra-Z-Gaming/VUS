@@ -191,10 +191,20 @@
     }
 
     // "no-cache" = always check with GitHub (a tiny 304 when nothing changed) instead of re-downloading every time.
-    function fetchText(file) {
-      return fetch(BASE + file, { cache: "no-cache" }).then(function (r) {
+    // If raw.githubusercontent.com fails (blocked / down / error status), the same file is fetched from the jsDelivr mirror instead.
+    var CDN_BASE = "https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/Statik/";
+    function fetchOnce(url, file) {
+      return fetch(url, { cache: "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status + " fetching " + file);
         return r.text();
+      });
+    }
+    function fetchText(file) {
+      return fetchOnce(BASE + file, file).catch(function (err) {
+        console.warn("raw.githubusercontent.com failed, trying jsDelivr backup:", file, err);
+        return fetchOnce(CDN_BASE + file, file).catch(function (err2) {
+          throw new Error((err && err.message ? err.message : String(err)) + " (jsDelivr backup also failed: " + (err2 && err2.message ? err2.message : String(err2)) + ")");
+        });
       });
     }
 

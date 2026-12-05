@@ -1,0 +1,11 @@
+<!doctype html><html><body>
+<!-- Test page for the practice mode. Put games.js and bots.js next to it (rename this file to harness.html), run smoke.js with Playwright (see HANDOFF.md). -->
+<div id="appShell"><div id="navCol"></div><div id="rail"><button id="navCrate" class="rail-nav-btn">crate</button></div></div>
+<script>
+window.__quest = 0; window.__errs = [];
+window.addEventListener("error", e => window.__errs.push(String(e.message)));
+window.VUS_QUESTS = { gameDone: function () { window.__quest++; } };
+window.VUS_CHAT = { myId: () => "u1", myName: () => "Tester", crateStock: () => 5, srvNow: () => Date.now(), db: () => null };
+</script>
+<script src="games.js"></script>
+</body></html>

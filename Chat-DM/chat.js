@@ -3291,6 +3291,21 @@ async function reactTo(id, emoji) {
     showComposerNotice(isPermissionDenied(e) ? "Reactions need the updated database rules." : "Couldn't react \u2014 check your connection.");
   }
 }
+// Puts the Reply / Reaction / Edit bar right next to the message bubble (to its right, level with its top) instead of at the far
+// right edge of the row. If the bubble is too wide to leave room, the bar stays where it was: above the bubble's right end, over
+// the name line, never over the message text. Measured each time the pointer enters the row (or it is tapped on a phone).
+function positionMsgActs(el) {
+  const bar = el.querySelector(":scope > .msg-acts"), bub = el.querySelector(":scope > .msg-bubble");
+  if (!bar || !bub) return;
+  bar.classList.remove("beside"); bar.style.left = ""; bar.style.right = ""; bar.style.top = "";
+  const shown = bar.style.display;
+  bar.style.visibility = "hidden"; bar.style.display = "flex";
+  bar.classList.add("beside");
+  const bw = bar.offsetWidth, bubRight = bub.offsetLeft + bub.offsetWidth;
+  bar.style.display = shown; bar.style.visibility = "";
+  if (el.clientWidth - bubRight - 12 >= bw + 6) { bar.style.left = (bubRight + 6) + "px"; bar.style.right = "auto"; bar.style.top = (bub.offsetTop - 1) + "px"; }
+  else bar.classList.remove("beside");
+}
 function buildMessageActions(msg, mine) {
   const bar = document.createElement("div");
   bar.className = "msg-acts";
@@ -3683,11 +3698,13 @@ function renderMessage(msg) {
   if (msg.id) {
     msgEls.set(String(msg.id), { el, bubble, reactRow, loginId: String(msg.loginId || ""), ts: Number(msg.ts) || 0, isImage: !!(msg.imageData || msg.video || msg.gif), kind: msg.video ? "video" : (msg.imageData || msg.gif) ? "image" : "text", mention: msg.mention || "" , text: msg.text || "" });
     el.appendChild(buildMessageActions(msg, mine));
+    el.addEventListener("mouseenter", () => positionMsgActs(el));
     el.addEventListener("click", (ev) => {
       if (!(window.matchMedia && window.matchMedia("(hover: none)").matches)) return;
       if (ev.target.closest("button,.msg-av,.msg-meta-name,img,a")) return;
       document.querySelectorAll(".msg.touch-active").forEach(x => { if (x !== el) x.classList.remove("touch-active"); });
       el.classList.toggle("touch-active");
+      if (el.classList.contains("touch-active")) positionMsgActs(el);
     });
   }
   if (msg.loginId && !mine) gateChannelEl(el, msg.loginId);
@@ -10568,11 +10585,15 @@ const CRATE_ITEMS = [
   { id: "tag-yin",       type: "tag", rar: "rare", name: "Yin" },
   { id: "tag-yang",      type: "tag", rar: "rare", name: "Yang" },
   { id: "tag-flower",    type: "tag", rar: "rare", name: "Flower Enthusiast" },
+  { id: "tag-goodboy",   type: "tag", rar: "rare", name: "Good Boy" },
+  { id: "tag-goodgirl",  type: "tag", rar: "rare", name: "Good Girl" },
   { id: "tag-gremlin", type: "tag", rar: "epic", name: "Gremlin" },
   { id: "tag-menace",  type: "tag", rar: "epic", name: "Menace" },
   { id: "tag-chaos",   type: "tag", rar: "epic", name: "Chaos" },
   { id: "tag-villain", type: "tag", rar: "epic", name: "Villain" },
   { id: "tag-prodigy", type: "tag", rar: "epic", name: "Prodigy" },
+  { id: "tag-badboy",  type: "tag", rar: "epic", name: "Bad Boy" },
+  { id: "tag-badgirl", type: "tag", rar: "epic", name: "Bad Girl" },
   { id: "tag-typhoon", type: "tag", rar: "legendary", name: "Typhoon" },
   { id: "tag-mythic",  type: "tag", rar: "legendary", name: "Mythic" },
   { id: "tag-ascended", type: "tag", rar: "legendary", name: "Ascended" },
@@ -11365,6 +11386,9 @@ async function openCrate(type, count) {
     showComposerNotice(isPermissionDenied(e) ? "Crates need the updated database rules (crateClaims). Publish the new chat rules." : String(e && e.message) === "no-season" ? "That season has just ended." : String(e && e.message) === "no-crates" ? "You have no crates to open." : "Couldn't open the crate — check your connection.");
     return;
   }
+  // From here the crate is already used up. Whatever goes wrong while the wheel spins or the result is drawn, the busy flag must be cleared
+  // in the finally block below: otherwise every crate button stays disabled and the window can't be closed until the page is reloaded.
+  try {
   crateBarType = type;
   const wheel = buildWheel(type); lastWheel = wheel;
   const status = el("div", "cr-note", "Spinning…");
@@ -11454,6 +11478,14 @@ async function openCrate(type, count) {
   done.appendChild(again);
   crateReveal = done; crateBusy = false;
   crateTick(true);
+  } catch (err) {
+    console.error("openCrate failed after the crate was used up", err);
+    crateReveal = null;
+    showComposerNotice("Something went wrong while showing your crate (it was used up). Check the Collection tab for what you got.");
+  } finally {
+    crateBusy = false;
+    try { paintCrateModal(); } catch (e2) { /* the window may be closed */ }
+  }
 }
 function paintCollection(box) {
   const tabs = el("div", "cr-subtabs");

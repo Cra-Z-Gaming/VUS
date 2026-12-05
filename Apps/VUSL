@@ -532,6 +532,7 @@ body::after {
 
 /* ── Source Base URLs ─────────────────────────────── */
 const CRA_BASE  = "https://raw.githubusercontent.com/Cra-Z-Gaming/VUSL/main/HTML_Games/";
+const CDN_BASE  = "https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUSL@main/HTML_Games/";   // jsDelivr backup for CRA_BASE
 
 // Every game now lives in the Cra-Z-Gaming/VUSL HTML_Games folder.
 function resolveSource() {
@@ -1345,8 +1346,12 @@ function openGame(html, base) {
 
 /* ── Fetch (network packs only) ─────────────────────── */
 async function fetchGame(packId, filename) {
-  const base = resolveSource(filename);
-  const r    = await fetch(base + filename);
+  let base = resolveSource(filename);
+  let r;
+  try { r = await fetch(base + filename); if (!r.ok) throw new Error("HTTP " + r.status); }
+  catch (e) {   // raw.githubusercontent.com failed -> jsDelivr backup (same repo/branch/path); the game's relative files then load from jsDelivr too
+    base = CDN_BASE; r = await fetch(base + filename);
+  }
   if (!r.ok) throw new Error("HTTP " + r.status);
   const html = await r.text();
   return { html, base };

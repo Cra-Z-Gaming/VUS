@@ -147,6 +147,11 @@ const tabLabels = { home: "Home", apps: "Apps", hubs: "Hubs", tools: "Tools", li
 const $ = id => document.getElementById(id);
 const esc = s => (s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const bust = u => u + (u.includes("?") ? "&" : "?") + "v=" + Date.now();
+// GitHub raw -> jsDelivr backup: every raw.githubusercontent.com fetch below uses fetchB, which retries the same file on
+// cdn.jsdelivr.net/gh if raw fails (offline/blocked/error status). jsDelivr can lag a little behind a fresh push, so it's only the backup.
+const CDN_RE = /^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/(?:refs\/heads\/)?([^\/]+)\/(.+)$/;
+const cdnOf = u => { const m = CDN_RE.exec(u); return m ? "https://cdn.jsdelivr.net/gh/" + m[1] + "/" + m[2] + "@" + m[3] + "/" + m[4] : null; };
+const fetchB = (u, o) => { const alt = cdnOf(u); if (!alt) return fetch(u, o); return fetch(u, o).then(r => r.ok ? r : fetch(alt, o), () => fetch(alt, o)); };
 
 let apps = null, qaEntries = [], currentTab = "home", searchQuery = "";
 let appsLoaded = false, appsReady = false, loadedVersion = "", lastCheck = Date.now();
@@ -242,7 +247,7 @@ function openApp(requested) {
   const win = window.open("about:blank", "_blank"); // open first to keep the click gesture
   if (!win) { toast("Popup blocked. Allow popups for this site", "err"); return; }
   toast("Loading " + app.name + "...", "load");
-  fetch(bust(app.url), { cache: "no-store" })
+  fetchB(bust(app.url), { cache: "no-store" })
     .then(r => { if (!r.ok) throw 0; return r.text(); })
     .then(t => { win.document.open(); win.document.write(t); win.document.close(); toast(app.name + " opened successfully"); })
     .catch(() => { win.close(); toast("Failed to load " + app.name, "err"); });
@@ -263,7 +268,7 @@ function setAppsData(d) {
   appsReady = true;
 }
 function loadApps() {
-  return fetch(bust(APPS_URL), { cache: "no-store" })
+  return fetchB(bust(APPS_URL), { cache: "no-store" })
     .then(r => { if (!r.ok) throw 0; return r.json(); })
     .then(d => { setAppsData(d); appsLoaded = true; try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {} })
     .catch(() => {
@@ -284,7 +289,7 @@ function swapHub(html) {
   f.srcdoc = html;
   document.body.appendChild(f);
 }
-const fetchAndSwap = () => fetch(bust(HUB_URL), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.text(); }).then(swapHub).catch(() => {});
+const fetchAndSwap = () => fetchB(bust(HUB_URL), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.text(); }).then(swapHub).catch(() => {});
 function reloadHubInPlace() {
   try { sessionStorage.setItem("vus_resume", JSON.stringify({ tab: currentTab, q: searchInput.value, y: window.scrollY })); } catch (e) {}
   fetchAndSwap();
@@ -292,7 +297,7 @@ function reloadHubInPlace() {
 function refreshHub() {
   lastCheck = Date.now();
   if ($("setOv").classList.contains("open")) return;
-  fetch(bust(APPS_URL), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+  fetchB(bust(APPS_URL), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
     if (loadedVersion && d.updated && d.updated !== loadedVersion) { reloadHubInPlace(); return; }
     setAppsData(d); appsLoaded = true;
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
@@ -332,7 +337,7 @@ let homeLoaded = false, homeLoading = false;
 function loadHome() {
   if (homeLoaded || homeLoading) return;
   homeLoading = true;
-  fetch(bust(HOME_URL), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.text(); })
+  fetchB(bust(HOME_URL), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.text(); })
     .then(h => { $("homeFrame").srcdoc = h; homeLoaded = true; })
     .catch(() => toast("Failed to load Home dashboard", "err"))
     .finally(() => { homeLoading = false; });
@@ -429,7 +434,7 @@ $("devBtn").onclick = () => {
   const win = window.open("about:blank", "_blank");
   if (!win) { toast("Popup blocked. Allow popups for this site", "err"); return; }
   toast("Loading analytics...", "load");
-  fetch(bust(ANALYTICS_URL), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.text(); })
+  fetchB(bust(ANALYTICS_URL), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.text(); })
     .then(t => { win.document.open(); win.document.write(t); win.document.close(); })
     .catch(() => { win.close(); toast("Failed to load analytics", "err"); });
 };
@@ -479,7 +484,7 @@ loadApps().then(() => {
 });
 
 // Firebase presence/analytics (Blob module, since raw GitHub serves text/plain)
-fetch(bust(BASE + "firebase.js"), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.text(); })
+fetchB(bust(BASE + "firebase.js"), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.text(); })
   .then(code => { const s = document.createElement("script"); s.type = "module"; s.src = URL.createObjectURL(new Blob([code], { type: "application/javascript" })); document.body.appendChild(s); })
   .catch(() => console.warn("VUS Hub: presence tracking unavailable."));
 </script>

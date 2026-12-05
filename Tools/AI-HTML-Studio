@@ -505,6 +505,8 @@ label.btn:hover { border-color: var(--muted); }
 
 <script>
 // ── CONFIG ──────────────────────────────────────────────────────
+// raw.githubusercontent.com -> jsDelivr backup: retries the same file on cdn.jsdelivr.net/gh if raw fails or answers with an error
+const ghFetch = (u, o) => { const m = /^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/(?:refs\/heads\/)?([^\/]+)\/(.+)$/.exec(u); if (!m) return fetch(u, o); const alt = 'https://cdn.jsdelivr.net/gh/' + m[1] + '/' + m[2] + '@' + m[3] + '/' + m[4]; return fetch(u, o).then(r => r.ok ? r : fetch(alt, o), () => fetch(alt, o)); };
 const KEY_POOL_URL    = 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/GroqAPIKeys';
 const MODELS_LIST_URL = 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/GroqModels';
 const API_URL         = 'https://api.groq.com/openai/v1/chat/completions';
@@ -578,7 +580,7 @@ async function fetchOtherModels() {
   const $count = document.getElementById('otherModelCount');
   if ($count) $count.textContent = 'Fetching model list…';
   try {
-    const res = await fetch(MODELS_LIST_URL + '?nocache=' + Date.now());
+    const res = await ghFetch(MODELS_LIST_URL + '?nocache=' + Date.now());
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await res.text();
     // One model id per line — same format as the keys file
@@ -756,7 +758,7 @@ async function fetchKeyPool() {
   poolFetchInFlight = true;
   setKeyStatus('loading', 'Fetching API keys…');
   try {
-    const res = await fetch(KEY_POOL_URL + '?nocache=' + Date.now());
+    const res = await ghFetch(KEY_POOL_URL + '?nocache=' + Date.now());
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await res.text();
     // File is plain text, one key per line — split on newlines (NOT JSON).

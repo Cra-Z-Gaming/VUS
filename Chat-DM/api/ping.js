@@ -2,7 +2,7 @@
 module.exports = (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   const out = { ok: true, node: process.version };
-  const expect = { FIREBASE_CHAT_SA: "vus-chat", FIREBASE_DM_SA: "vus-dm" };
+  const expect = { FIREBASE_CHAT_SA: "vus-dc", FIREBASE_CHATZ_SA: "vus-chatz", FIREBASE_DM_SA: "vus-dm" };
   for (const k of Object.keys(expect)) {
     if (!process.env[k]) { out[k] = "MISSING (add it in Vercel, then redeploy)"; continue; }
     try {

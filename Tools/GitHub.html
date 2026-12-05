@@ -374,7 +374,7 @@ function clean(html,R,ref,dir,T){
  var d=new DOMParser().parseFromString(html,'text/html');
  d.querySelectorAll('script,style,iframe,object,embed,form,link,meta,base').forEach(function(n){n.remove()});
  d.querySelectorAll('*').forEach(function(n){[].slice.call(n.attributes).forEach(function(a){if(/^on/i.test(a.name)||/^\s*javascript:/i.test(a.value))n.removeAttribute(a.name)})});
- d.querySelectorAll('img').forEach(function(i){var s=i.getAttribute('src')||'';if(s&&!/^(https?:|data:|\/\/)/i.test(s))i.src='https://raw.githubusercontent.com/'+R.o+'/'+R.r+'/'+ref+'/'+norm(dir,s)});
+ d.querySelectorAll('img').forEach(function(i){var s=i.getAttribute('src')||'';if(s&&!/^(https?:|data:|\/\/)/i.test(s)){i.setAttribute('onerror','cdnImg(this)');i.src='https://raw.githubusercontent.com/'+R.o+'/'+R.r+'/'+ref+'/'+norm(dir,s)}});
  d.querySelectorAll('a[href]').forEach(function(a){var h=a.getAttribute('href'),m;
   if(h[0]=='#')a.dataset.anc=h.slice(1);
   else if(m=h.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/(tree|blob)\/(.+)$/i)){if(m[1].toLowerCase()==R.o.toLowerCase()&&m[2].toLowerCase()==R.r.toLowerCase())a.setAttribute('href','#/'+R.o+'/'+R.r+'/'+m[3]+'/'+m[4]);else{a.target='_blank';a.rel='noopener'}}
@@ -408,14 +408,14 @@ async function fileView(R,ref,path,T,ln,tk){
   '<div id="fb" class="scr"><p class="mu" style="padding:16px">'+(isBin?'Binary file. Use Raw or Download.':'Nothing is downloaded until you press Load.')+'</p></div></div>';
  app.innerHTML=shell(R,ref,inner,'code');wireMenus();$('#gf').onclick=window.goFile;
  var fb=$('#fb'),ld=$('#ld'),oops=function(m){fb.innerHTML='<div class="err" style="margin:16px">'+esc(m)+'</div>'};
- $('#dl').onclick=async function(){var b=this;b.disabled=true;try{var r=await fetch(raw);if(!r.ok)throw 0;var u=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000)}catch(e){oops('Download failed.')}b.disabled=false};
+ $('#dl').onclick=async function(){var b=this;b.disabled=true;try{var r=await rawF(raw);if(!r.ok)throw 0;var u=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000)}catch(e){oops('Download failed.')}b.disabled=false};
  if($('#pl'))$('#pl').onclick=function(){fb.innerHTML='<iframe src="'+raw+'" sandbox style="width:100%;height:70vh;border:0;background:#fff;display:block"></iframe>'};
  ld.onclick=async function(){
-  if(isImg){fb.innerHTML='<div style="padding:24px;text-align:center"><img src="'+raw+'" style="max-width:100%" alt=""></div>';ld.disabled=true;ld.textContent='Loaded';return}
+  if(isImg){fb.innerHTML='<div style="padding:24px;text-align:center"><img src="'+raw+'" onerror="cdnImg(this)" style="max-width:100%" alt=""></div>';ld.disabled=true;ld.textContent='Loaded';return}
   if(sz>1500000&&!confirm('This file is '+size(sz)+'. Load it anyway?'))return;
   ld.disabled=true;ld.textContent='Loading…';
   try{
-   var text=raws[raw];if(text==null){var rs=await fetch(raw);if(!rs.ok)throw new Error('Could not load file ('+rs.status+')');text=raws[raw]=await rs.text()}
+   var text=raws[raw];if(text==null){var rs=await rawF(raw);if(!rs.ok)throw new Error('Could not load file ('+rs.status+')');text=raws[raw]=await rs.text()}
    if(tk!=rt)return;if(text.indexOf('\u0000')>-1){fb.innerHTML='<p class="mu" style="padding:16px">Binary file. Use Raw or Download.</p>';ld.textContent='Loaded';return}
    var plain=text.split('\n'),lines=(text.length<600000&&hl(text,ext))||plain.map(esc),shown=0,sel=ln.match(/^L(\d+)(?:-L(\d+))?$/),a=sel?+sel[1]:0,b=sel?+(sel[2]||sel[1]):0;
    $('#fi').textContent=plain.length+' lines · '+size(text.length);var cb=$('#cpb');cb.disabled=false;cb.onclick=function(){var t=this;(navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).catch(function(){var x=document.createElement('textarea');x.value=text;document.body.appendChild(x);x.select();try{document.execCommand('copy')}catch(e){}x.remove()});t.textContent='Copied!';setTimeout(function(){t.innerHTML=ic('copy')+' Copy'},1200)};
@@ -496,7 +496,11 @@ document.addEventListener('click',function(e){if(e.defaultPrevented||e.button||e
 /* ---------- ZIP: link first, then API, then build in the browser ---------- */
 function dlBlob(b,n){var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},9000)}
 var CT=null;function crc(u){if(!CT){CT=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CT[n]=c>>>0}}var c=-1;for(var i=0;i<u.length;i++)c=CT[(c^u[i])&255]^(c>>>8);return(c^-1)>>>0}
-async function getBytes(R,ref,p){var q=p.split('/').map(encodeURIComponent).join('/');try{var r=await fetch('https://raw.githubusercontent.com/'+R.o+'/'+R.r+'/'+encodeURI(ref)+'/'+q);if(r.ok)return new Uint8Array(await r.arrayBuffer())}catch(e){}
+/* raw.githubusercontent.com -> jsDelivr backup: if raw fails or answers with an error, retry the same repo/ref/path on cdn.jsdelivr.net/gh */
+/* same backup for images shown straight from a raw link (README pictures, the image viewer): swap to jsDelivr once if the raw link fails */
+window.cdnImg=function(i){var m=/^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)\/(.+)$/.exec(i.src);i.onerror=null;if(m)i.src='https://cdn.jsdelivr.net/gh/'+m[1]+'/'+m[2]+'@'+m[3]+'/'+m[4]};
+function rawF(u){var m=/^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)\/(.+)$/.exec(u);if(!m)return fetch(u);var alt='https://cdn.jsdelivr.net/gh/'+m[1]+'/'+m[2]+'@'+m[3]+'/'+m[4];return fetch(u).then(function(r){return r.ok?r:fetch(alt)},function(){return fetch(alt)})}
+async function getBytes(R,ref,p){var q=p.split('/').map(encodeURIComponent).join('/');try{var r=await rawF('https://raw.githubusercontent.com/'+R.o+'/'+R.r+'/'+encodeURI(ref)+'/'+q);if(r.ok)return new Uint8Array(await r.arrayBuffer())}catch(e){}
  var h={Accept:'application/vnd.github.raw+json'};if(token)h.Authorization='Bearer '+token;var r2=await fetch('https://api.github.com/repos/'+R.info.full_name+'/contents/'+q+'?ref='+encodeURIComponent(ref),{headers:h});if(!r2.ok)throw new Error('could not fetch '+p);return new Uint8Array(await r2.arrayBuffer())}
 async function buildZip(R,ref,T,btn,nm){var ps=T.paths;if(ps.length>1500)throw new Error('too many files ('+ps.length+') to build here');
  var u16=function(v){return[v&255,v>>8&255]},u32=function(v){return[v&255,v>>8&255,v>>16&255,v>>24&255]},te=new TextEncoder(),root=nm+'/',parts=[],cd=[],off=0;

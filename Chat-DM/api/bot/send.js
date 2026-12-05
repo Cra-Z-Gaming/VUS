@@ -4,7 +4,7 @@
 // Bots can only send text and SLM (no images, GIFs, videos or polls). The message ALWAYS carries bot:true
 // (the "(Bot)" tag); only this server can write that field.
 // Every error looks like { ok:false, code, error, hint? } with a stable "code".
-const { admin, MAIN_ROOM, chatDb, sha256, safeEq, cors, readBody, fail, accountById } = require("../_lib");
+const { admin, MAIN_ROOM, chatDb, msgDb, sha256, safeEq, cors, readBody, fail, accountById } = require("../_lib");
 
 // Returns { slm } when fine, or { problem } describing exactly what is wrong.
 function checkSlm(s) {
@@ -70,7 +70,7 @@ module.exports = async (req, res) => {
       return fail(res, 429, "RATE_LIMITED", "Slow down: 1 message every 2 seconds.", { retryAfterMs: Math.max(100, 2000 - (now - last)) });
     }
 
-    const ref = await db.ref("rooms/" + MAIN_ROOM + "/messages").push({
+    const ref = await msgDb().ref("rooms/" + MAIN_ROOM + "/messages").push({
       name: found.account.username, loginId: id, text, ts: admin.database.ServerValue.TIMESTAMP, bot: true,
       ...(slm ? { slm } : {})
     });

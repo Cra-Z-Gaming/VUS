@@ -14,7 +14,9 @@ function app(name, envVar, databaseURL) {
   try { return admin.initializeApp({ credential: admin.credential.cert(key), databaseURL }, name); }
   catch (e) { throw Object.assign(new Error(envVar + " is not a valid service-account key."), { config: true }); }
 }
-const chatDb = () => app("chat", "FIREBASE_CHAT_SA", "https://vus-chat-default-rtdb.firebaseio.com").database();
+// Database split: kept data is in vus-dc (chatDb); room messages are in vus-chatz (msgDb).
+const chatDb = () => app("chat", "FIREBASE_CHAT_SA", "https://vus-dc-default-rtdb.firebaseio.com").database();
+const msgDb = () => app("chatz", "FIREBASE_CHATZ_SA", "https://vus-chatz-default-rtdb.firebaseio.com").database();
 const dmDb = () => app("dm", "FIREBASE_DM_SA", "https://vus-dm-default-rtdb.firebaseio.com").database();
 
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -88,4 +90,4 @@ async function verifyLogin(req, db) {
   return { id: m[2] };
 }
 
-module.exports = { admin, crypto, MAIN_ROOM, chatDb, dmDb, sha256, safeEq, cors, readBody, fail, accountById, verifyPassword, passwordGate, verifyLogin };
+module.exports = { admin, crypto, MAIN_ROOM, chatDb, msgDb, dmDb, sha256, safeEq, cors, readBody, fail, accountById, verifyPassword, passwordGate, verifyLogin };

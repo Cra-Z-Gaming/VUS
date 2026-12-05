@@ -206,7 +206,7 @@ function flashSaved(labelEl) {
 async function launch(url) {
     const win = window.open("about:blank", "_blank");
     if (!win) return;
-    const code = await fetch(url + "?v=" + Date.now()).then(r => r.text());
+    const code = await (async () => { const u = url + "?v=" + Date.now(); const m = /^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/(?:refs\/heads\/)?([^\/]+)\/(.+)$/.exec(u); const alt = m && "https://cdn.jsdelivr.net/gh/" + m[1] + "/" + m[2] + "@" + m[3] + "/" + m[4]; let r; try { r = await fetch(u); if (!r.ok) throw 0; } catch (e) { if (!alt) throw e; r = await fetch(alt); } return r.text(); })();   // raw GitHub, then the jsDelivr backup
     win.document.open();
     win.document.write(code);
     win.document.close();

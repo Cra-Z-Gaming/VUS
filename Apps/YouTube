@@ -1372,7 +1372,7 @@ async function openTutorial() {
     const win = window.open('', '_blank');
     if (win) { win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Loading…</title></head><body style="background:#0f0f0f;color:#aaa;font-family:sans-serif;padding:40px">Loading tutorial…</body></html>'); win.document.close(); }
     try {
-        const res = await fetch(S.TUTORIAL_URL);
+        let res; try { res = await fetch(S.TUTORIAL_URL); if (!res.ok) throw 0; } catch (e) { res = await fetch('https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/Tutorials/YT-API-Key/HowTo'); }   // raw GitHub, then the jsDelivr backup
         if (!res.ok) throw new Error('fetch failed');
         const raw = await res.text();
         const isHtml = /^\s*<!doctype html/i.test(raw) || /^\s*<html/i.test(raw) || /<\/html>\s*$/i.test(raw.trim());

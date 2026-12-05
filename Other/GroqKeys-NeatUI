@@ -293,6 +293,8 @@ li .copy-label { display: none; font-size: 0.75rem; margin-left: auto; color: va
 <script>
 (async () => {
   const rawUrl = 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/GroqAPIKeys';
+  // raw.githubusercontent.com -> jsDelivr backup (same repo/branch/path) if raw fails or answers with an error
+  const ghFetch = (u, o) => { const m = /^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/(?:refs\/heads\/)?([^\/]+)\/(.+)$/.exec(u); if (!m) return fetch(u, o); const alt = 'https://cdn.jsdelivr.net/gh/' + m[1] + '/' + m[2] + '@' + m[3] + '/' + m[4]; return fetch(u, o).then(r => r.ok ? r : fetch(alt, o), () => fetch(alt, o)); };
   const listEl  = document.getElementById('keys');
   const statusEl = document.getElementById('status');
 
@@ -302,7 +304,7 @@ li .copy-label { display: none; font-size: 0.75rem; margin-left: auto; color: va
   };
 
   try {
-    const resp = await fetch(rawUrl);
+    const resp = await ghFetch(rawUrl);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
     const text = await resp.text();
@@ -367,7 +369,7 @@ li .copy-label { display: none; font-size: 0.75rem; margin-left: auto; color: va
   document.getElementById('launchBtn').addEventListener('click', async () => {
     const url = 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/index.html';
     try {
-      const resp = await fetch(url);
+      const resp = await ghFetch(url);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const html = await resp.text();
       const blob = new Blob([html], { type: 'text/html' });
@@ -384,7 +386,7 @@ li .copy-label { display: none; font-size: 0.75rem; margin-left: auto; color: va
   document.getElementById('contributeBtn').addEventListener('click', async () => {
     const url = 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Keep%20VUS%20AI%20Alive';
     try {
-      const resp = await fetch(url);
+      const resp = await ghFetch(url);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const html = await resp.text();
       const blob = new Blob([html], { type: 'text/html' });

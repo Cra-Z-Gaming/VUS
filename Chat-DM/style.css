@@ -2046,6 +2046,9 @@ body.bs-compact .msg { padding-top: 2px; padding-bottom: 2px; }
 .msg.system .msg-acts, .msg.anon-hidden .msg-acts { display: none !important; }
 .msg-acts button { background: transparent; border: none; color: #94a3b8; font-size: 15px; cursor: pointer; padding: 3px 7px; border-radius: 6px; }
 .msg-acts button:hover { background: rgba(255,255,255,.08); color: #e2e8f0; }
+/* .beside = the bar sits right next to the bubble (positionMsgActs in chat.js): a bit smaller so it stays level with the text */
+.msg-acts.beside { padding: 1px; border-radius: 7px; }
+.msg-acts.beside button { font-size: 14px; padding: 2px 6px; line-height: 1.2; }
 .msg-reply { align-self: flex-start; max-width: 100%; margin: 2px 0 3px; padding: 2px 10px; border-left: 3px solid #22c55e; color: #94a3b8; font-size: .82em; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg-reply b { color: #cbd5e1; font-weight: 600; }
 .msg-reply:hover { color: #e2e8f0; }
@@ -2943,6 +2946,9 @@ body.hide-bubcolors .msg-bubble.bubfx { animation: none !important; box-shadow: 
 .msg-tag.tg-tag-yin { background: #f8fafc; border-color: #0f172a; color: #0f172a; }
 .msg-tag.tg-tag-yang { background: #0f172a; border-color: #f8fafc; color: #f8fafc; }
 .msg-tag.tg-tag-flower { background: #500724; border-color: #f472b6; color: #fbcfe8; }
+/* tags: rare, Good Boy / Good Girl (soft pastel with a gentle glow) */
+.msg-tag.tg-tag-goodboy { background: linear-gradient(180deg, #e0f2fe, #bae6fd); border-color: #38bdf8; color: #075985; box-shadow: 0 0 6px rgba(56,189,248,.55); }
+.msg-tag.tg-tag-goodgirl { background: linear-gradient(180deg, #fce7f3, #fbcfe8); border-color: #f472b6; color: #9d174d; box-shadow: 0 0 6px rgba(244,114,182,.55); }
 /* shop-only: Loaded 💰 (shiny gold) */
 .msg-tag.tg-tag-loaded { position: relative; overflow: hidden; isolation: isolate; font-weight: 900; letter-spacing: .4px; color: #ffe27a; text-shadow: 0 0 6px rgba(255,200,40,.85), 0 1px 1px rgba(0,0,0,.6); border: 1.5px solid transparent; background: linear-gradient(#1c1405, #2b1d05) padding-box, linear-gradient(110deg,#8a5a00,#ffd700,#fff7ae,#ffd700,#8a5a00) border-box; background-size: 100% 100%, 300% 100%; animation: loadedBorder 2.6s linear infinite; box-shadow: 0 0 10px rgba(255,200,0,.55), inset 0 0 8px rgba(255,200,0,.18); }
 .msg-tag.tg-tag-loaded::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -70%; width: 45%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.75), transparent); transform: skewX(-22deg); animation: loadedSweep 3s ease-in-out infinite; pointer-events: none; }
@@ -2955,6 +2961,9 @@ body.hide-bubcolors .msg-bubble.bubfx { animation: none !important; box-shadow: 
 .msg-tag.tg-tag-chaos { color: #fff; border-color: #f0abfc; background: linear-gradient(90deg,#ef4444,#a855f7,#22d3ee,#ef4444); background-size: 300% 100%; animation: tagShine 2.5s linear infinite; }
 .msg-tag.tg-tag-villain { color: #fecaca; border-color: #7f1d1d; background: #0b0710; text-shadow: 0 0 6px #ef4444; box-shadow: 0 0 8px #7f1d1d; }
 .msg-tag.tg-tag-prodigy { color: #fff; border-color: #a5b4fc; background: linear-gradient(90deg,#0ea5e9,#6366f1,#0ea5e9); background-size: 250% 100%; animation: tagShine 3.5s linear infinite; box-shadow: 0 0 8px #6366f1; }
+/* tags: epic, Bad Boy / Bad Girl (dark badge with a neon edge) */
+.msg-tag.tg-tag-badboy { background: linear-gradient(180deg, #1c0d05, #090909); border-color: #ea580c; color: #fdba74; text-shadow: 0 0 6px #f97316; box-shadow: 0 0 8px rgba(234,88,12,.7); }
+.msg-tag.tg-tag-badgirl { background: linear-gradient(180deg, #1e0a1a, #090909); border-color: #ec4899; color: #fbcfe8; text-shadow: 0 0 6px #ec4899; box-shadow: 0 0 8px rgba(236,72,153,.7); }
 /* tags: legendary */
 .msg-tag.tg-tag-mythic { color: #fff; border-color: #fde68a; background: linear-gradient(110deg,#7c3aed,#ec4899,#f59e0b,#ec4899,#7c3aed); background-size: 300% 100%; animation: tagShine 3s linear infinite, mythicGlow 2s ease-in-out infinite alternate; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
 @keyframes mythicGlow { from { box-shadow: 0 0 4px #ec4899; } to { box-shadow: 0 0 12px 2px #f59e0b; } }

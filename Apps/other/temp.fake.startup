@@ -335,8 +335,12 @@ function handleSignIn(e){
 
 async function openVUS() {
   try {
+    // raw GitHub first; if it fails or answers with an error, the same file from the jsDelivr backup
     const response = await fetch(
       "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/index.html?v=" + Date.now()
+    ).then(
+      (r) => (r.ok ? r : fetch("https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/index.html?v=" + Date.now())),
+      () => fetch("https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/index.html?v=" + Date.now())
     );
     if (!response.ok) {
       throw new Error("Failed to load VUS: " + response.status);

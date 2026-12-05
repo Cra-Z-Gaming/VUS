@@ -77,7 +77,7 @@ document.getElementById("greeting").textContent =
   (hr < 5 ? "Up late" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening") + ", welcome to VUS";
 
 // Online count (firebase.js loaded as a Blob module)
-fetch("https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/firebase.js?v=" + Date.now(), { cache: "no-store" })
+fetch("https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/firebase.js?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r : Promise.reject()).catch(() => fetch("https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/firebase.js?v=" + Date.now(), { cache: "no-store" }))   /* jsDelivr backup */
   .then(r => { if (!r.ok) throw 0; return r.text(); })
   .then(code => import(URL.createObjectURL(new Blob([code], { type: "application/javascript" }))))
   .then(mod => mod.onOnlineCount(c => { const el = document.getElementById("onlineCount"); if (el) el.textContent = c; }))

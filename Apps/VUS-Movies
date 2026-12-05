@@ -101,6 +101,8 @@
             "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Movie-Links";
 
         const moviesContainer = document.getElementById("movies");
+        // raw GitHub -> jsDelivr backup (same repo/branch/path)
+        const ghFetch = (u, o) => { const alt = u.replace("https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/", "https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/"); return fetch(u, o).then(r => r.ok ? r : fetch(alt, o), () => fetch(alt, o)); };
         const status = document.getElementById("status");
         const refreshBtn = document.getElementById("refreshBtn");
         const search = document.getElementById("search");
@@ -110,7 +112,7 @@
             refreshBtn.disabled = true;
 
             try {
-                const response = await fetch(
+                const response = await ghFetch(
                     MOVIE_URL + "?t=" + Date.now()
                 );
 

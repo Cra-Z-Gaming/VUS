@@ -553,6 +553,8 @@
 // base URL to depend on in the raw-fetch case, and raw.githubusercontent.com
 // serves everything as text/plain, which browsers block for a normal
 // <script type="module" src="..."> due to strict MIME-type checking.
+// raw.githubusercontent.com -> jsDelivr backup: retries the same file on cdn.jsdelivr.net/gh if raw fails or answers with an error
+const ghFetch = function(u, o) { const m = /^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/(?:refs\/heads\/)?([^\/]+)\/(.+)$/.exec(u); if (!m) return fetch(u, o); const alt = "https://cdn.jsdelivr.net/gh/" + m[1] + "/" + m[2] + "@" + m[3] + "/" + m[4]; return fetch(u, o).then(function(r) { return r.ok ? r : fetch(alt, o); }, function() { return fetch(alt, o); }); };
 const FIREBASE_JS_URL = "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/firebase.js";
 
 let VUSAnalyticsAPI = null;
@@ -959,7 +961,7 @@ const backLink = document.getElementById("backLink");
 const INDEX_HTML_URL = "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/index.html";
 
 backLink.addEventListener("click", function() {
-  fetch(INDEX_HTML_URL + "?v=" + Date.now())
+  ghFetch(INDEX_HTML_URL + "?v=" + Date.now())
     .then(function(r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.text();
@@ -981,7 +983,7 @@ async function init() {
   if (key) loadAndRenderDay(key);
 }
 
-fetch(FIREBASE_JS_URL + "?v=" + Date.now())
+ghFetch(FIREBASE_JS_URL + "?v=" + Date.now())
   .then(function(r) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.text();

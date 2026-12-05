@@ -265,7 +265,7 @@
       <h2>Accept the Terms of Service</h2>
       <p>Check the box agreeing to the terms of service, then click <span class="kbd">Agree and continue</span>.</p>
       <div class="img-slot">
-        <img src="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Tutorials/YT-API-Key/1.Agree-and-continue.PNG" alt="Agree to terms of service and continue">
+        <img src="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Tutorials/YT-API-Key/1.Agree-and-continue.PNG" onerror="this.onerror=null;this.src=this.src.replace('https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/','https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/')" alt="Agree to terms of service and continue">
       </div>
     </div>
   </div>
@@ -276,7 +276,7 @@
       <h2>Enable the YouTube Data API v3</h2>
       <p>Make sure your project is selected at the top, then click <span class="kbd">Enable</span>.</p>
       <div class="img-slot">
-        <img src="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Tutorials/YT-API-Key/2.Enable-YT-Data.PNG" alt="Enable YouTube Data API v3">
+        <img src="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Tutorials/YT-API-Key/2.Enable-YT-Data.PNG" onerror="this.onerror=null;this.src=this.src.replace('https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/','https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/')" alt="Enable YouTube Data API v3">
       </div>
     </div>
   </div>
@@ -300,14 +300,14 @@
         On the top, click <span class="kbd">Create credentials</span>, then select <span class="kbd">API key</span>.
       </p>
       <div class="img-slot">
-        <img src="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Tutorials/YT-API-Key/3.Create-API.PNG" alt="Create credentials then API key">
+        <img src="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Tutorials/YT-API-Key/3.Create-API.PNG" onerror="this.onerror=null;this.src=this.src.replace('https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/','https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/')" alt="Create credentials then API key">
       </div>
       <p>
         Open the <strong>Select API restrictions</strong> dropdown, scroll down, then check/select
         <strong>YouTube Data API v3</strong>. Click <span class="kbd">Create</span>.
       </p>
       <div class="img-slot">
-        <img src="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Tutorials/YT-API-Key/4.Select-restrictions.PNG" alt="Select API restrictions dropdown">
+        <img src="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Tutorials/YT-API-Key/4.Select-restrictions.PNG" onerror="this.onerror=null;this.src=this.src.replace('https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/','https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/')" alt="Select API restrictions dropdown">
       </div>
     </div>
   </div>
@@ -318,7 +318,7 @@
       <h2>Copy your key</h2>
       <p>Copy the key by clicking the copy icon, or select it manually.</p>
       <div class="img-slot">
-        <img src="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Tutorials/YT-API-Key/5.Copy.PNG" alt="Copy your new API key">
+        <img src="https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Tutorials/YT-API-Key/5.Copy.PNG" onerror="this.onerror=null;this.src=this.src.replace('https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/','https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/')" alt="Copy your new API key">
       </div>
       <div class="callout">
         <span class="icon">⚠️</span>
