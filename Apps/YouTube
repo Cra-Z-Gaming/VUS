@@ -227,7 +227,18 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .mp-title{flex:1;font-size:11px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mp-btn{width:24px;height:24px;background:none;border:none;color:var(--text2);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;border-radius:4px;transition:background .1s,color .1s}
 .mp-btn:hover{background:var(--hover);color:var(--text)}
-.mp iframe{width:100%;height:202px;border:none;display:block}
+.mp-box{width:100%;height:202px;background:#000;position:relative;overflow:hidden}
+.mp-box iframe,.mp-box video{width:100%;height:100%;border:none;display:block;background:#000}
+.mp-fb{position:absolute;inset:0;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;font-size:11px;color:var(--text2);line-height:1.4}
+.mp-fb h2{font-size:13px;font-weight:600;color:var(--text);margin:0}
+.mp-fb p{margin:0}
+.mp-fb-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.mp-fb-btns a,.mp-fb-btns button{background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:11px;font-family:inherit;padding:4px 9px;cursor:pointer;text-decoration:none}
+.mp-fb-btns a.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.mp-fb pre{margin:0;max-height:54px;overflow:auto;width:100%;font-family:'DM Mono',monospace;font-size:9px;color:var(--text2);white-space:pre-wrap;word-break:break-all}
+.mp-help{padding:5px 10px;font-size:10px;color:var(--text2);background:rgba(0,0,0,.35)}
+.mp-help button{background:none;border:none;color:var(--accent);font-size:10px;font-family:inherit;cursor:pointer;padding:0}
+.mp-help button:hover{text-decoration:underline}
 .mp-open{width:auto;padding:0 8px;font-size:11px;font-family:inherit;white-space:nowrap;border:1px solid var(--border);border-radius:4px 0 0 4px;color:var(--text)}
 .mp-open-dd{width:20px;font-size:10px;border:1px solid var(--border);border-left:none;border-radius:0 4px 4px 0;margin-right:4px}
 .open-menu{position:fixed;min-width:150px;background:var(--card);border:1px solid var(--border);border-radius:8px;box-shadow:var(--sh);z-index:99500;padding:4px;display:none;font-size:12px}
@@ -681,7 +692,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
         <button class="mp-btn" onclick="popOutPlayer()" title="Pop out (P)">⤢</button>
         <button class="mp-btn" onclick="closeMiniPlayer()" title="Close (Q)">✕</button>
     </div>
-    <iframe id="mpFrame" src="" allowfullscreen allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"></iframe>
+    <div class="mp-box" id="mpBox"></div>
+    <div class="mp-help">Video not loading? <button onclick="ytAltPlayer()">Try alternate player</button></div>
 </div>
 
 <!-- SHORTCUTS MODAL -->
@@ -769,6 +781,10 @@ const S = {
     },
     CATEGORIES: ['🎵 Music','🎮 Gaming','📰 News','⚽ Sports','🎬 Movies','🍳 Cooking','🔬 Science','😂 Comedy','✈️ Travel','💻 Tech','🎨 Art','📚 Education'],
     HOME_VIDEOS: [], // V20 UPGRADE: Dynamic feed loaded via API
+    // Player fallback chain: nocookie embed -> youtube.com embed -> RELAY page -> direct stream (Invidious/Piped)
+    RELAY: '',      // URL of your relay page on GitHub Pages (it is opened as RELAY?v=VIDEOID). Leave '' to skip that step.
+    INVIDIOUS: [],  // optional extra Invidious servers, e.g. ['https://yewtu.be']
+    PIPED: [],      // optional extra Piped API servers, e.g. ['https://pipedapi.kavin.rocks']
 };
 
 /* ═══════════════════════════════════════════
@@ -2458,6 +2474,217 @@ function toggleOpenMenu(btn, e) {
 window.addEventListener('storage', ev => { if (ev.key === OPEN_SITE_KEY || ev.key === OPEN_MODE_KEY) refreshOpenLabels(); });
 refreshOpenLabels();
 
+/* ═══════════════════════════════════════════
+   PLAYER CHAIN
+   YouTube only embeds on pages with a real https address (otherwise: Error 153), and an about:blank
+   page also inherits the CSP of whatever opened it, which can block youtube frames outright.
+   So the player tries a chain and moves on by itself when one step fails:
+     nocookie embed -> youtube.com embed -> relay page (S.RELAY) -> direct stream (Invidious / Piped)
+═══════════════════════════════════════════ */
+const { ytPlay, ytStop, ytAltPlayer, ytPopPlayer, ytEmbedUrl } = (function () {
+    const escH = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const RELAY = (S.RELAY || '').trim();
+    const MODES = ['nocookie', 'youtube'].concat(RELAY ? ['relay'] : []);
+    const hasRealAddress = /^https?:$/.test(location.protocol) && !!location.host;
+    // From about:blank the direct embed is the likeliest to fail, so lead with the relay there.
+    let playerMode = hasRealAddress || !RELAY ? 0 : MODES.indexOf('relay');
+    const embedUrl = (vid, mode) => {
+        const m = MODES[mode];
+        if (m === 'relay') return RELAY + (RELAY.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(vid);
+        return `https://${m === 'youtube' ? 'www.youtube.com' : 'www.youtube-nocookie.com'}/embed/${encodeURIComponent(vid)}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`;
+    };
+    const watchUrl = vid => 'https://www.youtube.com/watch?v=' + encodeURIComponent(vid);
+    const getBox = () => document.getElementById('mpBox');
+    let curVid = null, curTitle = '', token = 0;
+
+    const fallbackHtml = (vid, why, detail) => `<div class="mp-fb">
+      <h2>Can't play here</h2>
+      <p>${why}</p>
+      <div class="mp-fb-btns">
+        <a class="pri" href="${watchUrl(vid)}" target="_blank" rel="noopener">Watch on YouTube</a>
+        <button data-pop>Open player in a window</button>
+      </div>
+      ${detail ? `<pre>${escH(detail)}</pre>` : ''}
+    </div>`;
+
+    // A new top-level window is a real page: it does not inherit the opener's CSP and has a real address.
+    function popPlayer(vid) {
+        const url = RELAY ? embedUrl(vid, MODES.indexOf('relay')) : `https://www.youtube.com/embed/${encodeURIComponent(vid)}?autoplay=1&rel=0`;
+        if (!window.open(url, '_blank', 'popup,width=1100,height=650')) showToast('Popup blocked. Allow popups and try again.', 'err');
+    }
+
+    function showFallback(box, vid, why, detail) {
+        box.innerHTML = fallbackHtml(vid, why, detail);
+        const pb = box.querySelector('[data-pop]');
+        if (pb) pb.onclick = () => popPlayer(vid);
+    }
+
+    // Stream mode. Some hosts forbid ALL iframes (frame-src 'none'), so no YouTube embed can ever load.
+    // Plain <video> is a different permission (media-src), so we ask public Invidious/Piped servers for a
+    // direct, proxied stream and play it ourselves. Best effort: public instances come and go.
+    const fetchT = (url, ms) => {
+        const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+        return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t));
+    };
+    const IV_DEFAULT = ['https://yewtu.be', 'https://inv.nadeko.net', 'https://invidious.nerdvpn.de', 'https://invidious.privacyredirect.com', 'https://iv.melmac.space', 'https://invidious.jing.rocks', 'https://inv.tux.pizza', 'https://yt.artemislena.eu'];
+    const PIPED_DEFAULT = ['https://pipedapi.kavin.rocks', 'https://pipedapi.adminforge.de', 'https://api.piped.private.coffee', 'https://pipedapi.leptons.xyz', 'https://pipedapi.nosebs.ru', 'https://piped-api.privacy.com.de'];
+    let srcCache = null, srcLog = [];
+    const trimU = u => String(u || '').replace(/\/+$/, '');
+    async function sources() {
+        if (srcCache) return srcCache;
+        let iv = [], pp = [];
+        await Promise.all([
+            fetchT('https://api.invidious.io/instances.json?sort_by=health', 6000).then(r => r.json()).then(j => {
+                iv = j.filter(x => x[1] && x[1].api === true && x[1].type === 'https' && x[1].cors !== false).map(x => x[1].uri);
+            }).catch(e => srcLog.push('invidious list: ' + (e.message || e))),
+            fetchT('https://piped-instances.kavin.rocks/', 6000).then(r => r.json()).then(j => {
+                pp = j.filter(x => x.api_url).map(x => x.api_url);
+            }).catch(e => srcLog.push('piped list: ' + (e.message || e))),
+        ]);
+        const uniq = l => [...new Set(l.map(trimU))];
+        srcCache = {
+            iv: uniq((S.INVIDIOUS || []).concat(iv, IV_DEFAULT)).slice(0, 8),
+            pp: uniq((S.PIPED || []).concat(pp, PIPED_DEFAULT)).slice(0, 8),
+        };
+        return srcCache;
+    }
+    const badStreams = new Set();
+    let curBase = '';
+    async function streamUrl(vid) {
+        const { iv, pp } = await sources();
+        const note = (base, why) => srcLog.push(base.replace(/^https?:\/\//, '') + ': ' + why);
+        const fromIv = async base => {
+            const r = await fetchT(`${base}/api/v1/videos/${encodeURIComponent(vid)}?local=true&fields=formatStreams`, 9000);
+            if (!r.ok) throw new Error('http ' + r.status);
+            const j = await r.json();
+            const f = (j.formatStreams || []).filter(x => x.url && /mp4/.test(x.type || ''))
+                .sort((a, b) => parseInt(b.resolution || 0) - parseInt(a.resolution || 0))[0];
+            if (!f) throw new Error('no playable format');
+            return { base, kind: 'mp4', url: f.url.startsWith('/') ? base + f.url : f.url, q: f.resolution || '' };
+        };
+        const fromPiped = async base => {
+            const r = await fetchT(`${base}/streams/${encodeURIComponent(vid)}`, 9000);
+            if (!r.ok) throw new Error('http ' + r.status);
+            const j = await r.json();
+            const f = (j.videoStreams || []).filter(x => !x.videoOnly && x.url)
+                .sort((a, b) => (b.height || 0) - (a.height || 0))[0];
+            if (f) return { base, kind: 'mp4', url: f.url, q: f.quality || '' };
+            if (j.hls) return { base, kind: 'hls', url: j.hls, q: 'HLS' };
+            throw new Error('no playable format');
+        };
+        const tasks = [];
+        iv.filter(b => !badStreams.has(b)).forEach(b => tasks.push(fromIv(b).catch(e => { note(b, e.name === 'AbortError' ? 'timeout' : (e.message || 'failed')); throw e; })));
+        pp.filter(b => !badStreams.has(b)).forEach(b => tasks.push(fromPiped(b).catch(e => { note(b, e.name === 'AbortError' ? 'timeout' : (e.message || 'failed')); throw e; })));
+        if (!tasks.length) throw new Error('no servers');
+        return Promise.any(tasks);
+    }
+    let hlsLoad = null;
+    const loadHls = () => hlsLoad || (hlsLoad = new Promise((res, rej) => {
+        if (window.Hls) return res(window.Hls);
+        const sc = document.createElement('script');
+        sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js';
+        sc.onload = () => res(window.Hls); sc.onerror = () => rej(new Error('hls.js blocked'));
+        document.head.appendChild(sc);
+    }));
+    async function streamPlay(box, vid, detail, tok) {
+        srcLog = [];
+        const alive = () => tok === token && box.isConnected; // ignore late results for a video that was replaced or closed
+        box.innerHTML = '<div class="mp-fb"><h2>Loading video…</h2><p>This page blocks YouTube\'s player, so a direct stream is being fetched instead.</p></div>';
+        const fail = why => alive() && showFallback(box, vid, why, [srcLog.slice(0, 16).join('\n'), String(detail || '').split('\n').slice(0, 2).join('\n')].filter(Boolean).join('\n\n'));
+        try {
+            const { base, kind, url, q } = await streamUrl(vid);
+            if (!alive()) return;
+            box.innerHTML = '<video controls autoplay playsinline></video>';
+            const v = box.querySelector('video');
+            curBase = base;
+            v.onerror = () => { badStreams.add(base); srcLog.push(base + ': video failed to load'); fail('The stream server failed to deliver this video. Try again, or open it on YouTube.'); };
+            if (kind === 'hls') {
+                const Hls = await loadHls();
+                if (!alive()) return;
+                if (Hls && Hls.isSupported()) {
+                    const h = new Hls({ enableWorker: false });
+                    h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) { badStreams.add(base); srcLog.push(base + ': hls ' + d.details); fail('The stream server failed to deliver this video. Try again, or open it on YouTube.'); } });
+                    h.loadSource(url); h.attachMedia(v);
+                } else v.src = url; // Safari/iOS play HLS natively
+            } else v.src = url;
+            showToast('Playing ' + (q || 'stream') + ' via ' + base.replace(/^https?:\/\//, ''), 'ok');
+        } catch (e) {
+            fail('YouTube\'s player is blocked here and no stream server answered.');
+        }
+    }
+
+    // Watches the player iframe and advances to the next mode on: a CSP block, a YouTube error
+    // (153 etc., reported through the iframe API), or a relay that never says hello.
+    let player = null;
+    function stop() { token++; if (player) { player.stop(); player = null; } }
+    function start(vid) {
+        stop();
+        const tok = token;
+        const box = getBox();
+        const f = box && box.querySelector('iframe');
+        if (!f) return;
+        let tries = 0, timer = 0, done = false, lastCsp = '';
+        const arm = () => { clearTimeout(timer); if (MODES[playerMode] === 'relay') timer = setTimeout(() => next(), 7000); };
+        function next(manual) {
+            if (done) return;
+            if (tries >= MODES.length - 1) {
+                done = true;
+                if (manual) badStreams.clear();
+                streamPlay(box, vid, lastCsp, tok);
+                return;
+            }
+            tries++;
+            playerMode = (playerMode + 1) % MODES.length;
+            f.src = embedUrl(vid, playerMode);
+            arm();
+            if (manual) showToast('Switched player', 'ok');
+        }
+        const onMsg = e => {
+            if (e.source !== f.contentWindow) return;
+            let d = e.data;
+            if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
+            if (!d) return;
+            if (d.pt === 'ready') clearTimeout(timer);
+            else if (d.pt === 'err' || d.event === 'onError') next();
+        };
+        const onCsp = e => {
+            if (/youtube|github/.test(e.blockedURI || '')) {
+                lastCsp = 'blocked: ' + (e.blockedURI || '').slice(0, 60) + '\nrule: ' + e.violatedDirective + '\npolicy: ' + String(e.originalPolicy || '').slice(0, 400);
+            }
+            if (/frame|child/.test(e.violatedDirective || '') && /youtube|github/.test(e.blockedURI || '') && !done) {
+                done = true; clearTimeout(timer); // no iframe can load in this page, so don't keep trying them
+                streamPlay(box, vid, lastCsp, tok);
+            }
+        };
+        const onLoad = () => { try { f.contentWindow.postMessage('{"event":"listening","id":1}', '*'); } catch (_) {} };
+        window.addEventListener('message', onMsg);
+        document.addEventListener('securitypolicyviolation', onCsp);
+        f.addEventListener('load', onLoad);
+        arm();
+        player = { next, finished: () => done, restream() { if (curBase) badStreams.add(curBase); done = true; streamPlay(box, vid, lastCsp, tok); }, stop() { done = true; clearTimeout(timer); window.removeEventListener('message', onMsg); document.removeEventListener('securitypolicyviolation', onCsp); } };
+    }
+
+    function ytPlay(vid, title) {
+        curVid = vid; curTitle = title || '';
+        const box = getBox();
+        stop();
+        if (location.protocol === 'file:' && !RELAY) {
+            // YouTube refuses embeds on file:// pages, so skip straight to a direct stream.
+            streamPlay(box, vid, '', token);
+            return;
+        }
+        box.innerHTML = `<iframe src="${embedUrl(vid, playerMode)}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen title="${escH(title)}"></iframe>`;
+        start(vid);
+    }
+    function ytStop() { stop(); curVid = null; const box = getBox(); if (box) box.innerHTML = ''; }
+    function ytAltPlayer() {
+        if (!curVid) return;
+        if (!player) return showToast('Use "Open player in a window" or open it on YouTube', 'err');
+        if (player.finished()) player.restream(); else player.next(true);
+    }
+    return { ytPlay, ytStop, ytAltPlayer, ytPopPlayer: popPlayer, ytEmbedUrl: (vid) => RELAY ? embedUrl(vid, MODES.indexOf('relay')) : '' };
+})();
+
 function playVideo(id, title, thumb) {
     addToHist(id, title, thumb||`https://i.ytimg.com/vi/${id}/mqdefault.jpg`);
     watched[id] = true;
@@ -2467,12 +2694,12 @@ function playVideo(id, title, thumb) {
     document.querySelectorAll(`.vc[data-id="${id}"] .v-now-playing`).forEach(el => el.classList.add('on'));
     mpVideoId = id; mpTitle = title;
     document.getElementById('mpTitle').textContent = title;
-    document.getElementById('mpFrame').src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&fs=1`;
     document.getElementById('miniPlayer').classList.add('on');
+    ytPlay(id, title);
 }
 
 function closeMiniPlayer() {
-    document.getElementById('mpFrame').src = '';
+    ytStop();
     document.getElementById('miniPlayer').classList.remove('on');
     document.querySelectorAll('.v-now-playing').forEach(el => el.classList.remove('on'));
     mpVideoId = null;
@@ -2487,8 +2714,10 @@ function popOutPlayer() {
 
 function openPopout(videoId, title) {
     const safe = (title||'Video').replace(/<|>/g,'');
+    // about:blank pop-outs have no real address, so use the relay page when one is configured
+    const popSrc = ytEmbedUrl(videoId) || `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&fs=1`;
     const win = window.open('about:blank','vid','width=960,height=580,scrollbars=no,resizable=yes');
-    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${safe}</title><style>html,body{margin:0;height:100%;background:#000;display:flex;flex-direction:column;color:#fff;font-family:Arial,sans-serif}#p{flex:1;position:relative}iframe{border:none;width:100%;height:100%;position:absolute;inset:0}#b{height:44px;background:#111;border-bottom:1px solid #222;display:flex;align-items:center;padding:0 12px;font-size:14px}#b span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#b button{padding:5px 12px;background:#f00;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-left:8px;font-size:13px}#b button:hover{background:#c00}#o{position:relative;display:flex;align-items:center;margin-left:8px}#o button{margin-left:0}#ob{border-radius:4px 0 0 4px!important}#od{border-radius:0 4px 4px 0!important;padding:5px 8px!important;border-left:1px solid rgba(0,0,0,.35)!important}#om{display:none;position:absolute;right:0;top:34px;min-width:150px;background:#1a1a1a;border:1px solid #333;border-radius:8px;padding:4px;z-index:50}#om.on{display:block}#om div{padding:7px 10px;border-radius:5px;cursor:pointer;font-size:13px;display:flex;gap:8px}#om div:hover{background:#2a2a2a}#om .c{width:12px;color:#4caf50}</style></head><body><div id="b"><span>${safe}</span><div id="o"><button id="ob"></button><button id="od">▾</button><div id="om"></div></div></div><div id="p"><iframe src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&fs=1" allowfullscreen allow="accelerometer;autoplay;encrypted-media;gyroscope;picture-in-picture"></iframe></div><script>
+    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${safe}</title><style>html,body{margin:0;height:100%;background:#000;display:flex;flex-direction:column;color:#fff;font-family:Arial,sans-serif}#p{flex:1;position:relative}iframe{border:none;width:100%;height:100%;position:absolute;inset:0}#b{height:44px;background:#111;border-bottom:1px solid #222;display:flex;align-items:center;padding:0 12px;font-size:14px}#b span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#b button{padding:5px 12px;background:#f00;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-left:8px;font-size:13px}#b button:hover{background:#c00}#o{position:relative;display:flex;align-items:center;margin-left:8px}#o button{margin-left:0}#ob{border-radius:4px 0 0 4px!important}#od{border-radius:0 4px 4px 0!important;padding:5px 8px!important;border-left:1px solid rgba(0,0,0,.35)!important}#om{display:none;position:absolute;right:0;top:34px;min-width:150px;background:#1a1a1a;border:1px solid #333;border-radius:8px;padding:4px;z-index:50}#om.on{display:block}#om div{padding:7px 10px;border-radius:5px;cursor:pointer;font-size:13px;display:flex;gap:8px}#om div:hover{background:#2a2a2a}#om .c{width:12px;color:#4caf50}</style></head><body><div id="b"><span>${safe}</span><div id="o"><button id="ob"></button><button id="od">▾</button><div id="om"></div></div></div><div id="p"><iframe src="${popSrc}" allowfullscreen allow="accelerometer;autoplay;encrypted-media;gyroscope;picture-in-picture"></iframe></div><script>
 var SITES=${JSON.stringify(OPEN_SITES)},KEY='openSite',VID=${JSON.stringify(videoId)};
 function st(){try{if(window.opener&&window.opener.localStorage)return window.opener.localStorage}catch(e){}return window.localStorage}
 function cur(){var k=null;try{k=st().getItem(KEY)}catch(e){}for(var i=0;i<SITES.length;i++)if(SITES[i].key===k)return SITES[i];return SITES[0]}
