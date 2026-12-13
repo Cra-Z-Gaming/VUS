@@ -9,13 +9,13 @@
    "vus:session", which starts the chat under their account username.
    ══════════════════════════════════════════════════════════ */
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyC68APwE4cDJDzW1pleRyCzeLXlgAC642E",
-  authDomain: "vus-dc1.firebaseapp.com",
-  databaseURL: "https://vus-dc1-default-rtdb.firebaseio.com",
-  projectId: "vus-dc1",
-  storageBucket: "vus-dc1.firebasestorage.app",
-  messagingSenderId: "850724927906",
-  appId: "1:850724927906:web:094360a356426f49b21afb"
+  apiKey: "AIzaSyCB078QMFIRbgg7CxgXMMKvT1r9ZBXLtnY",
+  authDomain: "vus-dc.firebaseapp.com",
+  databaseURL: "https://vus-dc-default-rtdb.firebaseio.com",
+  projectId: "vus-dc",
+  storageBucket: "vus-dc.firebasestorage.app",
+  messagingSenderId: "528093886504",
+  appId: "1:528093886504:web:fe52c565cd1262a10e5d1d"
 };
 const FIREBASE_APP_NAME = "vusChat";
 /* DATABASE SPLIT (2026-12): the old vus-chat database was over its limits, so the data is split in two.
@@ -23,13 +23,13 @@ const FIREBASE_APP_NAME = "vusChat";
    C = FIREBASE_CONFIG_C (project vus-chatz): temporary, bulky room data (messages, images, presence, typing, reactions, edits, polls). ChatBackend._dbC
    Its rules file is vus-chatz-rules.json. Moderation data (bans, mutes, command log) stays in B. */
 const FIREBASE_CONFIG_C = {
-  apiKey: "AIzaSyDwjyxJ1SOlO0-qva6SBvX-osSRDifcagI",
-  authDomain: "vus-chatz.firebaseapp.com",
-  databaseURL: "https://vus-chatz-default-rtdb.firebaseio.com",
-  projectId: "vus-chatz",
-  storageBucket: "vus-chatz.firebasestorage.app",
-  messagingSenderId: "1040977663438",
-  appId: "1:1040977663438:web:0e8d635a4ea326a632879f"
+  apiKey: "AIzaSyDSrZkeG_jJoGsdtRePtmo5CjjOE45xGcA",
+  authDomain: "vus-chatzzz.firebaseapp.com",
+  databaseURL: "https://vus-chatzzz-default-rtdb.firebaseio.com",
+  projectId: "vus-chatzzz",
+  storageBucket: "vus-chatzzz.firebasestorage.app",
+  messagingSenderId: "699958380251",
+  appId: "1:699958380251:web:6bfb0e1f5245af0bdeaefe"
 };
 const FIREBASE_APP_NAME_C = "vusChatC";
 
