@@ -9,13 +9,13 @@
    "vus:session", which starts the chat under their account username.
    ══════════════════════════════════════════════════════════ */
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCB078QMFIRbgg7CxgXMMKvT1r9ZBXLtnY",
-  authDomain: "vus-dc.firebaseapp.com",
-  databaseURL: "https://vus-dc-default-rtdb.firebaseio.com",
-  projectId: "vus-dc",
-  storageBucket: "vus-dc.firebasestorage.app",
-  messagingSenderId: "528093886504",
-  appId: "1:528093886504:web:fe52c565cd1262a10e5d1d"
+  apiKey: "AIzaSyC68APwE4cDJDzW1pleRyCzeLXlgAC642E",
+  authDomain: "vus-dc1.firebaseapp.com",
+  databaseURL: "https://vus-dc1-default-rtdb.firebaseio.com",
+  projectId: "vus-dc1",
+  storageBucket: "vus-dc1.firebasestorage.app",
+  messagingSenderId: "850724927906",
+  appId: "1:850724927906:web:094360a356426f49b21afb"
 };
 const FIREBASE_APP_NAME = "vusChat";
 /* DATABASE SPLIT (2026-12): the old vus-chat database was over its limits, so the data is split in two.
