@@ -1,3 +1,7 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <title>YouTube V21</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -328,9 +332,20 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 #customColorPicker::-webkit-color-swatch-wrapper{padding:2px}
 #customColorPicker::-webkit-color-swatch{border-radius:5px;border:none}
 
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vc:focus-visible{outline-offset:-2px}
+.hamb{display:none;font-size:20px;flex-shrink:0}
+.sb-back{display:none;position:fixed;inset:58px 0 0 0;background:rgba(0,0,0,.55);z-index:890}
+.sb-back.on{display:block}
+@media(hover:none){.vacts,.vc .rm-btn{opacity:1}.vc:hover{transform:none;box-shadow:none}.vc:hover .vthumb img{transform:none}}
 @media(max-width:768px){
-    .sidebar{transform:translateX(-100%);transition:transform .3s}.sidebar.mob-open{transform:translateX(0)}
-    .main{margin-left:0}
+    .hamb{display:flex}
+    .header{padding:0 8px;gap:6px}
+    .logo{font-size:0;gap:0}
+    .header-right{gap:0}.header-right .hbtn[onclick^="openShortcuts"]{display:none}
+    .sidebar{transform:translateX(-100%);transition:transform .3s;width:260px;max-width:82vw;box-shadow:none}
+    .sidebar.mob-open{transform:translateX(0);box-shadow:var(--sh)}
+    .main{margin-left:0;padding:14px 12px}
     .vgrid{grid-template-columns:1fr}
     .pg-title{flex-direction:column;align-items:flex-start}
     .mp{width:calc(100vw - 36px)}
@@ -344,6 +359,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 
 <!-- HEADER -->
 <header class="header">
+    <button class="hbtn hamb" id="hamb" onclick="toggleSidebar()" title="Menu and filters" aria-label="Menu and filters" aria-expanded="false">☰</button>
     <div class="logo" onclick="goHome()">
         <div class="logo-icon"></div>
         YouTube Premium
@@ -367,17 +383,18 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 </header>
 
 <!-- SIDEBAR -->
+<div class="sb-back" id="sbBack" onclick="closeSidebar()"></div>
 <aside class="sidebar" id="sidebar">
     <button class="nav-item on" id="navHome" onclick="goHome()"><span>🏠</span><span>Home</span></button>
-    <div class="nav-lbl">Filters</div>
+    <div class="nav-lbl" style="display:flex;align-items:center;gap:6px">Filters<span class="nav-dot" id="filtersDot" style="margin-left:0"></span></div>
     <div id="filterBar">
         <div class="fg" data-g="duration">
             <div class="fh"><span>Duration</span><span class="fa">▼</span></div>
             <div class="fo">
                 <span class="fp on" data-v="">Any length</span>
-                <span class="fp" data-v="short">≤ 4 min</span>
+                <span class="fp" data-v="short">&lt; 4 min</span>
                 <span class="fp" data-v="medium">4–20 min</span>
-                <span class="fp" data-v="long">≥ 20 min</span>
+                <span class="fp" data-v="long">&gt; 20 min</span>
                 <div class="ci"><input type="text" placeholder="Custom minutes e.g. 30" id="custDur"></div>
             </div>
         </div>
@@ -420,7 +437,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
     </div>
     <div class="nav-lbl">Library</div>
     <button class="nav-item" id="navHistory" onclick="nav('history')"><span>📖</span><span>History</span><span class="nav-ct" id="histCt"></span></button>
-    <button class="nav-item" id="navWatch-later" onclick="nav('watch-later')"><span>⏰</span><span>Watch Later</span><span class="nav-dot" id="filtersDot"></span></button>
+    <button class="nav-item" id="navWatch-later" onclick="nav('watch-later')"><span>⏰</span><span>Watch Later</span></button>
     <button class="nav-item" id="navLibrary" onclick="nav('library')"><span>📁</span><span>Library</span><span class="nav-ct" id="libCt"></span></button>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-bottom">
@@ -450,6 +467,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
                     <button class="abtn a-sec" onclick="toggleDropdown('ddExportWL')">📋 Export ▾</button>
                     <div class="dd-menu" id="ddExportWL">
                         <div class="dd-item" onclick="downloadBackupTxt();closeDropdowns()">⬇ Download .txt (Full Backup)</div>
+                        <div class="dd-item" onclick="downloadBackupJson();closeDropdowns()">⬇ Download .json (keeps titles &amp; dates)</div>
                         <div class="dd-item" onclick="showExportLine('WL');closeDropdowns()">📄 Copy 1-line text</div>
                     </div>
                 </div>
@@ -491,8 +509,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
             <textarea id="importOnlyArea" placeholder="Paste exported text (one-liner or full backup), or plain video IDs/URLs — or upload a file below."></textarea>
             <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                 <label class="pbtn pbtn-s" style="cursor:pointer;margin:0" for="uploadFileWL">📁 Upload .txt file</label>
-                <input type="file" id="uploadFileWL" accept=".txt,text/plain" style="display:none" onchange="handleUploadFile(event,'importOnlyArea')">
-                <span id="uploadFileWLName" style="font-size:11px;color:var(--text2)"></span>
+                <input type="file" id="uploadFileWL" accept=".txt,.json,text/plain,application/json" style="display:none" onchange="handleUploadFile(event,'importOnlyArea')">
+                <span id="importOnlyAreaName" style="font-size:11px;color:var(--text2)"></span>
             </div>
             <div class="panel-hint">Accepts any exported text — one-liner or full backup — or plain IDs/URLs (which go straight into Watch Later). Duplicates are skipped.</div>
             <div class="panel-btns">
@@ -512,6 +530,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
                     <button class="abtn a-sec" onclick="toggleDropdown('ddExportLib')">📋 Export ▾</button>
                     <div class="dd-menu" id="ddExportLib">
                         <div class="dd-item" onclick="downloadBackupTxt();closeDropdowns()">⬇ Download .txt (Full Backup)</div>
+                        <div class="dd-item" onclick="downloadBackupJson();closeDropdowns()">⬇ Download .json (keeps titles &amp; dates)</div>
                         <div class="dd-item" onclick="showExportLine('ALL');closeDropdowns()">📄 Copy 1-line text</div>
                     </div>
                 </div>
@@ -556,8 +575,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
             <textarea id="importOnlyAreaLib" placeholder="Paste exported text (one-liner or full backup), or plain video IDs/URLs — or upload a file below."></textarea>
             <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                 <label class="pbtn pbtn-s" style="cursor:pointer;margin:0" for="uploadFileOnlyLib">📁 Upload .txt file</label>
-                <input type="file" id="uploadFileOnlyLib" accept=".txt,text/plain" style="display:none" onchange="handleUploadFile(event,'importOnlyAreaLib')">
-                <span id="uploadFileOnlyLibName" style="font-size:11px;color:var(--text2)"></span>
+                <input type="file" id="uploadFileOnlyLib" accept=".txt,.json,text/plain,application/json" style="display:none" onchange="handleUploadFile(event,'importOnlyAreaLib')">
+                <span id="importOnlyAreaLibName" style="font-size:11px;color:var(--text2)"></span>
             </div>
             <div class="panel-hint">Accepts any exported text — one-liner or full backup — or plain IDs/URLs (which go to Watch Later). Duplicates are skipped.</div>
             <div class="panel-btns">
@@ -627,7 +646,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
             <div class="settings-row" style="border-bottom:none;padding-bottom:16px">
                 <div>
                     <div class="settings-row-label">Access mode</div>
-                    <div class="settings-row-hint">Private uses only your own key(s) — unlimited searches. Public uses a random shared key from the community list — limited to 15 searches a day.</div>
+                    <div class="settings-row-hint">Private uses only your own key(s) — unlimited searches. Public rotates through the shared community key list — limited to <span data-pub-limit>35</span> searches a day.</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                     <div class="mode-toggle" id="accessModeWrap">
@@ -659,11 +678,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
             <!-- PUBLIC: shared key pool -->
             <div id="publicKeySection">
                 <div class="panel-hint" style="margin-bottom:14px">
-                    A random key is picked from a community-contributed list for each search — no setup needed. Capped at <strong>15 searches per day</strong> to keep it fair for everyone, resetting around midnight Pacific. Switch to Private any time for unlimited searches with your own key.
+                    The next key in a community-contributed list is used for each search (rotating, so no single key takes all the traffic) — no setup needed. Capped at <strong><span data-pub-limit>35</span> searches per day</strong> to keep it fair for everyone, resetting around midnight Pacific. Switch to Private any time for unlimited searches with your own key.
                 </div>
                 <div class="public-usage-box">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                        <span id="publicUsageText" style="font-size:13px;font-weight:500">0 / 15 searches used today</span>
+                        <span id="publicUsageText" style="font-size:13px;font-weight:500">0 / 35 searches used today</span>
                         <button class="key-mini-btn" onclick="loadPublicKeys(true).then(updatePublicUsageUI)" title="Refresh key list">🔄</button>
                     </div>
                     <div class="public-usage-track"><div class="public-usage-fill" id="publicUsageBar" style="width:0%"></div></div>
@@ -767,14 +786,18 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 ═══════════════════════════════════════════ */
 const S = {
     SEARCH_COUNT: 50,
-    COOLDOWN: 3,
+    COOLDOWN: 0.5,   // seconds between searches (fractions OK)
     TUTORIAL_URL: 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Tutorials/YT-API-Key/HowTo',
     // Public key list, served from the Firebase Realtime Database (REST)
     PUBLIC_KEYS_URL: 'https://temp-2212-default-rtdb.firebaseio.com/publicKeys.json',
     CONTRIBUTE_URL: 'https://docs.google.com/forms/d/e/1FAIpQLScAo4xewC8FWKY9a8CG5uyCfb0d7UgnmlRG-xuStz5zySLN3g/viewform',
-    PUBLIC_SEARCH_LIMIT: 15,
+    PUBLIC_SEARCH_LIMIT: 35,
+    KEYS_TIMEOUT: 8000,
+    API_TIMEOUT: 15000,     // ms before a YouTube API call is given up
+    CACHE_TTL: 60,          // minutes a saved search result stays usable
+    CACHE_MAX: 25,          // saved searches kept in this browser   // ms to wait for the public key list before giving up (the next call tries again)
     FILTER_LABELS: {
-        duration: { short:'≤ 4 min', medium:'4–20 min', long:'≥ 20 min' },
+        duration: { short:'< 4 min', medium:'4–20 min', long:'> 20 min' },
         sort:     { viewCount:'Most viewed', date:'Newest', rating:'Best rated' },
         live:     { live:'Live now', upcoming:'Upcoming' },
         hd:       { high:'HD only' },
@@ -790,14 +813,6 @@ const S = {
 /* ═══════════════════════════════════════════
    V20 HELPERS (Dynamic Feed & Formatting)
 ═══════════════════════════════════════════ */
-function parseDynDur(iso) {
-    if (!iso) return "0:00";
-    let m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-    let h = parseInt(m[1]||0), min = parseInt(m[2]||0), s = parseInt(m[3]||0);
-    if (h > 0) return `${h}:${String(min).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-    return `${min}:${String(s).padStart(2,'0')}`;
-}
-
 function formatDynNum(n) {
     n = parseInt(n);
     if (n >= 1e9) return (n/1e9).toFixed(1) + 'B';
@@ -806,50 +821,53 @@ function formatDynNum(n) {
     return n.toString();
 }
 
+const HOME_FALLBACK = [
+    { id:'dQw4w9WgXcQ', title:'Rick Astley – Never Gonna Give You Up', channel:'Rick Astley', views:'1.4B views', duration:'3:33' },
+    { id:'9bZkp7q19f0', title:'PSY – GANGNAM STYLE', channel:'officialpsy', views:'4.9B views', duration:'4:13' },
+    { id:'kJQP7kiw5Fk', title:'Luis Fonsi – Despacito ft. Daddy Yankee', channel:'LuisFonsiVEVO', views:'8.2B views', duration:'4:42' },
+    { id:'JGwWNGJdvx8', title:'Ed Sheeran – Shape of You', channel:'Ed Sheeran', views:'5.9B views', duration:'4:24' },
+    { id:'OPf0YbXqDm0', title:'Mark Ronson – Uptown Funk ft. Bruno Mars', channel:'Mark Ronson', views:'4.8B views', duration:'4:00' }
+];
+
+// Fetches the real trending list. Resolves true when S.HOME_VIDEOS was replaced, false when the
+// built-in list stays (no key, no cap left, or the request failed). getWorkingKey() waits for the
+// public key list itself, so this is safe to call at startup.
 async function loadDynamicHome() {
+    if (!S.HOME_VIDEOS.length) S.HOME_VIDEOS = HOME_FALLBACK.slice();
     const key = await getWorkingKey();
-    if (key) {
-        try {
-            const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&chart=mostPopular&regionCode=US&maxResults=24&key=${key.key}`);
-            const data = await res.json();
-            if (data.items && data.items.length > 0) {
-                S.HOME_VIDEOS = data.items.map(v => ({
+    if (!key) return false;
+    try {
+        const data = await ytJson(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&chart=mostPopular&regionCode=US&maxResults=24&key=${key.key}`);
+        if (data.items && data.items.length > 0) {
+            S.HOME_VIDEOS = data.items.map(v => {
+                const sn = v.snippet || {}, vc = v.statistics && v.statistics.viewCount;
+                return {
                     id: v.id,
-                    title: v.snippet.title,
-                    channel: v.snippet.channelTitle,
-                    views: formatDynNum(v.statistics.viewCount) + ' views',
-                    duration: parseDynDur(v.contentDetails.duration)
-                }));
-                return;
-            }
-        } catch (e) { console.error("Dynamic home fetch failed, loading fallback", e); }
-    }
-    
-    // Fallback if no API key or API fails
-    S.HOME_VIDEOS = [
-        { id:'dQw4w9WgXcQ', title:'Rick Astley – Never Gonna Give You Up', channel:'Rick Astley', views:'1.4B views', duration:'3:33' },
-        { id:'9bZkp7q19f0', title:'PSY – GANGNAM STYLE', channel:'officialpsy', views:'4.9B views', duration:'4:13' },
-        { id:'kJQP7kiw5Fk', title:'Luis Fonsi – Despacito ft. Daddy Yankee', channel:'LuisFonsiVEVO', views:'8.2B views', duration:'4:42' },
-        { id:'JGwWNGJdvx8', title:'Ed Sheeran – Shape of You', channel:'Ed Sheeran', views:'5.9B views', duration:'4:24' },
-        { id:'OPf0YbXqDm0', title:'Mark Ronson – Uptown Funk ft. Bruno Mars', channel:'Mark Ronson', views:'4.8B views', duration:'4:00' }
-    ];
+                    title: sn.title || '',
+                    channel: sn.channelTitle || '',
+                    views: (vc != null && vc !== '') ? formatDynNum(vc) + ' views' : '',   // live streams and hidden counts have no view count
+                    duration: fmtDur(v.contentDetails && v.contentDetails.duration)
+                };
+            });
+            return true;
+        }
+    } catch (e) { console.error("Dynamic home fetch failed, keeping the built-in list", e); }
+    return false;
 }
 
 /* ═══════════════════════════════════════════
    V20 FEATURE: INFINITE SCROLL
 ═══════════════════════════════════════════ */
 function handleInfiniteScroll() {
-    if (curPage !== 'home' || !nextPageToken) return;
+    if (curPage !== 'home' || !nextPageToken || loadingMore) return;
+    if (accessMode === 'public') return;   // each page is one of the daily public searches, so in public mode only the button loads more
     const scrollY = window.scrollY || document.documentElement.scrollTop;
     const visible = document.documentElement.clientHeight;
     const pageHeight = document.documentElement.scrollHeight;
-    
+
     if (scrollY + visible > pageHeight - 600) {
         const btn = document.getElementById('lmBtn');
-        if (btn && !btn.disabled) {
-            btn.disabled = true; // prevent spam
-            loadMore();
-        }
+        if (btn && !btn.disabled) loadMore();   // loadMore() locks the button itself, and unlocks it on every exit path
     }
 }
 
@@ -857,51 +875,78 @@ function handleInfiniteScroll() {
    STATE
 ═══════════════════════════════════════════ */
 const cache = {};
+const CACHE_LS = 'searchCache';
+function loadSavedCache() {
+    const saved = lsJSON(CACHE_LS, {}, isObj), now = Date.now();
+    Object.keys(saved).forEach(k => { const e = saved[k]; if (e && e.t && now - e.t < S.CACHE_TTL*60000 && Array.isArray(e.videos)) cache[k] = e; });
+}
+function saveCacheEntry(k, entry) {
+    cache[k] = Object.assign({ t: Date.now() }, entry);
+    try {
+        const keys = Object.keys(cache).sort((a,b) => cache[b].t - cache[a].t).slice(0, S.CACHE_MAX);
+        Object.keys(cache).forEach(x => { if (!keys.includes(x)) delete cache[x]; });
+        const out = {}; keys.forEach(x => out[x] = cache[x]);
+        localStorage.setItem(CACHE_LS, JSON.stringify(out));
+    } catch { try { localStorage.removeItem(CACHE_LS); } catch {} }   // storage full or blocked: the in-memory cache still works
+}
 let hasSearched = false, curQuery = '', filterTimer = null, curPage = 'home';
-let nextPageToken = null, activeChip = '';
-let watched  = JSON.parse(localStorage.getItem('watchedVideos')   || '{}');
-let hist     = JSON.parse(localStorage.getItem('videoHistory')    || '[]');
-let recents  = JSON.parse(localStorage.getItem('recentSearches')  || '[]');
+let nextPageToken = null, activeChip = '', searchSeq = 0;   // searchSeq: bumped on every new search / goHome so late responses from older searches are ignored
+/* Reads a saved value; a missing, corrupt or wrong-shaped value gives the fallback instead of killing the whole page. */
+function lsGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function lsJSON(key, fallback, ok) {
+    try {
+        const v = JSON.parse(localStorage.getItem(key));
+        if (v !== null && v !== undefined && (!ok || ok(v))) return v;
+    } catch {}
+    return fallback;
+}
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+let watched  = lsJSON('watchedVideos',  {}, isObj);
+let hist     = lsJSON('videoHistory',   [], Array.isArray).filter(h => h && h.id);
+let recents  = lsJSON('recentSearches', [], Array.isArray).filter(x => typeof x === 'string');
 const filters = { duration:'', time:'', sort:'', live:'', hd:'' };
+let curSearch = null;      // the search that is on screen: its query, a snapshot of its filters and its publishedAfter time (so "load more" asks for the same thing)
+let loadingMore = false;   // true while a "load more" request is running
 let ctxVideo = null, mpVideoId = null, mpTitle = '', _drag = null;
 
 /* ---- API KEYS ---- */
-let apiKeys = JSON.parse(localStorage.getItem('apiKeys') || '[]');
-let accessMode = localStorage.getItem('accessMode') || 'public';
+let apiKeys = lsJSON('apiKeys', [], Array.isArray).filter(k => k && typeof k.key === 'string');
+let accessMode = lsGet('accessMode') === 'private' ? 'private' : 'public';
 let publicKeys = [];
-let publicKeysLoaded = false, publicKeysLoading = false;
-let publicUsage = JSON.parse(localStorage.getItem('publicUsage') || 'null') || { date:'', count:0 };
+let publicKeysLoaded = false, publicKeysLoading = false, publicKeysPromise = null;
+let publicUsage = lsJSON('publicUsage', null, v => isObj(v) && typeof v.count === 'number') || { date:'', count:0 };
 
 /* ---- PLAYLISTS ---- */
 let playlists = loadPlaylists();
 let curListKey = null;
-let pmtMode = null;
+let pmtMode = null, pmtTarget = null;
 
 function loadPlaylists() {
-    let raw = null;
-    try { raw = JSON.parse(localStorage.getItem('playlists') || 'null'); } catch {}
-    if (raw && raw.WL) return raw;
-    let legacy = [];
-    try { legacy = JSON.parse(localStorage.getItem('watchLater') || '[]'); } catch {}
+    const raw = lsJSON('playlists', null, v => isObj(v) && isObj(v.WL) && Array.isArray(v.WL.videos));
+    if (raw) {
+        Object.keys(raw).forEach(k => { if (!isObj(raw[k]) || !Array.isArray(raw[k].videos)) delete raw[k]; else raw[k].videos = raw[k].videos.filter(v => v && v.id); });
+        return raw;
+    }
+    const legacy = lsJSON('watchLater', [], Array.isArray);
     return { WL: { name:'Watch Later', locked:true, videos:legacy } };
 }
 function savePlaylists() { localStorage.setItem('playlists', JSON.stringify(playlists)); updateBadge(); updateLibCt(); }
-function saveKeys() { localStorage.setItem('apiKeys', JSON.stringify(apiKeys)); }
 
 function allWLVideos() { return playlists.WL ? playlists.WL.videos : []; }
 
 /* ═══════════════════════════════════════════
    INIT
 ═══════════════════════════════════════════ */
-window.onload = async function() {
+window.onload = function() {
     initTheme();
+    document.querySelectorAll('[data-pub-limit]').forEach(el => el.textContent = S.PUBLIC_SEARCH_LIMIT);
     publicSearchesUsedToday();
     updateQuotaBadge();
     loadPublicKeys();
-    
-    // V20: Load real trending videos before rendering
-    await loadDynamicHome();
-    
+
+    // Paint right away with the built-in list so a slow network can never leave a dead page;
+    // the real trending list replaces it as soon as it arrives.
+    S.HOME_VIDEOS = HOME_FALLBACK.slice();
     renderChips();
     renderHome();
     bindSearch();
@@ -915,9 +960,13 @@ window.onload = async function() {
     updateLibCt();
     renderKeyList();
     updateQuotaBadge();
-    
+
     // V20: Attach infinite scroll listener
     window.addEventListener('scroll', handleInfiniteScroll);
+
+    loadDynamicHome()
+        .then(ok => { if (ok && !hasSearched && curPage === 'home') renderHome(); })   // only if the person is still looking at the home feed
+        .catch(() => {});
 };
 
 /* ═══════════════════════════════════════════
@@ -969,11 +1018,27 @@ function shadeColor(hex, percent) {
    NAVIGATION
 ═══════════════════════════════════════════ */
 function goHome() {
+    closeSidebar();
+    searchSeq++;
+    nextPageToken = null; curSearch = null; resetLoadMore();
     document.getElementById('sbox').value = '';
     hasSearched = false; curQuery = ''; activeChip = '';
     renderChips(); _nav('home'); renderHome();
 }
+/* ---- mobile sidebar (under 768px it is a slide-in drawer) ---- */
+function setSidebar(open) {
+    const sb = document.getElementById('sidebar'), bk = document.getElementById('sbBack'), hb = document.getElementById('hamb');
+    if (!sb) return;
+    sb.classList.toggle('mob-open', !!open);
+    if (bk) bk.classList.toggle('on', !!open);
+    if (hb) hb.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function toggleSidebar() { setSidebar(!document.getElementById('sidebar').classList.contains('mob-open')); }
+function closeSidebar() { setSidebar(false); }
+window.addEventListener('resize', () => { if (window.innerWidth > 768) closeSidebar(); });
+
 function nav(pg) {
+    closeSidebar();
     _nav(pg);
     if (pg === 'watch-later') renderWL();
     if (pg === 'history') renderHistory();
@@ -1010,6 +1075,7 @@ function renderChips() {
             if (val === '') { activeChip = ''; renderChips(); goHome(); }
             else { activeChip = val; renderChips(); document.getElementById('sbox').value = val; performSearch(val); }
         };
+        a11yClickable(c); c.setAttribute('aria-pressed', activeChip === val ? 'true' : 'false');
         row.appendChild(c);
     };
     makeChip('✨ All', '');
@@ -1034,42 +1100,47 @@ function renderHome() {
 /* ═══════════════════════════════════════════
    CARD BUILDER (V20: Added Lazy Loading)
 ═══════════════════════════════════════════ */
-function makeCard(id, title, channel, meta, duration, thumb, isPlaylistCard, listKey) {
+function makeCard(id, rawTitle, rawChannel, meta, duration, thumb, isPlaylistCard, listKey) {
+    // Titles and channel names arrive from the API HTML-escaped ("Don&#39;t") and older saved lists
+    // contain them that way too. Decode once into plain text; below, every piece of text goes into
+    // the markup through esc() and every button is wired with a closure, so no title or channel
+    // name can break the markup or a click handler.
+    const title = decodeEntities(rawTitle), channel = decodeEntities(rawChannel);
     const inWL = allWLVideos().some(w => w.id === id);
     const isWatched = !!watched[id];
     const isPlaying = mpVideoId === id;
-    const safeTitle = (title || '').replace(/\\/g,'\\\\').replace(/'/g, "\\'");
-    const safeCh = (channel || '').replace(/\\/g,'\\\\').replace(/'/g, "\\'");
 
     const card = document.createElement('div');
     card.className = 'vc';
     card.dataset.id = id;
-    card.dataset.title = title || '';
-    card.dataset.channel = channel || '';
+    card.dataset.title = title;
+    card.dataset.channel = channel;
     card.dataset.thumb = thumb || '';
 
     if (isPlaylistCard) {
         const key = listKey || curListKey || 'WL';
         const list = playlists[key] ? playlists[key].videos : [];
         const entry = list.find(w => w.id === id);
-        const removeFn = key === 'WL' ? `removeFromWL('${id}',event)` : `removeFromCurrentList('${id}',event)`;
         card.innerHTML = `
             <div class="vthumb">
-                <img src="${thumb}" loading="lazy" alt="">
-                <button class="rm-btn" onclick="${removeFn}" title="Remove from this list">✕</button>
+                <img src="${esc(thumb)}" loading="lazy" alt="">
+                <button class="rm-btn" title="Remove from this list">✕</button>
             </div>
             <div class="vinfo">
-                <div class="vtitle">${title}</div>
+                <div class="vtitle">${esc(title)}</div>
                 <div class="vmeta">
-                    <div><span class="vch" onclick="searchChannel('${safeCh}',event)">${channel || ''}</span></div>
+                    <div><span class="vch">${esc(channel)}</span></div>
                     ${entry ? `<div class="vviews">Added ${new Date(entry.addedAt).toLocaleDateString()}</div>` : ''}
-                    <div style="font-size:10px;color:#555;margin-top:2px;font-family:'DM Mono',monospace">${id}</div>
+                    <div style="font-size:10px;color:#555;margin-top:2px;font-family:'DM Mono',monospace">${esc(id)}</div>
                 </div>
             </div>
             <div class="wl-footer">
-                <div class="wl-check ${isWatched?'done':''}" onclick="toggleWatched('${id}',event)">${isWatched?'✓':''}</div>
+                <div class="wl-check ${isWatched?'done':''}">${isWatched?'✓':''}</div>
                 <span class="wl-check-lbl">${isWatched?'Watched':'Mark as watched'}</span>
             </div>`;
+        card.querySelector('.rm-btn').onclick = e => key === 'WL' ? removeFromWL(id, e) : removeFromCurrentList(id, e);
+        card.querySelector('.vch').onclick = e => searchChannel(channel, e);
+        card.querySelector('.wl-check').onclick = e => toggleWatched(id, e);
         card.onclick = e => {
             if (['rm-btn','wl-check','vch'].some(c => e.target.classList.contains(c))) return;
             playVideo(id, title, thumb);
@@ -1077,23 +1148,28 @@ function makeCard(id, title, channel, meta, duration, thumb, isPlaylistCard, lis
     } else {
         card.innerHTML = `
             <div class="vthumb">
-                <img src="${thumb}" loading="lazy" alt="" id="img-${id}">
-                ${duration ? `<div class="vdur">${duration}</div>` : ''}
+                <img src="${esc(thumb)}" loading="lazy" alt="" id="img-${esc(id)}">
+                ${duration ? `<div class="vdur">${esc(duration)}</div>` : ''}
                 <div class="v-watched-badge ${isWatched?'on':''}">Watched</div>
                 <div class="v-now-playing ${isPlaying?'on':''}"><span style="animation:pulse 1s infinite">●</span> Playing</div>
                 <div class="vacts">
-                    <button class="vbtn ${inWL?'on':''}" onclick="toggleWL('${id}','${safeTitle}','${thumb}',event)" title="${inWL?'Remove from':'Add to'} Watch Later">${inWL?'✓':'⏰'}</button>
-                    <button class="vbtn" onclick="openAddToPlaylist('${id}','${safeTitle}','${thumb}','${safeCh}',event)" title="Add to playlist">➕</button>
-                    <button class="vbtn" onclick="copyLink('${id}',event)" title="Copy link">🔗</button>
+                    <button class="vbtn ${inWL?'on':''}" title="${inWL?'Remove from':'Add to'} Watch Later">${inWL?'✓':'⏰'}</button>
+                    <button class="vbtn" title="Add to playlist">➕</button>
+                    <button class="vbtn" title="Copy link">🔗</button>
                 </div>
             </div>
             <div class="vinfo">
-                <div class="vtitle">${title}</div>
+                <div class="vtitle">${esc(title)}</div>
                 <div class="vmeta">
-                    <div><span class="vch" onclick="searchChannel('${safeCh}',event)">${channel || ''}</span></div>
-                    <div class="vviews">${meta || ''}</div>
+                    <div><span class="vch">${esc(channel)}</span></div>
+                    <div class="vviews">${esc(meta)}</div>
                 </div>
             </div>`;
+        const [bWL, bPL, bLink] = card.querySelectorAll('.vbtn');
+        bWL.onclick   = e => toggleWL(id, title, thumb, e);
+        bPL.onclick   = e => openAddToPlaylist(id, title, thumb, channel, e);
+        bLink.onclick = e => copyLink(id, e);
+        card.querySelector('.vch').onclick = e => searchChannel(channel, e);
         card.onclick = e => {
             if (['vbtn','vch'].some(c => e.target.classList.contains(c))) return;
             playVideo(id, title, thumb);
@@ -1101,6 +1177,11 @@ function makeCard(id, title, channel, meta, duration, thumb, isPlaylistCard, lis
         bindThumbCycle(card, id);
     }
 
+    a11yClickable(card, title);
+    const ch = card.querySelector('.vch'); if (ch) a11yClickable(ch, 'Search channel ' + channel, 'link');
+    const rm = card.querySelector('.rm-btn'); if (rm) rm.setAttribute('aria-label', 'Remove from this list');
+    const wc = card.querySelector('.wl-check'); if (wc) { a11yClickable(wc, 'Watched', 'checkbox'); wc.setAttribute('aria-checked', isWatched ? 'true' : 'false'); }
+    card.querySelectorAll('.vbtn').forEach(b => b.setAttribute('aria-label', b.title));
     card.addEventListener('contextmenu', e => { e.preventDefault(); showCtx(e, {id, title, channel, thumb}); });
     return card;
 }
@@ -1113,10 +1194,19 @@ function bindThumbCycle(card, id) {
     const frames = [0,1,2,3].map(n => `https://i.ytimg.com/vi/${id}/${n}.jpg`);
     const img = card.querySelector('img');
     const orig = img.src;
+    // a thumbnail that fails to load falls back once to the standard YouTube image, then hides
+    img.addEventListener('error', () => {
+        if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`; }
+        else img.style.visibility = 'hidden';
+    });
+    if (window.matchMedia && matchMedia('(hover: none)').matches) return;   // no hover on touch screens: don't load the extra frames
     card.addEventListener('mouseenter', () => {
         hoverTimer = setTimeout(() => {
             frame = 0;
-            cycleTimer = setInterval(() => { frame = (frame+1)%frames.length; img.src = frames[frame]; }, 700);
+            cycleTimer = setInterval(() => {
+                if (!card.isConnected) { clearInterval(cycleTimer); return; }   // the card was removed while hovered
+                frame = (frame+1)%frames.length; img.src = frames[frame];
+            }, 700);
         }, 900);
     });
     card.addEventListener('mouseleave', () => {
@@ -1147,20 +1237,28 @@ function recordPublicSearch() {
     savePublicUsage();
 }
 
-async function loadPublicKeys(force) {
-    if (publicKeysLoaded && !force) return publicKeys;
-    if (publicKeysLoading) return publicKeys;
+// One request at a time. Everyone who asks while it is running (startup trending, a search, Settings)
+// waits for that same request instead of seeing an empty list. A failed or timed-out load leaves
+// publicKeysLoaded false, so the next call simply tries again; a failed refresh keeps the old list.
+function loadPublicKeys(force) {
+    if (force) badPublicKeys.clear();   // manual refresh = forget this session's failed-key marks
+    if (publicKeysLoaded && !force) return Promise.resolve(publicKeys);
+    if (publicKeysPromise) return publicKeysPromise;
     publicKeysLoading = true;
-    publicKeys = [];
-    publicKeysLoaded = false;
-    try {
-        const res = await fetch(S.PUBLIC_KEYS_URL, { cache: 'no-store' });
-        if (!res.ok) throw new Error('fetch failed: ' + res.status);
-        const list = parseKeyList(await res.text());
-        if (list.length) { publicKeys = list; publicKeysLoaded = true; }
-    } catch (e) { /* leave the list empty */ }
-    publicKeysLoading = false;
-    return publicKeys;
+    publicKeysPromise = (async () => {
+        await null;   // makes sure publicKeysPromise is assigned before the finally block below can run
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), S.KEYS_TIMEOUT);
+        try {
+            const res = await fetch(S.PUBLIC_KEYS_URL, { cache: 'no-store', signal: ctl.signal });
+            if (!res.ok) throw new Error('fetch failed: ' + res.status);
+            const list = parseKeyList(await res.text());
+            if (list.length) { publicKeys = list; publicKeysLoaded = true; }
+        } catch (e) { /* keep whatever list we already have */ }
+        finally { clearTimeout(timer); publicKeysLoading = false; publicKeysPromise = null; }
+        return publicKeys;
+    })();
+    return publicKeysPromise;
 }
 
 // Accepts plain text (one key per line), a JSON array, a JSON object of keys, or a JSON string with newlines.
@@ -1190,6 +1288,46 @@ function parseKeyList(text) {
 
 function isKeyPublic(keyStr) { return publicKeys.includes(keyStr); }
 
+/* Public key rotation: every time a public key is needed, take the NEXT one in the list so no single
+   key gets hammered. The cursor is saved, so rotation continues across reloads/tabs; the very first
+   start is random so different visitors don't all begin on key #1. Keys that fail for key-related
+   reasons (quota, invalid, blocked) are skipped for the rest of the Pacific day (in memory only —
+   a reload or the 🔄 button in Settings clears it). */
+const PUBLIC_CURSOR_KEY = 'publicKeyCursor';
+const badPublicKeys = new Map();   // key -> Pacific date stamp when it failed
+
+/* One place for YouTube API calls: a timeout, JSON parsing, and a rejected promise on network failure.
+   An API-level error comes back as {error:{…}} in the result, as before; classify it with isKeyFault(). */
+async function ytJson(url, ms = S.API_TIMEOUT) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    try { return await (await fetch(url, { signal: ctl.signal })).json(); }
+    finally { clearTimeout(t); }
+}
+
+function isKeyFault(err) {
+    if (!err) return false;
+    const reasons = (err.errors || []).map(e => e.reason);
+    const keyReasons = ['quotaExceeded','dailyLimitExceeded','rateLimitExceeded','keyInvalid','keyExpired','accessNotConfigured','ipRefererBlocked','forbidden'];
+    return reasons.some(r => keyReasons.includes(r)) || err.code === 403 || err.code === 429 || /api key/i.test(err.message || '');
+}
+
+function nextPublicKey() {
+    const list = publicKeys;
+    if (!list.length) return null;
+    let cur = NaN;
+    try { cur = parseInt(localStorage.getItem(PUBLIC_CURSOR_KEY), 10); } catch {}
+    if (!Number.isFinite(cur) || cur < 0) cur = Math.floor(Math.random() * list.length);
+    const today = pacificDateStamp();
+    for (let i = 0; i < list.length; i++) {
+        cur = (cur + 1) % list.length;
+        if (badPublicKeys.get(list[cur]) !== today) {
+            try { localStorage.setItem(PUBLIC_CURSOR_KEY, String(cur)); } catch {}
+            return list[cur];
+        }
+    }
+    return null;
+}
+
 async function getWorkingKey() {
     if (accessMode === 'private') {
         const usable = apiKeys.filter(k => k.status !== 'bad' && !isKeyPublic(k.key));
@@ -1199,15 +1337,20 @@ async function getWorkingKey() {
     if (publicSearchesRemaining() <= 0) return null;
     const list = await loadPublicKeys();
     if (!list.length) return null;
-    const key = list[Math.floor(Math.random() * list.length)];
+    const key = nextPublicKey();
+    if (!key) return null;   // every key in the pool has failed today
     return { key, source:'public' };
 }
 
-function markKeyBad(keyRef) {
+function markKeyBad(keyRef, err) {
     if (!keyRef) return;
+    if (keyRef.source === 'public') {
+        if (isKeyFault(err)) badPublicKeys.set(keyRef.key, pacificDateStamp());
+        return;
+    }
     if (keyRef.source === 'personal') {
         const k = apiKeys.find(k => k.key === keyRef.key);
-        if (k) { k.status = 'bad'; saveKeys(); renderKeyList(); }
+        if (k && (!err || isKeyFault(err))) { k.status = 'bad'; saveKeys(); renderKeyList(); }   // a 400 (bad request) says nothing about the key
     }
 }
 function markKeyOk(keyRef) {
@@ -1242,7 +1385,7 @@ async function addKey() {
     renderKeyList();
     await loadPublicKeys();
     if (isKeyPublic(val)) {
-        showToast('Key added — but this matches a public pool key, so it\'s still limited to 15/day', 'err');
+        showToast(`Key added — but this matches a public pool key, so it's still limited to ${S.PUBLIC_SEARCH_LIMIT}/day`, 'err');
     } else {
         showToast('Key added ✓', 'ok');
     }
@@ -1278,13 +1421,15 @@ function renderKeyList() {
                 const publicMatch = isKeyPublic(k.key);
                 row.innerHTML = `
                     <div class="key-dot ${k.status==='ok'?'ok':k.status==='bad'?'bad':k.status==='checking'?'checking':''}"></div>
-                    <div class="key-name">${k.name}</div>
-                    <div class="key-val">${masked}</div>
+                    <div class="key-name">${esc(k.name)}</div>
+                    <div class="key-val">${esc(masked)}</div>
                     ${publicMatch ? '<span class="key-active-badge" style="background:rgba(224,167,42,.15);color:#e0a72a;border-color:#e0a72a">MATCHES PUBLIC POOL</span>' : ''}
                     ${k.id===firstUsableId && accessMode==='private' && !publicMatch ? '<span class="key-active-badge">ACTIVE</span>' : ''}
-                    <button class="key-mini-btn" onclick="checkOneKey('${k.id}')" title="Check this key">🔄</button>
-                    <button class="key-mini-btn red" onclick="removeKey('${k.id}')" title="Delete">✕</button>
+                    <button class="key-mini-btn" data-act="check" title="Check this key">🔄</button>
+                    <button class="key-mini-btn red" data-act="del" title="Delete">✕</button>
                 `;
+                row.querySelector('[data-act="check"]').onclick = () => checkOneKey(k.id);
+                row.querySelector('[data-act="del"]').onclick = () => removeKey(k.id);
                 wrap.appendChild(row);
             });
         }
@@ -1366,13 +1511,15 @@ function mdToHtml(md) {
            .replace(/^### (.*)$/gm,'<h3>$1</h3>')
            .replace(/^## (.*)$/gm,'<h2>$1</h2>')
            .replace(/^# (.*)$/gm,'<h1>$1</h1>');
-    md = md.replace(/!\[([^\]]*)\]\(([^)]+)\)/g,'<img alt="$1" src="$2">');
-    md = md.replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+    const safeUrl = u => /^https?:\/\//i.test(u.trim()) ? u.trim().replace(/"/g,'&quot;') : '#';
+    md = md.replace(/^\s*[-*] (.*)$/gm,'\u0001$1\u0001').replace(/^\s*\d+\.\s(.*)$/gm,'\u0002$1\u0002');   // list items, marked before the italic rule can eat their "*"
+    md = md.replace(/!\[([^\]]*)\]\(([^)]+)\)/g,(m,a,u)=>`<img alt="${a.replace(/"/g,'&quot;')}" src="${safeUrl(u)}">`);
+    md = md.replace(/\[([^\]]+)\]\(([^)]+)\)/g,(m,t,u)=>`<a href="${safeUrl(u)}" target="_blank" rel="noopener">${t}</a>`);
     md = md.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>');
     md = md.replace(/`([^`]+)`/g,'<code>$1</code>');
-    md = md.replace(/^\s*[-*] (.*)$/gm,'<li>$1</li>');
-    md = md.replace(/^\s*\d+\.\s(.*)$/gm,'<li>$1</li>');
+    md = md.replace(/\u0001(.*)\u0001/g,'<li>$1</li>').replace(/\u0002(.*)\u0002/g,'<li class="ol">$1</li>');
     md = md.replace(/(<li>[\s\S]*?<\/li>\n?)+/g, m => `<ul>${m}</ul>`);
+    md = md.replace(/(<li class="ol">[\s\S]*?<\/li>\n?)+/g, m => `<ol>${m.replace(/ class="ol"/g,'')}</ol>`);
     md = md.split(/\n{2,}/).map(block => {
         const t = block.trim();
         if (!t) return '';
@@ -1409,10 +1556,21 @@ async function openTutorial() {
 /* ═══════════════════════════════════════════
    SEARCH
 ═══════════════════════════════════════════ */
+/* Makes a clickable div/span reachable with Tab and usable with Enter / Space. */
+function a11yClickable(el, label, role = 'button') {
+    el.setAttribute('role', role); el.tabIndex = 0;
+    if (label) el.setAttribute('aria-label', label);
+    el.addEventListener('keydown', e => {
+        if (e.target !== el || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault(); el.click();
+    });
+}
+
 function bindSearch() {
+    loadSavedCache();
     const box = document.getElementById('sbox');
     const sug = document.getElementById('sugBox');
-    box.addEventListener('keypress', e => { if (e.key==='Enter') { sug.classList.remove('on'); performSearch(); } });
+    box.addEventListener('keydown', e => { if (e.key==='Enter' && !e.isComposing && e.keyCode !== 229) { sug.classList.remove('on'); performSearch(); } });
     box.addEventListener('input', () => {
         const v = box.value.trim();
         if (!v) { if (recents.length) renderSuggestions(); else sug.classList.remove('on'); return; }
@@ -1431,8 +1589,9 @@ function renderSuggestions(list) {
     items.forEach(s => {
         const d = document.createElement('div');
         d.className = 'sug-item';
-        d.innerHTML = `<span style="font-size:11px">🕐</span><span style="flex:1">${s}</span><span class="sug-rm">✕</span>`;
+        d.innerHTML = `<span style="font-size:11px">🕐</span><span style="flex:1">${esc(s)}</span><span class="sug-rm">✕</span>`;
         d.querySelector('.sug-rm').onclick = e => { e.stopPropagation(); removeRecent(s); };
+        a11yClickable(d, 'Search ' + s);
         d.onclick = () => { document.getElementById('sbox').value = s; sug.classList.remove('on'); performSearch(s); };
         sug.appendChild(d);
     });
@@ -1455,37 +1614,42 @@ async function performSearch(forceQ) {
     if (!q) { goHome(); return; }
     const btn = document.getElementById('sbtn');
     if (btn.disabled) return;
-
-    if (accessMode === 'public' && publicSearchesRemaining() <= 0) { showPublicLimitState(q); return; }
-
-    const key = await getWorkingKey();
-    if (!key) { showNoKeyState(q); return; }
+    const seq = ++searchSeq;
+    resetLoadMore();   // a new search owns the button; any older "load more" is stale by now
 
     const cacheKey = q.toLowerCase() + '|' + JSON.stringify(filters);
+    if (!cache[cacheKey]) {
+        if (accessMode === 'public' && publicSearchesRemaining() <= 0) { showPublicLimitState(q); return; }
+        var key = await getWorkingKey();   // a cached search needs no key, costs no quota and does not advance the rotation
+        if (seq !== searchSeq) return;   // a newer search started while waiting for the key
+        if (!key) { showNoKeyState(q); return; }
+    }
     if (cache[cacheKey]) {
         const c = cache[cacheKey];
+        curSearch = c.ctx || makeSearchCtx(q);
         hasSearched = true; curQuery = q;
         _nav('home'); saveRecent(q);
-        document.getElementById('homeTitle').innerHTML = `Results for "<em>${q}</em>" <span class="res-count">${c.total?'~'+Number(c.total).toLocaleString()+' results':''}</span>`;
+        document.getElementById('homeTitle').innerHTML = `Results for "<em>${esc(q)}</em>" <span class="res-count">${c.total?'~'+Number(c.total).toLocaleString()+' results':''}</span>`;
         updateFTags(); _renderCards(c.videos, c.detailMap, false);
         nextPageToken = c.nextPageToken || null;
         document.getElementById('lmWrap').style.display = nextPageToken ? 'block' : 'none';
         showToast('Showing cached results ⚡'); return;
     }
 
+    const ctx = makeSearchCtx(q); curSearch = ctx;
     startCooldown(); hasSearched = true; curQuery = q;
     _nav('home'); saveRecent(q);
-    document.getElementById('homeTitle').innerHTML = `Results for "<em>${q}</em>"`;
+    document.getElementById('homeTitle').innerHTML = `Results for "<em>${esc(q)}</em>"`;
     updateFTags(); showSkel('homeGrid');
     document.getElementById('lmWrap').style.display = 'none';
-    doSearch(q, cacheKey, key, 0);
+    doSearch(q, cacheKey, key, 0, seq, ctx);
 }
 
 function showNoKeyState(q) {
     const grid = document.getElementById('homeGrid');
     hasSearched = true; curQuery = q;
     _nav('home');
-    document.getElementById('homeTitle').innerHTML = `Results for "<em>${q}</em>"`;
+    document.getElementById('homeTitle').innerHTML = `Results for "<em>${esc(q)}</em>"`;
     document.getElementById('lmWrap').style.display = 'none';
     if (accessMode === 'public') {
         grid.innerHTML = `<div class="nores-hint"><h3>Couldn't reach the public key pool</h3><p>The shared key list didn't load, or every key in it is failing right now. Try again in a bit, or add your own key for guaranteed access.</p><button class="ebtn" onclick="nav('settings')">Open Settings</button></div>`;
@@ -1498,43 +1662,68 @@ function showPublicLimitState(q) {
     const grid = document.getElementById('homeGrid');
     hasSearched = true; curQuery = q;
     _nav('home');
-    document.getElementById('homeTitle').innerHTML = `Results for "<em>${q}</em>"`;
+    document.getElementById('homeTitle').innerHTML = `Results for "<em>${esc(q)}</em>"`;
     document.getElementById('lmWrap').style.display = 'none';
     grid.innerHTML = `<div class="nores-hint"><h3>Daily public search limit reached</h3><p>Public mode is capped at ${S.PUBLIC_SEARCH_LIMIT} searches a day to keep it fair for everyone. It resets around midnight Pacific — or add your own key in Settings for unlimited searches.</p><button class="ebtn" onclick="nav('settings')">Open Settings → Add a Key</button></div>`;
 }
 
 function startCooldown() {
     const btn = document.getElementById('sbtn');
-    let s = S.COOLDOWN; btn.disabled = true; btn.textContent = s+'s';
-    const iv = setInterval(() => { s--; if(s<=0){clearInterval(iv);btn.disabled=false;btn.textContent='🔍';}else btn.textContent=s+'s'; }, 1000);
+    btn.disabled = true;
+    clearTimeout(startCooldown._t);
+    startCooldown._t = setTimeout(() => { btn.disabled = false; btn.textContent = '🔍'; }, Math.round(S.COOLDOWN * 1000));
 }
 
-function doSearch(q, cacheKey, keyRef, retryCount) {
-    let url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=${S.SEARCH_COUNT}&q=${encodeURIComponent(q)}&key=${keyRef.key}`;
-    if (filters.duration) url += `&videoDuration=${filters.duration}`;
-    if (filters.sort)     url += `&order=${filters.sort}`;
-    if (filters.live)     url += `&eventType=${filters.live}`;
-    if (filters.hd)       url += `&videoDefinition=${filters.hd}`;
-    if (filters.time)     url += `&publishedAfter=${new Date(Date.now()-Number(filters.time)*3600000).toISOString()}`;
-    fetch(url).then(r=>r.json()).then(async d => {
+// A search = its query + a snapshot of the filters at that moment + a fixed "published after" time.
+// Page 2, 3, ... of that search are requested with exactly the same snapshot, even if the filters
+// have been clicked since, because a page token only fits the request that produced it.
+function makeSearchCtx(q) {
+    const f = { ...filters };
+    return { q, f, after: f.time ? new Date(Date.now() - Number(f.time) * 3600000).toISOString() : '' };
+}
+
+function buildSearchUrl(ctx, key, pageToken) {
+    const f = ctx.f;
+    let url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=${S.SEARCH_COUNT}&q=${encodeURIComponent(ctx.q)}&key=${key}`;
+    if (f.duration) url += `&videoDuration=${f.duration}`;
+    if (f.sort)     url += `&order=${f.sort}`;
+    if (f.live)     url += `&eventType=${f.live}`;
+    if (f.hd)       url += `&videoDefinition=${f.hd}`;
+    if (ctx.after)  url += `&publishedAfter=${ctx.after}`;
+    if (pageToken)  url += `&pageToken=${encodeURIComponent(pageToken)}`;
+    return url;
+}
+
+function buildDetailMap(items) {
+    const map = {};
+    (items || []).forEach(v => {
+        map[v.id] = { duration: fmtDur(v.contentDetails && v.contentDetails.duration), views: parseInt((v.statistics && v.statistics.viewCount) || 0) };
+    });
+    return map;
+}
+
+function doSearch(q, cacheKey, keyRef, retryCount, seq = searchSeq, ctx = curSearch || makeSearchCtx(q)) {
+    ytJson(buildSearchUrl(ctx, keyRef.key)).then(async d => {
         if (d.error) {
-            markKeyBad(keyRef);
+            markKeyBad(keyRef, d.error);
+            if (seq !== searchSeq) return;
             if ((retryCount||0) < 3) {
                 const nextKey = await getWorkingKey();
-                if (nextKey) { showToast('That key failed — trying another…', 'err'); doSearch(q, cacheKey, nextKey, (retryCount||0)+1); return; }
+                if (nextKey && seq === searchSeq) { showToast('That key failed — trying another…', 'err'); doSearch(q, cacheKey, nextKey, (retryCount||0)+1, seq, ctx); return; }
             }
-            showNoWorkingKeyState(q);
+            if (seq === searchSeq) showNoWorkingKeyState(q);
             return;
         }
-        markKeyOk(keyRef);
+        markKeyOk(keyRef);               // the request happened, so it counts even if the user has moved on
+        if (seq !== searchSeq) return;   // stale: a newer search / Home click replaced this one
         if (!d.items || !d.items.length) { showZeroResults(q); return; }
         nextPageToken = d.nextPageToken || null;
-        fetchDetails(d.items, cacheKey, d.pageInfo?.totalResults, nextPageToken, keyRef);
-    }).catch(() => showErr('homeGrid'));
+        fetchDetails(d.items, cacheKey, d.pageInfo?.totalResults, nextPageToken, keyRef, seq, ctx);
+    }).catch(() => { if (seq === searchSeq) showErr('homeGrid'); });
 }
 
 function showZeroResults(q) {
-    document.getElementById('homeTitle').innerHTML = `Results for "<em>${q}</em>"`;
+    document.getElementById('homeTitle').innerHTML = `Results for "<em>${esc(q)}</em>"`;
     document.getElementById('homeGrid').innerHTML = `<div class="nores-hint"><h3>No videos found</h3><p>Try a different search term.</p></div>`;
     document.getElementById('lmWrap').style.display = 'none';
 }
@@ -1544,57 +1733,84 @@ function showNoWorkingKeyState(q) {
     document.getElementById('lmWrap').style.display = 'none';
 }
 
-function fetchDetails(videos, cacheKey, total, npToken, keyRef) {
-    const ids = videos.map(v => v.id.videoId).filter(Boolean).join(',');
-    if (!ids) return;
-    fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${ids}&key=${keyRef.key}`)
-        .then(r => r.json()).then(d => {
-            const map = {};
-            (d.items||[]).forEach(v => { map[v.id] = { duration:fmtDur(v.contentDetails.duration), views:parseInt(v.statistics.viewCount||0) }; });
-            if (cacheKey) cache[cacheKey] = {videos, detailMap:map, total, nextPageToken:npToken};
-            document.getElementById('homeTitle').innerHTML = `Results for "<em>${curQuery}</em>" <span class="res-count">${total?'~'+Number(total).toLocaleString()+' results':''}</span>`;
-            _renderCards(videos, map, false);
-            document.getElementById('lmWrap').style.display = npToken ? 'block' : 'none';
-        });
+function fetchDetails(videos, cacheKey, total, npToken, keyRef, seq = searchSeq, ctx = curSearch) {
+    const ids = videos.map(v => v.id && v.id.videoId).filter(Boolean).join(',');
+    if (!ids) { if (seq === searchSeq) showZeroResults(curQuery); return; }
+    const paint = (map, cacheIt) => {
+        if (cacheIt && cacheKey) saveCacheEntry(cacheKey, {videos, detailMap:map, total, nextPageToken:npToken, ctx});
+        if (seq !== searchSeq) return;   // cached above, but don't paint over a newer search
+        document.getElementById('homeTitle').innerHTML = `Results for "<em>${esc(curQuery)}</em>" <span class="res-count">${total?'~'+Number(total).toLocaleString()+' results':''}</span>`;
+        _renderCards(videos, map, false);
+        document.getElementById('lmWrap').style.display = npToken ? 'block' : 'none';
+    };
+    ytJson(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${ids}&key=${keyRef.key}`)
+        .then(d => paint(buildDetailMap(d.items), !!d.items))   // a failed details call is shown without durations but not cached
+        .catch(() => paint({}, false));
 }
 
+function resetLoadMore() {
+    loadingMore = false;
+    const b = document.getElementById('lmBtn');
+    if (b) { b.disabled = false; b.textContent = 'Load more videos'; }
+}
+
+// Next page of the search that is on screen. The button is locked for as long as a request runs and
+// unlocked on every way out. Nothing already on screen is ever wiped: problems show up as a toast.
 async function loadMore() {
-    if (!nextPageToken || !curQuery) return;
-    if (accessMode === 'public' && publicSearchesRemaining() <= 0) { showPublicLimitState(curQuery); return; }
-    const keyRef = await getWorkingKey();
-    if (!keyRef) { showNoWorkingKeyState(curQuery); return; }
+    if (loadingMore || !nextPageToken || !curQuery || !curSearch) return;
+    const seq = searchSeq, ctx = curSearch, token = nextPageToken;
     const btn = document.getElementById('lmBtn');
-    btn.disabled = true; btn.textContent = 'Loading…';
-    let url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=${S.SEARCH_COUNT}&q=${encodeURIComponent(curQuery)}&pageToken=${nextPageToken}&key=${keyRef.key}`;
-    if (filters.sort) url += `&order=${filters.sort}`;
-    fetch(url).then(r=>r.json()).then(d => {
+    loadingMore = true; btn.disabled = true; btn.textContent = 'Loading…';
+    // finish() only touches the button while this search is still the current one
+    const finish = lockText => {
+        if (seq !== searchSeq) return;
+        loadingMore = false;
+        btn.disabled = !!lockText;
+        btn.textContent = lockText || 'Load more videos';
+    };
+    try {
+        if (accessMode === 'public' && publicSearchesRemaining() <= 0) {
+            showToast('Daily public search limit reached — add your own key in Settings for unlimited searches', 'err');
+            finish(`Daily public limit reached (${S.PUBLIC_SEARCH_LIMIT})`);
+            return;
+        }
+        const keyRef = await getWorkingKey();
+        if (seq !== searchSeq) return;
+        if (!keyRef) { showToast('No working key right now — try again in a moment', 'err'); finish(); return; }
+        const d = await ytJson(buildSearchUrl(ctx, keyRef.key, token));
         if (d.error || !d.items) {
-            markKeyBad(keyRef);
-            btn.disabled=false; btn.textContent='Load more videos';
-            showToast('That key failed — try again to use another key','err');
+            markKeyBad(keyRef, d.error);
+            if (seq === searchSeq) showToast('That key failed — try again to use another key', 'err');
+            finish();
             return;
         }
         markKeyOk(keyRef);
+        if (seq !== searchSeq) return;   // user started a new search meanwhile
         nextPageToken = d.nextPageToken || null;
-        const ids = d.items.map(v=>v.id.videoId).filter(Boolean).join(',');
-        fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${ids}&key=${keyRef.key}`)
-            .then(r=>r.json()).then(dd => {
-                const map = {};
-                (dd.items||[]).forEach(v => { map[v.id]={duration:fmtDur(v.contentDetails.duration),views:parseInt(v.statistics.viewCount||0)}; });
-                _renderCards(d.items, map, true);
-                btn.disabled=false; btn.textContent='Load more videos';
-                document.getElementById('lmWrap').style.display = nextPageToken ? 'block' : 'none';
-            });
-    });
+        const ids = d.items.map(v => v.id && v.id.videoId).filter(Boolean).join(',');
+        let map = {};
+        if (ids) {
+            try { map = buildDetailMap((await ytJson(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${ids}&key=${keyRef.key}`)).items); } catch (e) { /* show the cards without durations */ }
+        }
+        if (seq !== searchSeq) return;
+        _renderCards(d.items, map, true);
+        document.getElementById('lmWrap').style.display = nextPageToken ? 'block' : 'none';
+        finish();
+    } catch (e) {
+        if (seq === searchSeq) showToast('Could not load more — check your connection and try again', 'err');
+        finish();
+    }
 }
 
 function _renderCards(videos, map, append) {
     const grid = document.getElementById('homeGrid');
     if (!append) grid.innerHTML = '';
     videos.forEach(v => {
-        const id = v.id.videoId;
+        const id = v.id && v.id.videoId;
+        if (!id) return;
         const info = map[id] || {duration:'?', views:0};
-        const thumb = v.snippet.thumbnails.medium.url;
+        const th = (v.snippet && v.snippet.thumbnails) || {};
+        const thumb = (th.medium || th.high || th.default || {}).url || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
         grid.appendChild(makeCard(id, v.snippet.title, v.snippet.channelTitle, Number(info.views).toLocaleString()+' views', info.duration, thumb, false));
     });
 }
@@ -1604,6 +1820,7 @@ function _renderCards(videos, map, append) {
 ═══════════════════════════════════════════ */
 function bindFilters() {
     document.querySelectorAll('.fh').forEach(h => {
+        a11yClickable(h);
         h.addEventListener('click', () => {
             const g = h.parentElement, isOpen = g.classList.contains('open');
             document.querySelectorAll('.fg').forEach(fg => fg.classList.remove('open'));
@@ -1611,6 +1828,7 @@ function bindFilters() {
         });
     });
     document.querySelectorAll('.fp').forEach(pill => {
+        a11yClickable(pill);
         pill.addEventListener('click', function() {
             const gEl = this.closest('.fg'), g = gEl.dataset.g;
             gEl.querySelectorAll('.fp').forEach(p => p.classList.remove('on'));
@@ -1633,7 +1851,7 @@ function bindCustomInputs() {
     document.getElementById('custDur').addEventListener('change', function() {
         const v = parseInt(this.value);
         if (!isNaN(v) && v>0) {
-            filters.duration = v<=4?'short':v>=20?'long':'medium';
+            filters.duration = v<4?'short':v>20?'long':'medium';   // YouTube: short = under 4 min, long = over 20 min
             document.querySelectorAll('.fg[data-g="duration"] .fp').forEach(p => p.classList.remove('on'));
             updateFTags(); updateFilterDot();
             if (hasSearched && curQuery) performSearch(curQuery);
@@ -1642,7 +1860,9 @@ function bindCustomInputs() {
     document.getElementById('custDate').addEventListener('change', function() {
         if (!this.value) return;
         const [y,m,d] = this.value.split('-').map(Number);
-        filters.time = Math.floor((Date.now()-new Date(y,m-1,d).getTime())/3600000);
+        const hrs = Math.ceil((Date.now()-new Date(y,m-1,d).getTime())/3600000);
+        if (!(hrs > 0)) { showToast('Pick today or an earlier date','err'); this.value = ''; return; }
+        filters.time = hrs;   // today gives a few hours (never 0, which would mean "no filter")
         document.querySelectorAll('.fg[data-g="time"] .fp').forEach(p => p.classList.remove('on'));
         updateFTags(); updateFilterDot();
         if (hasSearched && curQuery) performSearch(curQuery);
@@ -1863,7 +2083,8 @@ function renderLibTabs(plKeys) {
         const pl = playlists[key];
         const tab = document.createElement('div');
         tab.className = 'pl-tab' + (key===curListKey ? ' on' : '');
-        tab.innerHTML = `<span>📁 ${pl.name}</span><span class="plct">${pl.videos.length}</span><span class="pl-dots" onclick="openPlMenu(event,'${key}')">⋮</span>`;
+        tab.innerHTML = `<span>📁 ${esc(pl.name)}</span><span class="plct">${pl.videos.length}</span><span class="pl-dots">⋮</span>`;
+        tab.querySelector('.pl-dots').onclick = (e) => openPlMenu(e, key);
         tab.onclick = (e) => { if (e.target.classList.contains('pl-dots')) return; curListKey = key; renderLibrary(); };
         wrap.appendChild(tab);
     });
@@ -1961,14 +2182,15 @@ function openAddToPlaylist(id, title, thumb, channel, e) {
     atpVideo = { id, title, thumbnail: thumb, channel };
     const menu = document.getElementById('atpMenu');
     const keys = Object.keys(playlists);
-    menu.innerHTML = keys.map(key => {
+    menu.innerHTML = keys.map((key, i) => {
         const pl = playlists[key];
         const checked = isInPlaylist(key, id);
-        return `<div class="atp-item" onclick="atpToggle('${key}')"><span class="atp-check ${checked?'on':''}">${checked?'✓':''}</span>${pl.locked?'⏰':'📁'} ${pl.name}</div>`;
+        return `<div class="atp-item" data-i="${i}"><span class="atp-check ${checked?'on':''}">${checked?'✓':''}</span>${pl.locked?'⏰':'📁'} ${esc(pl.name)}</div>`;
     }).join('') + `<div class="atp-sep"></div><div class="atp-new-row">
         <input type="text" id="atpNewName" placeholder="New playlist name">
         <button onclick="atpCreateAndAdd()">Add</button>
     </div>`;
+    menu.querySelectorAll('.atp-item').forEach(el => { el.onclick = () => atpToggle(keys[+el.dataset.i]); });
     const r = e.target.getBoundingClientRect();
     let left = r.left, top = r.bottom+4;
     if (left + 190 > window.innerWidth) left = window.innerWidth - 200;
@@ -2009,8 +2231,10 @@ function refreshCardWLButtons(id) {
 }
 
 document.addEventListener('click', e => {
-    if (!e.target.closest('#atpMenu') && !e.target.closest('.vbtn')) closeAtpMenu();
-    if (!e.target.closest('#plMenu') && !e.target.closest('.pl-dots')) closePlMenu();
+    const path = e.composedPath ? e.composedPath() : [];
+    const inside = sel => e.target.closest(sel) || path.some(n => n.matches && n.matches(sel));   // the clicked row may already have been re-rendered away
+    if (!inside('#atpMenu') && !inside('.vbtn')) closeAtpMenu();
+    if (!inside('#plMenu') && !inside('.pl-dots')) closePlMenu();
 });
 
 /* ═══════════════════════════════════════════
@@ -2103,12 +2327,14 @@ function extractVideoId(str) {
     if (/^[A-Za-z0-9_-]{11}$/.test(str)) return str; return null;
 }
 
+const isVid = id => /^[A-Za-z0-9_-]{11}$/.test(id);
+
 function parsePlaylistBlocks(raw) {
     const blockRe = /(WL|PL)\s*=\s*(?:"((?:[^"\\]|\\.)*)"\s*=\s*)?\(([^)]*)\)/g;
     let m; const blocks = [];
     while ((m = blockRe.exec(raw)) !== null) {
         const tag = m[1], name = m[2] ? unescName(m[2]) : null, idsRaw = m[3];
-        const ids = idsRaw.split(',').map(s=>s.trim()).filter(Boolean);
+        const ids = idsRaw.split(',').map(s=>s.trim()).filter(isVid);
         blocks.push({ tag, name, ids });
     }
     return blocks;
@@ -2126,7 +2352,7 @@ function parseKeysBlock(raw) {
         if (!cm) return;
         const name = unescName(cm[1].trim());
         const key = unescName(cm[2].trim());
-        if (key) out.push({ name: name || 'Imported Key', key });
+        if (key && /^[A-Za-z0-9_-]{20,80}$/.test(key)) out.push({ name: name || 'Imported Key', key });
     });
     return out;
 }
@@ -2134,7 +2360,7 @@ function parseKeysBlock(raw) {
 function parseHistBlock(raw) {
     const m = raw.match(/HIST\s*=\s*\(([^)]*)\)/);
     if (!m) return [];
-    return m[1].split(',').map(s=>s.trim()).filter(Boolean);
+    return m[1].split(',').map(s=>s.trim()).filter(isVid);
 }
 
 function importKeys(keyPairs) {
@@ -2154,6 +2380,7 @@ function importKeys(keyPairs) {
 function runFullImport(areaId) {
     const raw = document.getElementById(areaId).value.trim();
     if (!raw) { showToast('Nothing to import — paste text or upload a file first','err'); return; }
+    if (raw[0] === '{' && importBackupJson(raw)) return;
 
     const body = raw.includes(BACKUP_MARKER)
         ? raw.split('\n').filter(l => !l.trim().startsWith('#') && l.trim() !== BACKUP_MARKER).join(' ')
@@ -2191,12 +2418,13 @@ function mergeHistoryIds(ids) {
     let added = 0;
     const existing = new Set(hist.map(h=>h.id));
     ids.forEach(id => {
-        if (existing.has(id)) return;
+        if (!isVid(id) || existing.has(id)) return;
         hist.push({ id, title:id, thumbnail:`https://i.ytimg.com/vi/${id}/mqdefault.jpg`, watchedAt:new Date().toISOString() });
         added++;
     });
     if (added) {
         hist.sort((a,b) => new Date(b.watchedAt) - new Date(a.watchedAt));
+        hist = hist.slice(0,200);
         localStorage.setItem('videoHistory', JSON.stringify(hist));
         updateHistCt();
     }
@@ -2237,7 +2465,7 @@ async function importPlaylistBlocks(blocks, onDone) {
     if (keyRef && idList.length) {
         const batches = [];
         for (let i=0;i<idList.length;i+=50) batches.push(idList.slice(i,i+50));
-        Promise.all(batches.map(b => fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${b.join(',')}&key=${keyRef.key}`).then(r=>r.json()).catch(()=>({}))))
+        Promise.all(batches.map(b => ytJson(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${b.join(',')}&key=${keyRef.key}`).catch(()=>({}))))
             .then(results => {
                 results.forEach(data => (data.items||[]).forEach(item => {
                     knownMeta[item.id] = { title:item.snippet.title, thumbnail:item.snippet.thumbnails.medium?.url||`https://i.ytimg.com/vi/${item.id}/mqdefault.jpg`, channel:item.snippet.channelTitle||'' };
@@ -2254,7 +2482,7 @@ async function importPlainIds(raw) {
     const newIds=[], skipped=[];
     tokens.forEach(t => {
         const id = extractVideoId(t);
-        if (!id) { skipped.push(t); return; }
+        if (!id || !isVid(id)) { skipped.push(t); return; }
         if (isInPlaylist('WL', id)) { skipped.push(id+' (dup)'); return; }
         newIds.push(id);
     });
@@ -2271,7 +2499,7 @@ async function importPlainIds(raw) {
     showToast(`Fetching ${newIds.length} video(s)…`);
     const batches=[];
     for (let i=0; i<newIds.length; i+=50) batches.push(newIds.slice(i,i+50));
-    Promise.all(batches.map(b => fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${b.join(',')}&key=${keyRef.key}`).then(r=>r.json())))
+    Promise.all(batches.map(b => ytJson(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${b.join(',')}&key=${keyRef.key}`)))
         .then(results => {
             let added=0;
             results.forEach(data => {
@@ -2290,6 +2518,44 @@ async function importPlainIds(raw) {
 /* ═══════════════════════════════════════════
    FULL BACKUP .TXT
 ═══════════════════════════════════════════ */
+function downloadBackupJson() {
+    const data = { format:'yt-premium-backup', version:2, savedAt:new Date().toISOString(), playlists, history:hist, watched, keys:apiKeys.map(k => ({ name:k.name, key:k.key })) };
+    const blob = new Blob([JSON.stringify(data, null, 1)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `yt-premium-backup-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.json`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Full backup (.json) downloaded ⬇ — it contains your API keys', 'ok');
+}
+
+/* Restores a .json backup: adds what is missing, never deletes. Returns true when the text was one. */
+function importBackupJson(raw) {
+    let d; try { d = JSON.parse(raw); } catch { return false; }
+    if (!d || d.format !== 'yt-premium-backup') return false;
+    const clean = v => ({ id:v.id, title:String(v.title||v.id), thumbnail:String(v.thumbnail||`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`), channel:String(v.channel||''), addedAt:v.addedAt || new Date().toISOString() });
+    let vids = 0, lists = 0, hAdded = 0, kAdded = 0;
+    if (isObj(d.playlists)) Object.keys(d.playlists).forEach(k => {
+        const pl = d.playlists[k]; if (!isObj(pl) || !Array.isArray(pl.videos)) return;
+        let key = k === 'WL' ? 'WL' : Object.keys(playlists).find(x => !playlists[x].locked && playlists[x].name === pl.name);
+        if (!key) { key = newPlaylistId(); playlists[key] = { name:String(pl.name||'Imported Playlist'), locked:false, videos:[] }; lists++; }
+        pl.videos.filter(v => v && isVid(v.id)).forEach(v => { if (!isInPlaylist(key, v.id)) { playlists[key].videos.push(clean(v)); vids++; } });
+    });
+    if (Array.isArray(d.history)) {
+        const have = new Set(hist.map(h => h.id));
+        d.history.filter(h => h && isVid(h.id) && !have.has(h.id)).forEach(h => { hist.push({ id:h.id, title:String(h.title||h.id), thumbnail:String(h.thumbnail||`https://i.ytimg.com/vi/${h.id}/mqdefault.jpg`), watchedAt:h.watchedAt || new Date().toISOString() }); hAdded++; });
+        hist.sort((a,b) => new Date(b.watchedAt) - new Date(a.watchedAt)); hist = hist.slice(0,200);
+        localStorage.setItem('videoHistory', JSON.stringify(hist)); updateHistCt();
+    }
+    if (isObj(d.watched)) { Object.keys(d.watched).filter(isVid).forEach(id => { if (d.watched[id]) watched[id] = true; }); localStorage.setItem('watchedVideos', JSON.stringify(watched)); }
+    if (Array.isArray(d.keys)) kAdded = importKeys(d.keys.filter(k => k && typeof k.key === 'string' && /^[A-Za-z0-9_-]{20,80}$/.test(k.key)).map(k => ({ name:String(k.name||'Imported Key'), key:k.key })));
+    savePlaylists();
+    ['importOnlyPanel','importOnlyPanelLib'].forEach(closePanel);
+    if (curPage==='watch-later') renderWL(); else if (curPage==='library') renderLibrary(); else if (curPage==='history') renderHistory();
+    showToast(`Restored ${vids} video(s)${lists?`, ${lists} new list(s)`:''}, ${hAdded} history item(s)${kAdded?`, ${kAdded} key(s)`:''} ✓`, 'ok');
+    return true;
+}
+
 function downloadBackupTxt() {
     const parts = [buildPlaylistsLine()];
     if (apiKeys.length) parts.push(`KEYS=(${apiKeys.map(k => `${escName(k.name)}:${escName(k.key)}`).join(',')})`);
@@ -2708,15 +2974,15 @@ function closeMiniPlayer() {
 function popOutPlayer() {
     if (!mpVideoId) return;
     const id = mpVideoId, title = mpTitle;
-    closeMiniPlayer();
-    openPopout(id, title);
+    if (openPopout(id, title)) closeMiniPlayer();   // a blocked pop-up keeps the video playing here
 }
 
 function openPopout(videoId, title) {
-    const safe = (title||'Video').replace(/<|>/g,'');
+    const safe = esc(title || 'Video');
     // about:blank pop-outs have no real address, so use the relay page when one is configured
     const popSrc = ytEmbedUrl(videoId) || `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&fs=1`;
     const win = window.open('about:blank','vid','width=960,height=580,scrollbars=no,resizable=yes');
+    if (!win) { showToast('Pop-up blocked — allow pop-ups for this page to use the pop-out player','err'); return false; }
     win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${safe}</title><style>html,body{margin:0;height:100%;background:#000;display:flex;flex-direction:column;color:#fff;font-family:Arial,sans-serif}#p{flex:1;position:relative}iframe{border:none;width:100%;height:100%;position:absolute;inset:0}#b{height:44px;background:#111;border-bottom:1px solid #222;display:flex;align-items:center;padding:0 12px;font-size:14px}#b span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#b button{padding:5px 12px;background:#f00;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-left:8px;font-size:13px}#b button:hover{background:#c00}#o{position:relative;display:flex;align-items:center;margin-left:8px}#o button{margin-left:0}#ob{border-radius:4px 0 0 4px!important}#od{border-radius:0 4px 4px 0!important;padding:5px 8px!important;border-left:1px solid rgba(0,0,0,.35)!important}#om{display:none;position:absolute;right:0;top:34px;min-width:150px;background:#1a1a1a;border:1px solid #333;border-radius:8px;padding:4px;z-index:50}#om.on{display:block}#om div{padding:7px 10px;border-radius:5px;cursor:pointer;font-size:13px;display:flex;gap:8px}#om div:hover{background:#2a2a2a}#om .c{width:12px;color:#4caf50}</style></head><body><div id="b"><span>${safe}</span><div id="o"><button id="ob"></button><button id="od">▾</button><div id="om"></div></div></div><div id="p"><iframe src="${popSrc}" allowfullscreen allow="accelerometer;autoplay;encrypted-media;gyroscope;picture-in-picture"></iframe></div><script>
 var SITES=${JSON.stringify(OPEN_SITES)},KEY='openSite',VID=${JSON.stringify(videoId)};
 function st(){try{if(window.opener&&window.opener.localStorage)return window.opener.localStorage}catch(e){}return window.localStorage}
@@ -2739,6 +3005,7 @@ window.addEventListener('storage',function(e){if(e.key===KEY)render()});
 render();
 <\/script></body></html>`);
     win.document.close();
+    return true;
 }
 
 /* MINI PLAYER DRAG */
@@ -2812,6 +3079,7 @@ function bindKeyboard() {
     document.addEventListener('keydown', e => {
         const tag = document.activeElement.tagName;
         if (['INPUT','TEXTAREA','SELECT'].includes(tag)) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;   // Ctrl+R, Ctrl+W, Ctrl+P … belong to the browser
         switch(e.key) {
             case '/':  e.preventDefault(); document.getElementById('sbox').focus(); break;
             case 'h':  if (!e.shiftKey) goHome(); break;
@@ -2821,7 +3089,7 @@ function bindKeyboard() {
             case 'q':  closeMiniPlayer(); break;
             case 'p':  popOutPlayer(); break;
             case '?':  openShortcuts(); break;
-            case 'Escape': closeShortcuts(); break;
+            case 'Escape': closeShortcuts(); closeSidebar(); break;
         }
     });
     document.getElementById('sbox').addEventListener('keydown', e => {
@@ -2836,9 +3104,11 @@ function closeShortcuts(e){ if (!e||e.target===document.getElementById('shortcut
    EXTRAS
 ═══════════════════════════════════════════ */
 function randomVideo() {
+    if (!S.HOME_VIDEOS.length) return;
     const v = S.HOME_VIDEOS[Math.floor(Math.random()*S.HOME_VIDEOS.length)];
-    playVideo(v.id, v.title, `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`);
-    showToast(`🎲 ${v.title}`);
+    const title = decodeEntities(v.title);
+    playVideo(v.id, title, `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`);
+    showToast(`🎲 ${title}`);
 }
 
 function copyLink(id, e) {
@@ -2860,12 +3130,33 @@ function searchChannel(channel, e) {
 /* ═══════════════════════════════════════════
    HELPERS
 ═══════════════════════════════════════════ */
+// "PT4M5S" -> "4:05", "PT1H2M3S" -> "1:02:03", "P1DT2H" -> "26:00:00", live / upcoming ("P0D") -> "LIVE", junk -> ""
 function fmtDur(d) {
-    const m = d.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-    if (!m) return '0:00';
-    const h = parseInt(m[1]||0), mm = parseInt(m[2]||0), s = parseInt(m[3]||0);
-    if (h>0) return `${h}:${String(mm).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-    return `${mm}:${String(s).padStart(2,'0')}`;
+    const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(d || '');
+    if (!m) return '';
+    const h = (+m[1]||0)*24 + (+m[2]||0), mm = +m[3]||0, s = +m[4]||0;
+    if (!h && !mm && !s) return 'LIVE';
+    return h ? `${h}:${String(mm).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${mm}:${String(s).padStart(2,'0')}`;
+}
+
+// The API returns titles as HTML text ("Tom &amp; Jerry&#39;s"). One pass, so "&amp;lt;" becomes "&lt;" and no more.
+function decodeEntities(s) {
+    s = String(s == null ? '' : s);
+    if (s.indexOf('&') < 0) return s;
+    const named = { amp:'&', lt:'<', gt:'>', quot:'"', apos:"'", nbsp:' ' };
+    return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+        if (e[0] === '#') {
+            const n = (e[1] === 'x' || e[1] === 'X') ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+            try { return (n > 0 && n <= 0x10FFFF) ? String.fromCodePoint(n) : m; } catch (_) { return m; }
+        }
+        const k = e.toLowerCase();
+        return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
+    });
+}
+
+// Escape plain text for use inside innerHTML or a quoted attribute.
+function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
 function showSkel(id) {
