@@ -5,7 +5,7 @@
 <title>YouTube V21</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--bg:#0f0f0f;--bg2:#1a1a1a;--card:#242424;--text:#fff;--text2:#aaa;--accent:#ff0000;--hover:#333;--border:#2e2e2e;--r:12px;--sh:0 8px 32px rgba(0,0,0,.6)}
 [data-theme=amoled]{--bg:#000;--bg2:#0d0d0d;--card:#161616;--hover:#222;--border:#1e1e1e}
@@ -564,7 +564,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
         <div class="panel" id="exportPanelLib">
             <div class="panel-title">📋 Export — one-line text</div>
             <textarea id="exportAreaLib" readonly onclick="this.select()"></textarea>
-            <div class="panel-hint">Copy this whole line and paste it anywhere — a doc, a note, a message. Re-importing it recreates this.</div>
+            <div class="panel-hint">Copy this whole line and paste it anywhere — a doc, a note, a message. Re-importing it recreates your playlists and recent history. It never contains your API keys — use ⬇ Download .txt or .json for a full backup that does.</div>
             <div class="panel-btns">
                 <button class="pbtn pbtn-p" onclick="copyExportLib()">Copy to clipboard</button>
                 <button class="pbtn pbtn-s" onclick="closePanel('exportPanelLib')">Close</button>
@@ -894,10 +894,14 @@ let nextPageToken = null, activeChip = '', searchSeq = 0;   // searchSeq: bumped
 /* Reads a saved value; a missing, corrupt or wrong-shaped value gives the fallback instead of killing the whole page. */
 function lsGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function lsJSON(key, fallback, ok) {
+    const raw = localStorage.getItem(key);
+    if (raw === null || raw === 'null') return fallback;
     try {
-        const v = JSON.parse(localStorage.getItem(key));
-        if (v !== null && v !== undefined && (!ok || ok(v))) return v;
+        const v = JSON.parse(raw);
+        if (v !== null && (!ok || ok(v))) return v;
     } catch {}
+    // keep the damaged value for hand recovery before anything overwrites it
+    try { localStorage.setItem(key + '_corrupt', raw); } catch {}
     return fallback;
 }
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -905,6 +909,7 @@ let watched  = lsJSON('watchedVideos',  {}, isObj);
 let hist     = lsJSON('videoHistory',   [], Array.isArray).filter(h => h && h.id);
 let recents  = lsJSON('recentSearches', [], Array.isArray).filter(x => typeof x === 'string');
 const filters = { duration:'', time:'', sort:'', live:'', hd:'' };
+let queuedSearch = null;   // the latest search asked for during the cooldown (null = none)
 let curSearch = null;      // the search that is on screen: its query, a snapshot of its filters and its publishedAfter time (so "load more" asks for the same thing)
 let loadingMore = false;   // true while a "load more" request is running
 let ctxVideo = null, mpVideoId = null, mpTitle = '', _drag = null;
@@ -937,7 +942,7 @@ function allWLVideos() { return playlists.WL ? playlists.WL.videos : []; }
 /* ═══════════════════════════════════════════
    INIT
 ═══════════════════════════════════════════ */
-window.onload = function() {
+document.addEventListener('DOMContentLoaded', function() {
     initTheme();
     document.querySelectorAll('[data-pub-limit]').forEach(el => el.textContent = S.PUBLIC_SEARCH_LIMIT);
     publicSearchesUsedToday();
@@ -967,7 +972,7 @@ window.onload = function() {
     loadDynamicHome()
         .then(ok => { if (ok && !hasSearched && curPage === 'home') renderHome(); })   // only if the person is still looking at the home feed
         .catch(() => {});
-};
+});
 
 /* ═══════════════════════════════════════════
    THEME
@@ -1019,6 +1024,7 @@ function shadeColor(hex, percent) {
 ═══════════════════════════════════════════ */
 function goHome() {
     closeSidebar();
+    queuedSearch = null;
     searchSeq++;
     nextPageToken = null; curSearch = null; resetLoadMore();
     document.getElementById('sbox').value = '';
@@ -1533,6 +1539,7 @@ function mdToHtml(md) {
 
 async function openTutorial() {
     const win = window.open('', '_blank');
+    if (win) { try { win.opener = null; } catch {} }   // the new tab gets no handle back to this page
     if (win) { win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Loading…</title></head><body style="background:#0f0f0f;color:#aaa;font-family:sans-serif;padding:40px">Loading tutorial…</body></html>'); win.document.close(); }
     try {
         let res; try { res = await fetch(S.TUTORIAL_URL); if (!res.ok) throw 0; } catch (e) { res = await fetch('https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/Tutorials/YT-API-Key/HowTo'); }   // raw GitHub, then the jsDelivr backup
@@ -1544,8 +1551,11 @@ async function openTutorial() {
             return `<!doctype html><html><head><meta charset="utf-8"><title>How to get a YouTube API Key</title>
             <style>body{background:#0f0f0f;color:#e8e8e8;font-family:'DM Sans',Arial,sans-serif;max-width:760px;margin:0 auto;padding:48px 24px 80px;line-height:1.7}h1,h2,h3,h4{color:#fff;letter-spacing:-.02em;margin:28px 0 12px}h1{font-size:28px;border-bottom:1px solid #2e2e2e;padding-bottom:12px}h2{font-size:21px} h3{font-size:17px}p{margin:12px 0;font-size:15px;color:#ccc}a{color:#ff5c5c;text-decoration:none} a:hover{text-decoration:underline}code{background:#242424;padding:2px 6px;border-radius:4px;font-family:'DM Mono',monospace;font-size:13px;color:#ffb3b3}pre{background:#161616;border:1px solid #2e2e2e;border-radius:8px;padding:14px 16px;overflow-x:auto}pre code{background:none;padding:0;color:#ddd}ul{padding-left:22px;margin:12px 0} li{margin:6px 0;font-size:15px;color:#ccc}img{max-width:100%;border-radius:8px;margin:12px 0;border:1px solid #2e2e2e}</style></head><body>${body}</body></html>`;
         })();
-        if (win) { win.document.open(); win.document.write(page); win.document.close(); }
-        else { const blob = new Blob([page], {type:'text/html'}); window.open(URL.createObjectURL(blob), '_blank'); }
+        // The guide comes from the internet. It is never written into a page that shares this app's origin (where it could
+        // read the saved API keys): it goes into an iframe with no script and no same-origin rights, inside a fixed shell.
+        const shell = `<!doctype html><html><head><meta charset="utf-8"><title>How to get a YouTube API Key</title><style>html,body{margin:0;height:100%;background:#0f0f0f}iframe{border:0;width:100%;height:100%}</style></head><body><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="${esc('<base target="_blank">' + page)}"></iframe></body></html>`;
+        if (win) { win.document.open(); win.document.write(shell); win.document.close(); }
+        else { const blob = new Blob([shell], {type:'text/html'}); window.open(URL.createObjectURL(blob), '_blank', 'noopener'); }
     } catch (e) {
         showToast('Could not render the guide — opening raw link instead', 'err');
         if (win) win.location.href = S.TUTORIAL_URL;
@@ -1613,7 +1623,7 @@ async function performSearch(forceQ) {
     const q = (forceQ !== undefined ? forceQ : document.getElementById('sbox').value).trim();
     if (!q) { goHome(); return; }
     const btn = document.getElementById('sbtn');
-    if (btn.disabled) return;
+    if (btn.disabled) { queuedSearch = q; return; }   // the cooldown is short: run the latest request when it ends
     const seq = ++searchSeq;
     resetLoadMore();   // a new search owns the button; any older "load more" is stale by now
 
@@ -1671,7 +1681,10 @@ function startCooldown() {
     const btn = document.getElementById('sbtn');
     btn.disabled = true;
     clearTimeout(startCooldown._t);
-    startCooldown._t = setTimeout(() => { btn.disabled = false; btn.textContent = '🔍'; }, Math.round(S.COOLDOWN * 1000));
+    startCooldown._t = setTimeout(() => {
+        btn.disabled = false; btn.textContent = '🔍';
+        if (queuedSearch !== null) { const q = queuedSearch; queuedSearch = null; performSearch(q); }
+    }, Math.round(S.COOLDOWN * 1000));
 }
 
 // A search = its query + a snapshot of the filters at that moment + a fixed "published after" time.
@@ -1707,6 +1720,7 @@ function doSearch(q, cacheKey, keyRef, retryCount, seq = searchSeq, ctx = curSea
         if (d.error) {
             markKeyBad(keyRef, d.error);
             if (seq !== searchSeq) return;
+            if (!isKeyFault(d.error)) { showErr('homeGrid'); document.getElementById('lmWrap').style.display = 'none'; return; }   // e.g. a 400: another key would fail the same way
             if ((retryCount||0) < 3) {
                 const nextKey = await getWorkingKey();
                 if (nextKey && seq === searchSeq) { showToast('That key failed — trying another…', 'err'); doSearch(q, cacheKey, nextKey, (retryCount||0)+1, seq, ctx); return; }
@@ -2270,10 +2284,8 @@ function buildOneLiner(scope) {
         parts.push(exportPlaylist('WL'));
     } else {
         parts.push(buildPlaylistsLine());
-        if (apiKeys.length) {
-            const keyStr = apiKeys.map(k => `${escName(k.name)}:${escName(k.key)}`).join(',');
-            parts.push(`KEYS=(${keyStr})`);
-        }
+        // API keys are deliberately NOT part of this text: it is meant to be pasted into notes and chats.
+        // The .txt / .json downloads (private files) are where keys go.
         if (hist.length) {
             const ids = hist.slice(0, HISTORY_CAP_ONELINE).map(h=>h.id).join(',');
             parts.push(`HIST=(${ids})`);
@@ -2848,7 +2860,10 @@ const { ytPlay, ytStop, ytAltPlayer, ytPopPlayer, ytEmbedUrl } = (function () {
     const loadHls = () => hlsLoad || (hlsLoad = new Promise((res, rej) => {
         if (window.Hls) return res(window.Hls);
         const sc = document.createElement('script');
-        sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js';
+        // jsDelivr serves the npm package file unchanged, so the hash below matches it
+        sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js';
+        sc.integrity = 'sha512-bqtMkEqGSOPPb8qbYSd9gHwR7C5mgmN+Z5Uaquvhana/U9H3zppGvlLV9HOdM7eYHF/GzzhS1lOGzCMhUvYcjQ==';
+        sc.crossOrigin = 'anonymous';
         sc.onload = () => res(window.Hls); sc.onerror = () => rej(new Error('hls.js blocked'));
         document.head.appendChild(sc);
     }));
