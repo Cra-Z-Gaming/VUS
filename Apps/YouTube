@@ -353,6 +353,26 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
     .theme-dots{display:none}
     .key-hero-box{padding:20px}
 }
+/* Hide blocked videos (session 9): the bar at the top of Home and the list in Settings */
+.hb-bar{position:sticky;top:58px;z-index:20;display:flex;align-items:center;flex-wrap:wrap;gap:2px 14px;margin:-20px -24px 12px;padding:6px 24px;background:var(--bg);border-bottom:1px solid var(--border)}
+.hb-lbl{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;cursor:pointer;user-select:none;-webkit-user-select:none}
+.hb-lbl input{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--accent)}
+.hb-note{font-size:12px;color:var(--text2)}
+.hb-note.warn{color:#e0a72a}
+body.hide-blocked .vc.pic-blocked{display:none}
+.bp-item{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--border)}
+.bp-pv{width:64px;height:36px;object-fit:cover;border-radius:4px;background:var(--bg2);flex-shrink:0}
+.bp-txt{flex:1;min-width:0;font-size:12px;color:var(--text2)}
+@media(max-width:768px){.hb-bar{margin:-14px -12px 10px;padding:6px 12px}}
+/* Phone layout (session 8): header icons were clipped on narrow phones and the results heading wrapped into 3 lines.
+   Keep this block LAST so it wins over the base rules. #homeTitle only: Watch Later / Library / History share .pg-title and need its flex. */
+.search-wrap{min-width:0}
+.search-wrap input{min-width:0;width:100%}
+@media(max-width:768px){
+    #homeTitle{display:block}
+    #homeTitle .res-count{display:block;margin-top:2px}
+}
+@media(max-width:360px){.header-right .hbtn[onclick^="nav('history')"]{display:none}}
 </style>
 </head>
 <body>
@@ -640,6 +660,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
             </div>
         </div>
 
+        <!-- BLOCKED PICTURES -->
+        <div class='settings-block'>
+            <div class='settings-block-title'>&#128683; Blocked pictures</div>
+            <div class='settings-row' style='border-bottom:none'>
+                <div>
+                    <div class='settings-row-label'>Pictures that count as blocked</div>
+                    <div class='settings-row-hint'>When 3 or more videos from different channels show the exact same thumbnail, it is remembered here as a blocked picture. The Hide blocked videos box at the top of Home hides every video that shows one. Press the X if a picture was learned by mistake.</div>
+                </div>
+                <button class='abtn a-sec' onclick='forgetAllBlocked()'>Forget all</button>
+            </div>
+            <div id='blockedList'></div>
+        </div>
+
         <!-- ACCESS MODE -->
         <div class="settings-block">
             <div class="settings-block-title">🔑 API Access</div>
@@ -778,7 +811,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 <div class="atp-menu" id="atpMenu"></div>
 
 <!-- TOAST -->
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ═══════════════════════════════════════════
@@ -959,6 +992,7 @@ document.addEventListener('DOMContentLoaded', function() {
     bindCustomInputs();
     bindContextMenu();
     bindKeyboard();
+    initHideBlocked();
     initDrag();
     updateBadge();
     updateHistCt();
@@ -1049,7 +1083,7 @@ function nav(pg) {
     if (pg === 'watch-later') renderWL();
     if (pg === 'history') renderHistory();
     if (pg === 'library') renderLibrary();
-    if (pg === 'settings') renderKeyList();
+    if (pg === 'settings') { renderKeyList(); renderBlockedList(); }
 }
 function _nav(pg) {
     document.querySelectorAll('.pg').forEach(p => p.classList.remove('on'));
@@ -1220,6 +1254,226 @@ function bindThumbCycle(card, id) {
     });
 }
 
+/* ---- HIDE BLOCKED VIDEOS (session 9) ----
+   Some networks swap the thumbnail of a video they block for one and the same picture, and that video then won't play.
+   With the box at the top of Home ticked, every result's thumbnail is looked at in a separate invisible copy (the picture
+   on screen is never touched). A picture that shows up on BLK.MIN or more different videos from at least BLK.MIN_CHANNELS
+   different channels is remembered as a blocked picture (localStorage blockedThumbs), and every video showing it is hidden.
+   Reading a picture's pixels needs the image server to allow it (CORS); if it does not, nothing is hidden and the bar says so. */
+const BLK = { MIN: 3, MIN_CHANNELS: 2, MAX_KEPT: 12, MAX_FORGOTTEN: 60, PARALLEL: 6, TIMEOUT: 8000, FAIL_STOP: 8, WIDTH: 320, PV_WIDTH: 64, CACHE_MAX: 600, PV_MAX: 300, SEEN_MAX: 1500 };
+const FP_OK = /^[0-9]{1,5}x[0-9]{1,5}:[0-9a-f]{16}$/; // a picture id: its size, then a 64-bit hash of its pixels
+const PV_OK = /^data:image[/](?:jpeg|png);base64,[A-Za-z0-9+/=]{1,12000}$/; // the only kind of preview picture the Settings list will show
+let hideBlockedOn = lsGet('hideBlocked') === '1';
+let blockedThumbs = lsJSON('blockedThumbs', [], Array.isArray).filter(b => b && typeof b.fp === 'string' && FP_OK.test(b.fp)).slice(0, BLK.MAX_KEPT);
+let notBlockedThumbs = lsJSON('notBlockedThumbs', [], Array.isArray).filter(f => typeof f === 'string' && FP_OK.test(f)).slice(0, BLK.MAX_FORGOTTEN); // pictures the person said are fine: never learned again
+let blockedSet = new Set(blockedThumbs.map(b => b.fp));
+const fpCache = new Map(); // thumbnail address -> picture id (only pictures that were read)
+const pvByFp = new Map(); // picture id -> tiny preview for the Settings list
+const seenFp = new Map(); // picture id -> Map(video id -> channel): which videos showed this picture this session
+const probeQueue = [];
+let queuedCards = new WeakSet(), probing = 0, probeStats = { ok: 0, fail: 0 }, hbUnreadable = false;
+
+function loadProbeImage(url) {
+    return new Promise(resolve => {
+        const img = new Image();
+        let done = false, timer = null;
+        const finish = ok => {
+            if (done) return;
+            done = true; clearTimeout(timer); img.onload = img.onerror = null;
+            resolve(ok ? img : null);
+        };
+        timer = setTimeout(() => finish(false), BLK.TIMEOUT);
+        img.onload = () => finish(img.naturalWidth > 0 && img.naturalHeight > 0);
+        img.onerror = () => finish(false);
+        img.crossOrigin = 'anonymous'; // without this the pixels can not be read back
+        img.src = url;
+    });
+}
+// A picture's id is its size plus a hash of its pixels (the lowest 2 bits of each colour are ignored). Throws if the browser won't let the page read the pixels.
+function readPicture(img) {
+    const w0 = img.naturalWidth, h0 = img.naturalHeight;
+    const k = Math.min(1, BLK.WIDTH / w0);
+    const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data;
+    let a = 0x811c9dc5, b = 5381;
+    for (let i = 0; i < px.length; i += 4) {
+        const v = ((px[i] & 252) << 16) | ((px[i + 1] & 252) << 8) | (px[i + 2] & 252);
+        a = Math.imul(a ^ v, 16777619);
+        b = (Math.imul(b, 33) + v) | 0;
+    }
+    const hex = n => (n >>> 0).toString(16).padStart(8, '0');
+    const pw = BLK.PV_WIDTH, ph = Math.max(1, Math.round(pw * h0 / w0));
+    const pc = document.createElement('canvas'); pc.width = pw; pc.height = ph;
+    pc.getContext('2d').drawImage(img, 0, 0, pw, ph);
+    let pv = ''; try { pv = pc.toDataURL('image/jpeg', 0.6); } catch {}
+    return { fp: w0 + 'x' + h0 + ':' + hex(a) + hex(b), pv };
+}
+// The page asks for the picture with permission headers. Chrome can answer that from a copy the on-screen <img> cached without them,
+// so a failed first try is repeated once under a slightly different address. Returns { fp, pv } or null.
+async function pictureFingerprint(url) {
+    for (const u of [url, url + (url.includes('?') ? '&' : '?') + 'pf=1']) {
+        const img = await loadProbeImage(u);
+        if (!img) continue;
+        try { return readPicture(img); } catch { return null; }
+    }
+    return null;
+}
+function rememberPicture(url, fp, pv) {
+    fpCache.set(url, fp);
+    if (fpCache.size > BLK.CACHE_MAX) fpCache.delete(fpCache.keys().next().value);
+    if (pv && !pvByFp.has(fp)) { pvByFp.set(fp, pv); if (pvByFp.size > BLK.PV_MAX) pvByFp.delete(pvByFp.keys().next().value); }
+}
+function enqueueProbe(card) {
+    if (!hideBlockedOn || hbUnreadable || queuedCards.has(card)) return;
+    queuedCards.add(card); probeQueue.push(card); pumpProbes();
+}
+function pumpProbes() {
+    while (probing < BLK.PARALLEL && probeQueue.length) {
+        const card = probeQueue.shift();
+        if (!hideBlockedOn || hbUnreadable || !card.isConnected) continue;
+        probing++;
+        probeCard(card).catch(() => {}).then(() => { probing--; pumpProbes(); });
+    }
+}
+async function probeCard(card) {
+    const url = card.dataset.thumb;
+    let fp = fpCache.get(url);
+    if (!fp) {
+        const res = await pictureFingerprint(url).catch(() => null);
+        if (res && res.fp) { fp = res.fp; rememberPicture(url, fp, res.pv); probeStats.ok++; }
+        else probeStats.fail++;
+    }
+    if (!hideBlockedOn) return;
+    // nothing could be read for the first FAIL_STOP pictures: this browser or network does not allow it, so stop asking
+    if (!fp && probeStats.ok === 0 && probeStats.fail >= BLK.FAIL_STOP && !hbUnreadable) { hbUnreadable = true; probeQueue.length = 0; }
+    if (fp && card.isConnected) applyPicture(card, fp);
+    updateHideBar();
+}
+// Notes that this card shows picture fp, learns the picture when enough different videos and channels show it, and hides or shows the card.
+function applyPicture(card, fp) {
+    card.dataset.fp = fp;
+    let who = seenFp.get(fp);
+    if (!who) { who = new Map(); seenFp.set(fp, who); if (seenFp.size > BLK.SEEN_MAX) seenFp.delete(seenFp.keys().next().value); }
+    who.set(card.dataset.id, (card.dataset.channel || '').trim().toLowerCase());
+    if (!blockedSet.has(fp) && !notBlockedThumbs.includes(fp) && blockedThumbs.length < BLK.MAX_KEPT
+        && who.size >= BLK.MIN && new Set(who.values()).size >= BLK.MIN_CHANNELS) learnBlocked(fp);
+    card.classList.toggle('pic-blocked', blockedSet.has(fp));
+}
+function learnBlocked(fp) {
+    blockedThumbs.push({ fp, pv: pvByFp.get(fp) || '', added: Date.now() });
+    blockedSet = new Set(blockedThumbs.map(b => b.fp));
+    saveBlocked();
+    markBlockedCards();
+    showToast(`🚫 Learned a blocked picture. Videos that show it are hidden now. You can undo it in Settings.`);
+}
+function markBlockedCards() {
+    document.querySelectorAll('#homeGrid .vc[data-fp]').forEach(c => c.classList.toggle('pic-blocked', blockedSet.has(c.dataset.fp)));
+}
+function saveBlocked() {
+    try {
+        localStorage.setItem('blockedThumbs', JSON.stringify(blockedThumbs));
+        localStorage.setItem('notBlockedThumbs', JSON.stringify(notBlockedThumbs));
+    } catch {}
+}
+function unblockPicture(fp) {
+    blockedThumbs = blockedThumbs.filter(b => b.fp !== fp);
+    blockedSet = new Set(blockedThumbs.map(b => b.fp));
+    if (!notBlockedThumbs.includes(fp)) notBlockedThumbs = [fp, ...notBlockedThumbs].slice(0, BLK.MAX_FORGOTTEN);
+    saveBlocked(); markBlockedCards(); updateHideBar(); renderBlockedList();
+    showToast('OK, that picture will not be hidden again.');
+}
+function forgetAllBlocked() {
+    if (!blockedThumbs.length && !notBlockedThumbs.length) { showToast('Nothing to forget.'); return; }
+    if (!confirm(`Forget all blocked pictures? They are learned again when ${BLK.MIN} videos show them.`)) return;
+    blockedThumbs = []; notBlockedThumbs = []; blockedSet = new Set(); seenFp.clear();
+    saveBlocked(); markBlockedCards(); updateHideBar(); renderBlockedList();
+    showToast('Forgot all blocked pictures.');
+}
+function updateHideBar() {
+    const note = document.getElementById('hbNote');
+    if (!note) return;
+    const n = hideBlockedOn ? document.querySelectorAll('#homeGrid .vc.pic-blocked').length : 0;
+    let msg = '', warn = false;
+    if (hideBlockedOn) {
+        if (n) msg = n + ' hidden';
+        else if (hbUnreadable) { msg = `⚠️ Can't read the thumbnails here, so nothing can be hidden`; warn = true; }
+        else msg = blockedThumbs.length ? 'None hidden on this page' : `Learning… it needs ${BLK.MIN} videos with the same picture`;
+    }
+    note.textContent = msg;
+    note.classList.toggle('warn', warn);
+}
+function setHideBlocked(on) {
+    hideBlockedOn = !!on;
+    try { localStorage.setItem('hideBlocked', hideBlockedOn ? '1' : '0'); } catch {}
+    document.body.classList.toggle('hide-blocked', hideBlockedOn);
+    const cb = document.getElementById('hbCheck'); if (cb) cb.checked = hideBlockedOn;
+    probeStats = { ok: 0, fail: 0 }; hbUnreadable = false; probeQueue.length = 0; queuedCards = new WeakSet(); // switching it on is a fresh start
+    scanGrid();
+    updateHideBar();
+}
+// Looks at every card on the Home grid: known pictures are applied at once, the rest are queued to be read.
+function scanGrid() {
+    if (!hideBlockedOn) return;
+    document.querySelectorAll('#homeGrid .vc').forEach(card => {
+        const url = card.dataset.thumb;
+        if (!url) return;
+        const known = fpCache.get(url);
+        if (card.dataset.fp) card.classList.toggle('pic-blocked', blockedSet.has(card.dataset.fp));
+        else if (known) applyPicture(card, known);
+        else enqueueProbe(card);
+    });
+    updateHideBar();
+}
+function initHideBlocked() {
+    const home = document.getElementById('pg-home');
+    if (home && !document.getElementById('hbBar')) {
+        const bar = document.createElement('div');
+        bar.id = 'hbBar'; bar.className = 'hb-bar';
+        bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Thumbnail filter');
+        bar.innerHTML = `<label class='hb-lbl' title='Hides videos that show the blocked picture. The picture is learned by itself: when 3 or more videos from different channels show the exact same thumbnail. Manage it in Settings.'><input type='checkbox' id='hbCheck'><span>&#128683; Hide blocked videos</span></label><span class='hb-note' id='hbNote' role='status' aria-live='polite'></span>`;
+        home.insertBefore(bar, home.firstChild);
+        bar.querySelector('#hbCheck').addEventListener('change', e => setHideBlocked(e.target.checked));
+    }
+    const cb = document.getElementById('hbCheck'); if (cb) cb.checked = hideBlockedOn;
+    document.body.classList.toggle('hide-blocked', hideBlockedOn);
+    const grid = document.getElementById('homeGrid');
+    if (grid && typeof MutationObserver !== 'undefined') {
+        new MutationObserver(muts => { // results, load more, the trending list: every batch of new cards is looked at
+            if (hideBlockedOn && muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && n.classList.contains('vc')))) scanGrid();
+        }).observe(grid, { childList: true });
+    }
+    scanGrid();
+    updateHideBar();
+}
+function renderBlockedList() {
+    const box = document.getElementById('blockedList');
+    if (!box) return;
+    box.textContent = '';
+    if (!blockedThumbs.length) {
+        const d = document.createElement('div');
+        d.className = 'settings-row-hint';
+        d.textContent = 'Nothing learned yet. Tick Hide blocked videos on the Home page and search for something.';
+        box.appendChild(d);
+        return;
+    }
+    blockedThumbs.forEach((b, i) => {
+        const row = document.createElement('div'); row.className = 'bp-item';
+        const pv = document.createElement('img'); pv.className = 'bp-pv'; pv.alt = '';
+        if (typeof b.pv === 'string' && PV_OK.test(b.pv)) pv.src = b.pv; else pv.style.visibility = 'hidden';
+        const txt = document.createElement('div'); txt.className = 'bp-txt';
+        const when = new Date(b.added);
+        txt.textContent = `Picture ${i + 1} · ${b.fp.split(':')[0]}` + (isNaN(when) ? '' : ` · learned ${when.toLocaleDateString()}`);
+        const x = document.createElement('button'); x.className = 'key-mini-btn red'; x.textContent = '✕';
+        x.title = 'Not blocked: stop hiding this picture'; x.setAttribute('aria-label', x.title);
+        x.onclick = () => unblockPicture(b.fp);
+        row.append(pv, txt, x);
+        box.appendChild(row);
+    });
+}
+
 /* ═══════════════════════════════════════════
    API KEY HELPERS
 ═══════════════════════════════════════════ */
@@ -1334,9 +1588,15 @@ function nextPublicKey() {
     return null;
 }
 
+/* A personal key that hit a key problem (daily limit, blocked, invalid) is skipped for the rest of the Pacific
+   day, like a public key, and tried again after that. `badDay` is the day it failed. A key saved as 'bad'
+   with no day (older versions never saved one) counts as not benched, so it gets another try. */
+function keyBenched(k) { return k.status === 'bad' && k.badDay === pacificDateStamp(); }
+function usablePersonalKeys() { return apiKeys.filter(k => !keyBenched(k) && !isKeyPublic(k.key)); }
+
 async function getWorkingKey() {
     if (accessMode === 'private') {
-        const usable = apiKeys.filter(k => k.status !== 'bad' && !isKeyPublic(k.key));
+        const usable = usablePersonalKeys();
         if (usable.length) return { key: usable[0].key, source:'personal', ref: usable[0] };
         return null;
     }
@@ -1356,14 +1616,14 @@ function markKeyBad(keyRef, err) {
     }
     if (keyRef.source === 'personal') {
         const k = apiKeys.find(k => k.key === keyRef.key);
-        if (k && (!err || isKeyFault(err))) { k.status = 'bad'; saveKeys(); renderKeyList(); }   // a 400 (bad request) says nothing about the key
+        if (k && isKeyFault(err)) { k.status = 'bad'; k.badDay = pacificDateStamp(); saveKeys(); renderKeyList(); }   // a 400 (bad request) says nothing about the key
     }
 }
 function markKeyOk(keyRef) {
     if (!keyRef) return;
     if (keyRef.source === 'personal') {
         const k = apiKeys.find(k => k.key === keyRef.key);
-        if (k && k.status !== 'ok') { k.status = 'ok'; saveKeys(); renderKeyList(); }
+        if (k && k.status !== 'ok') { k.status = 'ok'; delete k.badDay; saveKeys(); renderKeyList(); }
     } else if (keyRef.source === 'public') {
         recordPublicSearch();
         updatePublicUsageUI();
@@ -1417,7 +1677,7 @@ function renderKeyList() {
         if (!apiKeys.length) {
             wrap.innerHTML = `<div style="font-size:12px;color:var(--text2);padding:10px 0">No keys added yet. Click <strong>Get Key</strong> above for a step-by-step guide, then paste it below.</div>`;
         } else {
-            const usableKeys = apiKeys.filter(k => k.status !== 'bad' && !isKeyPublic(k.key));
+            const usableKeys = usablePersonalKeys();
             const firstUsableId = usableKeys.length ? usableKeys[0].id : null;
             wrap.innerHTML = '';
             apiKeys.forEach((k) => {
@@ -1426,7 +1686,7 @@ function renderKeyList() {
                 const masked = k.key.length > 10 ? k.key.slice(0,6) + '••••••' + k.key.slice(-4) : k.key;
                 const publicMatch = isKeyPublic(k.key);
                 row.innerHTML = `
-                    <div class="key-dot ${k.status==='ok'?'ok':k.status==='bad'?'bad':k.status==='checking'?'checking':''}"></div>
+                    <div class="key-dot ${k.status==='ok'?'ok':keyBenched(k)?'bad':k.status==='checking'?'checking':''}"${keyBenched(k) ? ' title="Stopped working today (daily limit or blocked). It is tried again after midnight Pacific."' : ''}></div>
                     <div class="key-name">${esc(k.name)}</div>
                     <div class="key-val">${esc(masked)}</div>
                     ${publicMatch ? '<span class="key-active-badge" style="background:rgba(224,167,42,.15);color:#e0a72a;border-color:#e0a72a">MATCHES PUBLIC POOL</span>' : ''}
@@ -1478,25 +1738,40 @@ function updatePublicUsageUI() {
     }
 }
 
-function checkOneKey(id) {
-    const k = apiKeys.find(k => k.id === id);
-    if (!k) return;
-    k.status = 'checking'; renderKeyList();
-    fetch(`https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=${k.key}`)
-        .then(r => r.json())
-        .then(d => { k.status = (d.error ? 'bad' : 'ok'); saveKeys(); renderKeyList(); })
-        .catch(() => { k.status = 'bad'; saveKeys(); renderKeyList(); });
+/* One cheap request says whether a key works: 'ok', 'bad', or null when it can't tell (offline,
+   no answer, trouble at YouTube's end). Only a key-related error makes a key bad. */
+async function testKey(key) {
+    try {
+        const d = await ytJson(`https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=${key}`);
+        return !d.error ? 'ok' : isKeyFault(d.error) ? 'bad' : null;
+    } catch (e) { return null; }
 }
 
-function checkAllKeys() {
-    if (!apiKeys.length) { showToast('No keys to check — add one first', 'err'); return; }
-    apiKeys.forEach(k => k.status = 'checking');
+// A key that can't be checked keeps the status it had. Returns how many couldn't be.
+async function checkKeys(list) {
+    const before = list.map(k => k.status === 'checking' ? 'unknown' : k.status);
+    list.forEach(k => k.status = 'checking');
     renderKeyList();
-    Promise.all(apiKeys.map(k =>
-        fetch(`https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=${k.key}`)
-            .then(r => r.json()).then(d => { k.status = (d.error ? 'bad' : 'ok'); })
-            .catch(() => { k.status = 'bad'; })
-    )).then(() => { saveKeys(); renderKeyList(); showToast('Key check complete', 'ok'); });
+    const verdicts = await Promise.all(list.map(k => testKey(k.key)));
+    list.forEach((k, i) => {
+        k.status = verdicts[i] || before[i];
+        if (verdicts[i] === 'bad') k.badDay = pacificDateStamp();   // skipped for the rest of the day, as after a failed search
+        else if (verdicts[i] === 'ok') delete k.badDay;
+    });
+    saveKeys(); renderKeyList();
+    return verdicts.filter(v => !v).length;
+}
+
+async function checkOneKey(id) {
+    const k = apiKeys.find(k => k.id === id);
+    if (k && await checkKeys([k])) showToast("Couldn't check that key — check your connection and try again", 'err');
+}
+
+async function checkAllKeys() {
+    if (!apiKeys.length) { showToast('No keys to check — add one first', 'err'); return; }
+    const missed = await checkKeys([...apiKeys]);
+    if (missed) showToast(`Couldn't check ${missed} key${missed === 1 ? '' : 's'} — check your connection and try again`, 'err');
+    else showToast('Key check complete', 'ok');
 }
 
 
@@ -1652,7 +1927,7 @@ async function performSearch(forceQ) {
     document.getElementById('homeTitle').innerHTML = `Results for "<em>${esc(q)}</em>"`;
     updateFTags(); showSkel('homeGrid');
     document.getElementById('lmWrap').style.display = 'none';
-    doSearch(q, cacheKey, key, 0, seq, ctx);
+    doSearch(q, cacheKey, key, seq, ctx);
 }
 
 function showNoKeyState(q) {
@@ -1663,6 +1938,8 @@ function showNoKeyState(q) {
     document.getElementById('lmWrap').style.display = 'none';
     if (accessMode === 'public') {
         grid.innerHTML = `<div class="nores-hint"><h3>Couldn't reach the public key pool</h3><p>The shared key list didn't load, or every key in it is failing right now. Try again in a bit, or add your own key for guaranteed access.</p><button class="ebtn" onclick="nav('settings')">Open Settings</button></div>`;
+    } else if (apiKeys.some(k => !isKeyPublic(k.key))) {   // keys exist, but all of them are benched until the Pacific day ends
+        grid.innerHTML = `<div class="nores-hint"><h3>Your keys are used up for today</h3><p>Every key you added hit its daily limit or was blocked. YouTube resets the limit around midnight Pacific, and your keys are tried again then. You can check them in Settings, add another key, or switch to Public mode.</p><button class="ebtn" onclick="nav('settings')">Open Settings → Check Keys</button></div>`;
     } else {
         grid.innerHTML = `<div class="nores-hint"><h3>No API key yet</h3><p>You'll need a YouTube API key to search. Add your own free key for unlimited use, or switch to Public mode for limited access with no setup.</p><button class="ebtn" onclick="nav('settings')">Open Settings → Add a Key</button></div>`;
     }
@@ -1715,25 +1992,37 @@ function buildDetailMap(items) {
     return map;
 }
 
-function doSearch(q, cacheKey, keyRef, retryCount, seq = searchSeq, ctx = curSearch || makeSearchCtx(q)) {
-    ytJson(buildSearchUrl(ctx, keyRef.key)).then(async d => {
-        if (d.error) {
-            markKeyBad(keyRef, d.error);
-            if (seq !== searchSeq) return;
-            if (!isKeyFault(d.error)) { showErr('homeGrid'); document.getElementById('lmWrap').style.display = 'none'; return; }   // e.g. a 400: another key would fail the same way
-            if ((retryCount||0) < 3) {
-                const nextKey = await getWorkingKey();
-                if (nextKey && seq === searchSeq) { showToast('That key failed — trying another…', 'err'); doSearch(q, cacheKey, nextKey, (retryCount||0)+1, seq, ctx); return; }
-            }
-            if (seq === searchSeq) showNoWorkingKeyState(q);
-            return;
-        }
-        markKeyOk(keyRef);               // the request happened, so it counts even if the user has moved on
-        if (seq !== searchSeq) return;   // stale: a newer search / Home click replaced this one
+/* The request behind both the first page and "Load more". A key-related error benches that key and
+   moves on to the next one (up to 3 more); any other API error comes back at once, because another key
+   would fail the same way. Resolves to { data, keyRef } or { failed: 'keys' | 'api' | 'stale' };
+   'stale' means a newer search / Home click has replaced this one. Rejects on a network failure. */
+async function searchRequest(ctx, keyRef, seq, pageToken) {
+    for (let retries = 0; ; retries++) {
+        const data = await ytJson(buildSearchUrl(ctx, keyRef.key, pageToken));
+        if (data.error) markKeyBad(keyRef, data.error);
+        else markKeyOk(keyRef);   // the request happened, so it counts even if the user has moved on
+        if (seq !== searchSeq) return { failed: 'stale' };
+        if (!data.error) return { data, keyRef };
+        if (!isKeyFault(data.error)) return { failed: 'api' };   // e.g. a 400
+        const next = retries < 3 ? await getWorkingKey() : null;
+        if (seq !== searchSeq) return { failed: 'stale' };
+        if (!next) return { failed: 'keys' };
+        showToast('That key failed — trying another…', 'err');
+        keyRef = next;
+    }
+}
+
+async function doSearch(q, cacheKey, keyRef, seq = searchSeq, ctx = curSearch || makeSearchCtx(q)) {
+    try {
+        const r = await searchRequest(ctx, keyRef, seq);
+        if (r.failed === 'stale') return;
+        if (r.failed === 'keys') { showNoWorkingKeyState(q); return; }
+        if (r.failed) { showErr('homeGrid'); document.getElementById('lmWrap').style.display = 'none'; return; }
+        const d = r.data;
         if (!d.items || !d.items.length) { showZeroResults(q); return; }
         nextPageToken = d.nextPageToken || null;
-        fetchDetails(d.items, cacheKey, d.pageInfo?.totalResults, nextPageToken, keyRef, seq, ctx);
-    }).catch(() => { if (seq === searchSeq) showErr('homeGrid'); });
+        fetchDetails(d.items, cacheKey, d.pageInfo?.totalResults, nextPageToken, r.keyRef, seq, ctx);
+    } catch (e) { if (seq === searchSeq) showErr('homeGrid'); }
 }
 
 function showZeroResults(q) {
@@ -1743,7 +2032,7 @@ function showZeroResults(q) {
 }
 
 function showNoWorkingKeyState(q) {
-    document.getElementById('homeGrid').innerHTML = `<div class="nores-hint"><h3>All available keys stopped working</h3><p>${accessMode === 'public' ? "The public keys tried just now all failed. Try again in a moment, or add your own key in Settings for reliable access." : "This can happen if a key hits its daily quota or was entered incorrectly. Check your keys or add a new one."}</p><button class="ebtn" onclick="nav('settings')">Open Settings → Check Keys</button></div>`;
+    document.getElementById('homeGrid').innerHTML = `<div class="nores-hint"><h3>All available keys stopped working</h3><p>${accessMode === 'public' ? "The public keys tried just now all failed. Try again in a moment, or add your own key in Settings for reliable access." : "This can happen if a key hits its daily quota (it is tried again after midnight Pacific) or was entered incorrectly. Check your keys or add a new one."}</p><button class="ebtn" onclick="nav('settings')">Open Settings → Check Keys</button></div>`;
     document.getElementById('lmWrap').style.display = 'none';
 }
 
@@ -1788,18 +2077,18 @@ async function loadMore() {
             finish(`Daily public limit reached (${S.PUBLIC_SEARCH_LIMIT})`);
             return;
         }
-        const keyRef = await getWorkingKey();
+        const firstKey = await getWorkingKey();
         if (seq !== searchSeq) return;
-        if (!keyRef) { showToast('No working key right now — try again in a moment', 'err'); finish(); return; }
-        const d = await ytJson(buildSearchUrl(ctx, keyRef.key, token));
-        if (d.error || !d.items) {
-            markKeyBad(keyRef, d.error);
-            if (seq === searchSeq) showToast('That key failed — try again to use another key', 'err');
+        const r = firstKey ? await searchRequest(ctx, firstKey, seq, token) : { failed: 'keys' };
+        if (r.failed === 'stale') return;
+        if (r.failed || !r.data.items) {
+            showToast(r.failed === 'keys' ? 'No working key right now — try again in a moment'
+                    : r.failed === 'api'  ? "YouTube couldn't load the next page — try searching again"
+                    : 'Could not load more — try again', 'err');
             finish();
             return;
         }
-        markKeyOk(keyRef);
-        if (seq !== searchSeq) return;   // user started a new search meanwhile
+        const { data: d, keyRef } = r;
         nextPageToken = d.nextPageToken || null;
         const ids = d.items.map(v => v.id && v.id.videoId).filter(Boolean).join(',');
         let map = {};
@@ -2099,6 +2388,7 @@ function renderLibTabs(plKeys) {
         tab.className = 'pl-tab' + (key===curListKey ? ' on' : '');
         tab.innerHTML = `<span>📁 ${esc(pl.name)}</span><span class="plct">${pl.videos.length}</span><span class="pl-dots">⋮</span>`;
         tab.querySelector('.pl-dots').onclick = (e) => openPlMenu(e, key);
+        a11yClickable(tab, 'Playlist ' + pl.name); a11yClickable(tab.querySelector('.pl-dots'), 'Options for ' + pl.name);
         tab.onclick = (e) => { if (e.target.classList.contains('pl-dots')) return; curListKey = key; renderLibrary(); };
         wrap.appendChild(tab);
     });
@@ -2389,7 +2679,17 @@ function importKeys(keyPairs) {
 /* ═══════════════════════════════════════════
    UNIFIED IMPORT
 ═══════════════════════════════════════════ */
-function runFullImport(areaId) {
+/* The Import button. One import at a time: restoring history waits for titles, and a second click meanwhile would only repeat it. */
+let importBusy = false;
+async function runFullImport(areaId) {
+    if (importBusy) { showToast('Still importing — wait a moment', 'err'); return; }
+    importBusy = true;
+    try { await doFullImport(areaId); }
+    catch (e) { console.error(e); showToast('Import failed: ' + ((e && e.message) || e), 'err'); }
+    finally { importBusy = false; }
+}
+
+async function doFullImport(areaId) {
     const raw = document.getElementById(areaId).value.trim();
     if (!raw) { showToast('Nothing to import — paste text or upload a file first','err'); return; }
     if (raw[0] === '{' && importBackupJson(raw)) return;
@@ -2403,51 +2703,70 @@ function runFullImport(areaId) {
     const histIds  = parseHistBlock(body);
 
     if (blocks.length || keyPairs.length || histIds.length) {
-        let addedKeys = 0, addedHist = 0;
+        let addedKeys = 0, addedHist = 0, histNote = '';
         if (keyPairs.length) addedKeys = importKeys(keyPairs);
-        if (histIds.length) addedHist = mergeHistoryIds(histIds);
+        if (histIds.length) { const hr = await mergeHistoryIds(histIds); addedHist = hr.added + hr.titled; histNote = untitledNote(hr.untitled); }
 
         if (blocks.length) {
-            importPlaylistBlocks(blocks, () => {
+            await importPlaylistBlocks(blocks, note => {
                 const extras = [addedKeys?`${addedKeys} key(s)`:null, addedHist?`${addedHist} history item(s)`:null].filter(Boolean).join(', ');
-                if (extras) showToast(`Imported playlists + ${extras} ✓`, 'ok');
+                if (extras) showToast(`Imported playlists + ${extras} ✓${note}${histNote}`, 'ok');
             });
         } else {
             closePanel('importOnlyPanel'); closePanel('importOnlyPanelLib');
             const parts = [];
             if (addedKeys) parts.push(`${addedKeys} key(s)`);
             if (addedHist) parts.push(`${addedHist} history item(s)`);
-            showToast(parts.length ? `Imported ${parts.join(', ')} ✓` : 'Nothing new to import', parts.length ? 'ok' : 'err');
+            showToast(parts.length ? `Imported ${parts.join(', ')} ✓${histNote}` : `Nothing new to import${histNote}`, parts.length ? 'ok' : 'err');
             if (curPage==='history') renderHistory();
         }
         return;
     }
 
-    importPlainIds(raw);
+    await importPlainIds(raw);
 }
 
-function mergeHistoryIds(ids) {
-    let added = 0;
-    const existing = new Set(hist.map(h=>h.id));
-    ids.forEach(id => {
-        if (!isVid(id) || existing.has(id)) return;
-        hist.push({ id, title:id, thumbnail:`https://i.ytimg.com/vi/${id}/mqdefault.jpg`, watchedAt:new Date().toISOString() });
-        added++;
+/* Restores History from the IDs in a .txt backup or one-liner (`HIST=(…)`, most recent first).
+   Titles come from fetchVideoMeta (a used-up key is skipped; it doesn't count toward the daily cap). The listed
+   order is kept by giving each entry a time one second earlier than the one above it. Restored entries count as
+   older than everything already in History, so when the 200-item cap is hit the end of the restored list is
+   dropped, never something you already had. An entry that is already there keeps its time, but if it was saved
+   with its ID as the title (older versions did that) it gets its real title now.
+   Returns { added, titled, untitled }: entries kept, existing entries that got a title, and a Set of the IDs
+   still without one (the lookup failed, or YouTube doesn't know the video). */
+async function mergeHistoryIds(ids) {
+    const MAX = 200, list = [...new Set(ids.filter(isVid))];
+    const entry = id => hist.find(h => h.id === id);
+    const fresh = new Set(list.filter(id => !entry(id)).slice(0, Math.max(0, MAX - hist.length)));
+    const lookup = list.filter(id => fresh.has(id) || (entry(id) && entry(id).title === id));
+    let meta = {};
+    if (lookup.length) { showToast(`Fetching titles for ${lookup.length} history item(s)…`); meta = (await fetchVideoMeta(lookup)).meta; }
+    const metaOf = id => Object.prototype.hasOwnProperty.call(meta, id) ? meta[id] : null;
+
+    /* merge into the history as it is now: it may have changed while the titles were being fetched */
+    const have = new Set(hist.map(h => h.id));
+    const times = hist.map(h => Date.parse(h.watchedAt)).filter(Number.isFinite);
+    const top = times.length ? Math.min(...times) - 1000 : Date.now();
+    const added = list.filter(id => fresh.has(id) && !have.has(id)).map((id, i) => {
+        const m = metaOf(id);
+        return { id, title: m ? m.title : id, thumbnail: m ? m.thumbnail : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, watchedAt: new Date(top - i * 1000).toISOString() };
     });
-    if (added) {
-        hist.sort((a,b) => new Date(b.watchedAt) - new Date(a.watchedAt));
-        hist = hist.slice(0,200);
+    let titled = 0;
+    hist.forEach(h => { const m = metaOf(h.id); if (m && h.title === h.id && m.title !== h.id) { h.title = m.title; h.thumbnail = m.thumbnail; titled++; } });
+    if (added.length || titled) {
+        hist = hist.concat(added).sort((a,b) => new Date(b.watchedAt) - new Date(a.watchedAt)).slice(0, MAX);
         localStorage.setItem('videoHistory', JSON.stringify(hist));
         updateHistCt();
     }
-    return added;
+    const untitled = new Set(lookup.filter(id => entry(id) && entry(id).title === id));
+    return { added: added.filter(e => hist.includes(e)).length, titled, untitled };
 }
 
 async function importPlaylistBlocks(blocks, onDone) {
     let addedVideos = 0, createdLists = 0;
     const idsNeeded = new Set();
     blocks.forEach(b => b.ids.forEach(id => idsNeeded.add(id)));
-    const knownMeta = {};
+    let knownMeta = {}, note = '';
 
     const finish = () => {
         blocks.forEach(b => {
@@ -2468,25 +2787,42 @@ async function importPlaylistBlocks(blocks, onDone) {
         ['importOnlyPanel','importOnlyPanelLib'].forEach(closePanel);
         if (curPage==='watch-later') renderWL();
         else if (curPage==='library') renderLibrary();
-        showToast(`Imported ${addedVideos} video(s) across ${blocks.length} list(s)${createdLists?`, ${createdLists} new`:''}`, 'ok');
-        if (onDone) onDone();
+        showToast(`Imported ${addedVideos} video(s) across ${blocks.length} list(s)${createdLists?`, ${createdLists} new`:''}${note}`, 'ok');
+        if (onDone) onDone(note);
     };
 
-    const keyRef = await getWorkingKey();
-    const idList = [...idsNeeded];
-    if (keyRef && idList.length) {
-        const batches = [];
-        for (let i=0;i<idList.length;i+=50) batches.push(idList.slice(i,i+50));
-        Promise.all(batches.map(b => ytJson(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${b.join(',')}&key=${keyRef.key}`).catch(()=>({}))))
-            .then(results => {
-                results.forEach(data => (data.items||[]).forEach(item => {
-                    knownMeta[item.id] = { title:item.snippet.title, thumbnail:item.snippet.thumbnails.medium?.url||`https://i.ytimg.com/vi/${item.id}/mqdefault.jpg`, channel:item.snippet.channelTitle||'' };
-                }));
-                finish();
-            }).catch(finish);
-    } else {
-        finish();
+    const r = await fetchVideoMeta([...idsNeeded]);
+    knownMeta = r.meta; note = untitledNote(r.missed);
+    finish();
+}
+
+const blankMeta = id => ({ title:id, thumbnail:`https://i.ytimg.com/vi/${id}/mqdefault.jpg`, channel:'' });
+const untitledNote = missed => missed.size ? ` (${missed.size} without titles: couldn't get them from YouTube)` : '';
+
+/* Titles for imported IDs, 50 per request. A used-up key is benched and the next one tried. Never throws,
+   and doesn't count toward the daily search cap. `missed` holds IDs that couldn't be looked up at all,
+   which is different from IDs YouTube was asked about and doesn't know. */
+async function fetchVideoMeta(ids) {
+    const meta = {}, missed = new Set();
+    for (let i = 0; i < ids.length; i += 50) {
+        const batch = ids.slice(i, i + 50);
+        let items = null;
+        try {
+            for (let tries = 0; tries < 4 && !items; tries++) {
+                const keyRef = await getWorkingKey();
+                if (!keyRef) break;
+                const d = await ytJson(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${batch.join(',')}&key=${keyRef.key}`);
+                if (!d.error) items = d.items || [];
+                else { markKeyBad(keyRef, d.error); if (!isKeyFault(d.error)) break; }
+            }
+        } catch (e) { /* offline or timed out */ }
+        if (!items) { batch.forEach(id => missed.add(id)); continue; }
+        items.forEach(v => {
+            const s = v.snippet || {}, blank = blankMeta(v.id);
+            meta[v.id] = { title: s.title || v.id, thumbnail: s.thumbnails?.medium?.url || blank.thumbnail, channel: s.channelTitle || '' };
+        });
     }
+    return { meta, missed };
 }
 
 async function importPlainIds(raw) {
@@ -2495,36 +2831,20 @@ async function importPlainIds(raw) {
     tokens.forEach(t => {
         const id = extractVideoId(t);
         if (!id || !isVid(id)) { skipped.push(t); return; }
-        if (isInPlaylist('WL', id)) { skipped.push(id+' (dup)'); return; }
+        if (isInPlaylist('WL', id) || newIds.includes(id)) { skipped.push(id+' (dup)'); return; }
         newIds.push(id);
     });
     if (!newIds.length) { showToast('No new valid IDs found','err'); return; }
-    const keyRef = await getWorkingKey();
-    if (!keyRef) {
-        newIds.forEach(id => addVideoToPlaylist('WL', {id, title:id, thumbnail:`https://i.ytimg.com/vi/${id}/mqdefault.jpg`, channel:''}));
-        ['importOnlyPanel','importOnlyPanelLib'].forEach(closePanel);
-        if (curPage==='watch-later') renderWL();
-        else if (curPage==='library') renderLibrary();
-        showToast(`${newIds.length} video(s) imported (no key — titles unavailable)`, 'ok');
-        return;
-    }
     showToast(`Fetching ${newIds.length} video(s)…`);
-    const batches=[];
-    for (let i=0; i<newIds.length; i+=50) batches.push(newIds.slice(i,i+50));
-    Promise.all(batches.map(b => ytJson(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${b.join(',')}&key=${keyRef.key}`)))
-        .then(results => {
-            let added=0;
-            results.forEach(data => {
-                (data.items||[]).forEach(item => {
-                    addVideoToPlaylist('WL', {id:item.id, title:item.snippet.title, thumbnail:item.snippet.thumbnails.medium?.url||'', channel:item.snippet.channelTitle||''});
-                    added++;
-                });
-            });
-            ['importOnlyPanel','importOnlyPanelLib'].forEach(closePanel);
-            if (curPage==='watch-later') renderWL();
-            else if (curPage==='library') renderLibrary();
-            showToast(`${added} video${added!==1?'s':''} imported!${skipped.length?` (${skipped.length} skipped)`:''}`, 'ok');
-        }).catch(() => showToast('Import failed — check your connection','err'));
+    const { meta, missed } = await fetchVideoMeta(newIds);
+    const add = newIds.filter(id => meta[id] || missed.has(id));
+    add.forEach(id => addVideoToPlaylist('WL', { id, ...(meta[id] || blankMeta(id)) }));
+    ['importOnlyPanel','importOnlyPanelLib'].forEach(closePanel);
+    if (curPage==='watch-later') renderWL();
+    else if (curPage==='library') renderLibrary();
+    const unknown = newIds.length - add.length;
+    const extra = (skipped.length ? ` (${skipped.length} skipped)` : '') + (unknown ? ` (${unknown} not found on YouTube)` : '') + untitledNote(missed);
+    showToast(`${add.length} video${add.length!==1?'s':''} imported${extra}`, add.length ? 'ok' : 'err');
 }
 
 /* ═══════════════════════════════════════════
@@ -3059,8 +3379,10 @@ function showCtx(e, video) {
     document.getElementById('ctx-ch').style.display = video.channel ? '' : 'none';
     refreshOpenLabels();
     const menu = document.getElementById('ctxMenu');
-    menu.style.left = Math.min(e.clientX, window.innerWidth-186)+'px';
-    menu.style.top  = Math.min(e.clientY, window.innerHeight-210)+'px';
+    let x = e.clientX, y = e.clientY;
+    if (!x && !y && e.target.getBoundingClientRect) { const r = e.target.getBoundingClientRect(); x = r.left; y = r.top; }   // opened from the keyboard
+    menu.style.left = Math.min(x, window.innerWidth-186)+'px';
+    menu.style.top  = Math.min(y, window.innerHeight-210)+'px';
     menu.classList.add('on');
 }
 
@@ -3091,6 +3413,7 @@ function ctxAction(action) {
    KEYBOARD SHORTCUTS
 ═══════════════════════════════════════════ */
 function bindKeyboard() {
+    bindLayers();
     document.addEventListener('keydown', e => {
         const tag = document.activeElement.tagName;
         if (['INPUT','TEXTAREA','SELECT'].includes(tag)) return;
@@ -3110,6 +3433,64 @@ function bindKeyboard() {
     document.getElementById('sbox').addEventListener('keydown', e => {
         if (e.key==='Escape') { e.target.value=''; e.target.blur(); document.getElementById('sugBox').classList.remove('on'); goHome(); }
     });
+}
+
+/* Keyboard support for pop-ups and menus. It watches each one's "on" class,
+   so the open/close functions don't need to know about it. */
+function bindLayers() {
+    const LAYERS = '.modal-bg, #ctxMenu, #plMenu, #atpMenu, .dd-menu, .open-menu';
+    const ITEMS = '.ctx, .atp-item, .dd-item, .open-menu > div';
+    const stack = [];   // open layers, newest last: { el, back (focus to return to), at }
+    // Closing with a mouse or finger leaves focus where the click put it, so Space still scrolls the page afterwards.
+    let byPointer = false;
+    document.addEventListener('pointerdown', () => { byPointer = true; }, true);
+    document.addEventListener('keydown', () => { byPointer = false; }, true);
+    const inLayer = el => [...el.querySelectorAll(ITEMS + ', button, input')].filter(n => !n.disabled && n.style.display !== 'none');
+    document.querySelectorAll('.modal-bg > .modal').forEach(m => {
+        m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.tabIndex = -1;
+    });
+    const sync = el => {
+        let layer = stack.find(l => l.el === el);
+        if (!el.classList.contains('on')) {
+            if (!layer) return;
+            stack.splice(stack.indexOf(layer), 1);
+            if (!byPointer && (el.contains(document.activeElement) || document.activeElement === document.body)) layer.back?.focus?.({ preventScroll: true });
+            return;
+        }
+        el.querySelectorAll(ITEMS).forEach(n => {
+            n.tabIndex = 0; n.setAttribute('role', 'button');
+            const check = n.querySelector('.atp-check');
+            if (check) n.setAttribute('aria-pressed', String(check.classList.contains('on')));
+        });
+        el.querySelector('.modal')?.setAttribute('aria-label', el.querySelector('h2')?.textContent || 'Dialog');
+        if (!layer) stack.push(layer = { el, back: document.activeElement, at: 0 });
+        else if (document.activeElement !== document.body) return;
+        (inLayer(el)[layer.at] || el.querySelector('.modal') || el).focus();
+    };
+    new MutationObserver(records => {
+        const changed = [...new Set(records.map(r => r.target).filter(t => t.matches?.(LAYERS)))];
+        changed.sort((a, b) => a.classList.contains('on') - b.classList.contains('on'));   // closes first, so focus lands right
+        changed.forEach(sync);
+    }).observe(document.body, { subtree: true, childList: true, attributeFilter: ['class'] });
+    document.addEventListener('focusin', e => {
+        const top = stack[stack.length - 1];
+        const i = top ? inLayer(top.el).indexOf(e.target) : -1;
+        if (i >= 0) top.at = i;
+    });
+    document.addEventListener('keydown', e => {
+        const top = stack[stack.length - 1];
+        if (!top || !top.el.classList.contains('on')) return;
+        const list = inLayer(top.el), i = list.indexOf(document.activeElement), typing = e.target.tagName === 'INPUT';
+        const arrow = typing ? 0 : e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (e.key === 'Escape') top.el.classList.remove('on');
+        else if (e.key === 'Tab' || arrow) {
+            const step = arrow || (e.shiftKey ? -1 : 1);
+            (list[i < 0 ? 0 : (i + step + list.length) % list.length] || top.el.querySelector('.modal'))?.focus();
+        }
+        else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.(ITEMS)) e.target.click();
+        else { if (!typing && !e.ctrlKey && !e.metaKey) e.stopPropagation(); return; }   // no app shortcuts behind a pop-up
+        e.preventDefault(); e.stopPropagation();
+    }, true);
 }
 
 function openShortcuts()  { document.getElementById('shortcutsModal').classList.add('on'); }
