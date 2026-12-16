@@ -303,6 +303,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .nores-hint{grid-column:1/-1;text-align:center;padding:60px 20px}
 .nores-hint h3{font-size:16px;margin-bottom:8px;font-weight:500}
 .nores-hint p{font-size:13px;color:var(--text2);margin-bottom:16px}
+.ch-bar{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.ch-bar .pg-title{margin:0}
 
 /* API KEY HERO */
 .key-hero-box{background:linear-gradient(135deg,var(--card),var(--bg2));border:1px solid var(--border);border-radius:16px;padding:26px 28px;position:relative;overflow:hidden}
@@ -360,6 +362,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .hb-note{font-size:12px;color:var(--text2)}
 .hb-note.warn{color:#e0a72a}
 body.hide-blocked .vc.pic-blocked{display:none}
+body.hide-blocked #homeGrid.hb-net-ok .vc.thumb-bad{display:none}
 .bp-item{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--border)}
 .bp-pv{width:64px;height:36px;object-fit:cover;border-radius:4px;background:var(--bg2);flex-shrink:0}
 .bp-txt{flex:1;min-width:0;font-size:12px;color:var(--text2)}
@@ -476,6 +479,18 @@ body.hide-blocked .vc.pic-blocked{display:none}
         <div class="vgrid" id="homeGrid"></div>
         <div class="lm-wrap" id="lmWrap" style="display:none">
             <button class="lm-btn" id="lmBtn" onclick="loadMore()">Load more videos</button>
+        </div>
+    </div>
+
+    <!-- CHANNEL -->
+    <div id="pg-channel" class="pg">
+        <div class="ch-bar">
+            <button class="ebtn" onclick="closeChannel()">← Back</button>
+            <h1 class="pg-title" id="chTitle"></h1>
+        </div>
+        <div class="vgrid" id="chGrid"></div>
+        <div class="lm-wrap" id="chLm" style="display:none">
+            <button class="lm-btn" id="chLmBtn" onclick="loadChannelPage(chSeq, true)">Load more videos</button>
         </div>
     </div>
 
@@ -666,7 +681,7 @@ body.hide-blocked .vc.pic-blocked{display:none}
             <div class='settings-row' style='border-bottom:none'>
                 <div>
                     <div class='settings-row-label'>Pictures that count as blocked</div>
-                    <div class='settings-row-hint'>When 3 or more videos from different channels show the exact same thumbnail, it is remembered here as a blocked picture. The Hide blocked videos box at the top of Home hides every video that shows one. Press the X if a picture was learned by mistake.</div>
+                    <div class='settings-row-hint'>When 3 or more videos from different channels show the exact same thumbnail, it is remembered here as a blocked picture. The Hide blocked videos box at the top of Home hides every video that shows one, and also the videos whose thumbnail does not load at all (as long as another thumbnail on the page does). Press the X if a picture was learned by mistake.</div>
                 </div>
                 <button class='abtn a-sec' onclick='forgetAllBlocked()'>Forget all</button>
             </div>
@@ -878,6 +893,7 @@ async function loadDynamicHome() {
                     id: v.id,
                     title: sn.title || '',
                     channel: sn.channelTitle || '',
+                    channelId: sn.channelId || '',
                     views: (vc != null && vc !== '') ? formatDynNum(vc) + ' views' : '',   // live streams and hidden counts have no view count
                     duration: fmtDur(v.contentDetails && v.contentDetails.duration)
                 };
@@ -1133,14 +1149,14 @@ function renderHome() {
     updateFTags();
     S.HOME_VIDEOS.forEach(v => {
         const thumb = `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;
-        grid.appendChild(makeCard(v.id, v.title, v.channel, v.views, v.duration, thumb, false));
+        grid.appendChild(makeCard(v.id, v.title, v.channel, v.views, v.duration, thumb, false, undefined, v.channelId));
     });
 }
 
 /* ═══════════════════════════════════════════
    CARD BUILDER (V20: Added Lazy Loading)
 ═══════════════════════════════════════════ */
-function makeCard(id, rawTitle, rawChannel, meta, duration, thumb, isPlaylistCard, listKey) {
+function makeCard(id, rawTitle, rawChannel, meta, duration, thumb, isPlaylistCard, listKey, chId) {
     // Titles and channel names arrive from the API HTML-escaped ("Don&#39;t") and older saved lists
     // contain them that way too. Decode once into plain text; below, every piece of text goes into
     // the markup through esc() and every button is wired with a closure, so no title or channel
@@ -1156,6 +1172,7 @@ function makeCard(id, rawTitle, rawChannel, meta, duration, thumb, isPlaylistCar
     card.dataset.title = title;
     card.dataset.channel = channel;
     card.dataset.thumb = thumb || '';
+    if (chId) card.dataset.chid = chId;
 
     if (isPlaylistCard) {
         const key = listKey || curListKey || 'WL';
@@ -1179,7 +1196,7 @@ function makeCard(id, rawTitle, rawChannel, meta, duration, thumb, isPlaylistCar
                 <span class="wl-check-lbl">${isWatched?'Watched':'Mark as watched'}</span>
             </div>`;
         card.querySelector('.rm-btn').onclick = e => key === 'WL' ? removeFromWL(id, e) : removeFromCurrentList(id, e);
-        card.querySelector('.vch').onclick = e => searchChannel(channel, e);
+        card.querySelector('.vch').onclick = e => openChannel(chId, channel, e);
         card.querySelector('.wl-check').onclick = e => toggleWatched(id, e);
         card.onclick = e => {
             if (['rm-btn','wl-check','vch'].some(c => e.target.classList.contains(c))) return;
@@ -1209,7 +1226,7 @@ function makeCard(id, rawTitle, rawChannel, meta, duration, thumb, isPlaylistCar
         bWL.onclick   = e => toggleWL(id, title, thumb, e);
         bPL.onclick   = e => openAddToPlaylist(id, title, thumb, channel, e);
         bLink.onclick = e => copyLink(id, e);
-        card.querySelector('.vch').onclick = e => searchChannel(channel, e);
+        card.querySelector('.vch').onclick = e => openChannel(chId, channel, e);
         card.onclick = e => {
             if (['vbtn','vch'].some(c => e.target.classList.contains(c))) return;
             playVideo(id, title, thumb);
@@ -1218,7 +1235,7 @@ function makeCard(id, rawTitle, rawChannel, meta, duration, thumb, isPlaylistCar
     }
 
     a11yClickable(card, title);
-    const ch = card.querySelector('.vch'); if (ch) a11yClickable(ch, 'Search channel ' + channel, 'link');
+    const ch = card.querySelector('.vch'); if (ch) a11yClickable(ch, (chId ? 'Open channel ' : 'Search channel ') + channel, 'link');
     const rm = card.querySelector('.rm-btn'); if (rm) rm.setAttribute('aria-label', 'Remove from this list');
     const wc = card.querySelector('.wl-check'); if (wc) { a11yClickable(wc, 'Watched', 'checkbox'); wc.setAttribute('aria-checked', isWatched ? 'true' : 'false'); }
     card.querySelectorAll('.vbtn').forEach(b => b.setAttribute('aria-label', b.title));
@@ -1237,8 +1254,12 @@ function bindThumbCycle(card, id) {
     // a thumbnail that fails to load falls back once to the standard YouTube image, then hides
     img.addEventListener('error', () => {
         if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`; }
-        else img.style.visibility = 'hidden';
+        else {
+            img.style.visibility = 'hidden';
+            if (!frames.includes(img.src)) { card.classList.add('thumb-bad'); updateHideBar(); } // the picture itself will not load (a failed hover frame does not count): Hide blocked videos can hide this card
+        }
     });
+    img.addEventListener('load', () => updateHideBar()); // a picture that shows is how the page tells a blocked video from no connection at all
     if (window.matchMedia && matchMedia('(hover: none)').matches) return;   // no hover on touch screens: don't load the extra frames
     card.addEventListener('mouseenter', () => {
         hoverTimer = setTimeout(() => {
@@ -1259,7 +1280,8 @@ function bindThumbCycle(card, id) {
    With the box at the top of Home ticked, every result's thumbnail is looked at in a separate invisible copy (the picture
    on screen is never touched). A picture that shows up on BLK.MIN or more different videos from at least BLK.MIN_CHANNELS
    different channels is remembered as a blocked picture (localStorage blockedThumbs), and every video showing it is hidden.
-   Reading a picture's pixels needs the image server to allow it (CORS); if it does not, nothing is hidden and the bar says so. */
+   Reading a picture's pixels needs the image server to allow it (CORS); if it does not, nothing is hidden and the bar says so.
+   A card whose thumbnail does not load at all gets the class thumb-bad (see bindThumbCycle) and is hidden as well, while some other thumbnail on the page shows. */
 const BLK = { MIN: 3, MIN_CHANNELS: 2, MAX_KEPT: 12, MAX_FORGOTTEN: 60, PARALLEL: 6, TIMEOUT: 8000, FAIL_STOP: 8, WIDTH: 320, PV_WIDTH: 64, CACHE_MAX: 600, PV_MAX: 300, SEEN_MAX: 1500 };
 const FP_OK = /^[0-9]{1,5}x[0-9]{1,5}:[0-9a-f]{16}$/; // a picture id: its size, then a 64-bit hash of its pixels
 const PV_OK = /^data:image[/](?:jpeg|png);base64,[A-Za-z0-9+/=]{1,12000}$/; // the only kind of preview picture the Settings list will show
@@ -1271,7 +1293,7 @@ const fpCache = new Map(); // thumbnail address -> picture id (only pictures tha
 const pvByFp = new Map(); // picture id -> tiny preview for the Settings list
 const seenFp = new Map(); // picture id -> Map(video id -> channel): which videos showed this picture this session
 const probeQueue = [];
-let queuedCards = new WeakSet(), probing = 0, probeStats = { ok: 0, fail: 0 }, hbUnreadable = false;
+let queuedCards = new WeakSet(), probing = 0, probeStats = { ok: 0, fail: 0, unread: 0 }, hbUnreadable = false;
 
 function loadProbeImage(url) {
     return new Promise(resolve => {
@@ -1344,7 +1366,11 @@ async function probeCard(card) {
     if (!fp) {
         const res = await pictureFingerprint(url).catch(() => null);
         if (res && res.fp) { fp = res.fp; rememberPicture(url, fp, res.pv); probeStats.ok++; }
-        else probeStats.fail++;
+        else {
+            probeStats.fail++;
+            const shown = card.querySelector('.vthumb img'); // a picture that shows on screen but could not be read points at a server that answers differently (a filter?)
+            if (shown && shown.complete && shown.naturalWidth > 0) probeStats.unread++;
+        }
     }
     if (!hideBlockedOn) return;
     // nothing could be read for the first FAIL_STOP pictures: this browser or network does not allow it, so stop asking
@@ -1394,14 +1420,23 @@ function forgetAllBlocked() {
 }
 function updateHideBar() {
     const note = document.getElementById('hbNote');
+    const grid = document.getElementById('homeGrid');
+    // a card whose picture will not load is hidden only while at least one other picture shows: if none does, the connection (or a filter) is the problem and hiding every card would leave an empty page
+    if (grid) grid.classList.toggle('hb-net-ok', [...grid.querySelectorAll('.vc img')].some(im => im.complete && im.naturalWidth > 0 && im.style.visibility !== 'hidden'));
     if (!note) return;
-    const n = hideBlockedOn ? document.querySelectorAll('#homeGrid .vc.pic-blocked').length : 0;
+    const nPic = hideBlockedOn ? document.querySelectorAll('#homeGrid .vc.pic-blocked').length : 0;
+    const nBad = hideBlockedOn && grid && grid.classList.contains('hb-net-ok') ? document.querySelectorAll('#homeGrid .vc.thumb-bad:not(.pic-blocked)').length : 0;
+    const n = nPic + nBad;
     let msg = '', warn = false;
     if (hideBlockedOn) {
-        if (n) msg = n + ' hidden';
+        if (n) {
+            msg = n + ' hidden' + (nBad ? ` (${nBad} with no picture)` : '');
+            if (hbUnreadable && !nPic) { msg += ` · ⚠️ Can't read the thumbnails here, so blocked pictures can't be found`; warn = true; }
+        }
         else if (hbUnreadable) { msg = `⚠️ Can't read the thumbnails here, so nothing can be hidden`; warn = true; }
         else msg = blockedThumbs.length ? 'None hidden on this page' : `Learning… it needs ${BLK.MIN} videos with the same picture`;
     }
+    if (hideBlockedOn && !n && !hbUnreadable && probeStats.unread) msg += ` (${probeStats.unread} shown picture${probeStats.unread === 1 ? '' : 's'} can't be read)`;
     note.textContent = msg;
     note.classList.toggle('warn', warn);
 }
@@ -1410,7 +1445,7 @@ function setHideBlocked(on) {
     try { localStorage.setItem('hideBlocked', hideBlockedOn ? '1' : '0'); } catch {}
     document.body.classList.toggle('hide-blocked', hideBlockedOn);
     const cb = document.getElementById('hbCheck'); if (cb) cb.checked = hideBlockedOn;
-    probeStats = { ok: 0, fail: 0 }; hbUnreadable = false; probeQueue.length = 0; queuedCards = new WeakSet(); // switching it on is a fresh start
+    probeStats = { ok: 0, fail: 0, unread: 0 }; hbUnreadable = false; probeQueue.length = 0; queuedCards = new WeakSet(); // switching it on is a fresh start
     scanGrid();
     updateHideBar();
 }
@@ -1433,7 +1468,7 @@ function initHideBlocked() {
         const bar = document.createElement('div');
         bar.id = 'hbBar'; bar.className = 'hb-bar';
         bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Thumbnail filter');
-        bar.innerHTML = `<label class='hb-lbl' title='Hides videos that show the blocked picture. The picture is learned by itself: when 3 or more videos from different channels show the exact same thumbnail. Manage it in Settings.'><input type='checkbox' id='hbCheck'><span>&#128683; Hide blocked videos</span></label><span class='hb-note' id='hbNote' role='status' aria-live='polite'></span>`;
+        bar.innerHTML = `<label class='hb-lbl' title='Hides videos that show the blocked picture, and videos whose thumbnail does not load. The picture is learned by itself: when 3 or more videos from different channels show the exact same thumbnail. Manage it in Settings.'><input type='checkbox' id='hbCheck'><span>&#128683; Hide blocked videos</span></label><span class='hb-note' id='hbNote' role='status' aria-live='polite'></span>`;
         home.insertBefore(bar, home.firstChild);
         bar.querySelector('#hbCheck').addEventListener('change', e => setHideBlocked(e.target.checked));
     }
@@ -2114,7 +2149,7 @@ function _renderCards(videos, map, append) {
         const info = map[id] || {duration:'?', views:0};
         const th = (v.snippet && v.snippet.thumbnails) || {};
         const thumb = (th.medium || th.high || th.default || {}).url || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-        grid.appendChild(makeCard(id, v.snippet.title, v.snippet.channelTitle, Number(info.views).toLocaleString()+' views', info.duration, thumb, false));
+        grid.appendChild(makeCard(id, v.snippet.title, v.snippet.channelTitle, Number(info.views).toLocaleString()+' views', info.duration, thumb, false, undefined, v.snippet.channelId));
     });
 }
 
@@ -3521,6 +3556,94 @@ function searchChannel(channel, e) {
     document.getElementById('sbox').value = channel;
     activeChip = ''; renderChips();
     performSearch(channel);
+}
+
+/* ═══════════════════════════════════════════════════
+   CHANNEL PAGE: a channel's latest uploads. It uses no search call, so it costs nothing against the 35 a day.
+═══════════════════════════════════════════════════ */
+const CH_ID = /^UC[A-Za-z0-9_-]{22}$/;
+let chSeq = 0, chState = null, chPrev = 'home';
+
+// A key for calls that aren't searches: in public mode the daily search cap doesn't apply, the keys still rotate.
+async function keyNoCap() {
+    if (accessMode === 'private') return getWorkingKey();
+    const list = await loadPublicKeys();
+    const key = list.length ? nextPublicKey() : null;
+    return key ? { key, source:'public' } : null;
+}
+
+/* One request with the key rules: a key fault benches that key and the next one is tried (up to 4 keys).
+   Resolves { data } or { failed: 'keys' | 'api' }; rejects on a network failure. */
+async function keyedJson(makeUrl) {
+    for (let tries = 0; tries < 4; tries++) {
+        const keyRef = await keyNoCap();
+        if (!keyRef) break;
+        const data = await ytJson(makeUrl(keyRef.key));
+        if (!data.error) return { data };
+        markKeyBad(keyRef, data.error);
+        if (!isKeyFault(data.error)) return { failed: 'api' };
+    }
+    return { failed: 'keys' };
+}
+
+function openChannel(id, name, e) {
+    if (e) e.stopPropagation();
+    if (!CH_ID.test(id || '')) { searchChannel(name); return; }   // saved videos and the built-in list don't know the channel ID
+    if (curPage !== 'channel') chPrev = curPage;
+    chState = { id, name, token: null };
+    chSeq++;
+    document.getElementById('chTitle').innerHTML = `Latest from <em>${esc(name)}</em>`;
+    document.getElementById('chLm').style.display = 'none';
+    showSkel('chGrid');
+    _nav('channel');
+    scrollTo(0, 0);
+    loadChannelPage(chSeq, false);
+}
+
+function closeChannel() { nav(chPrev === 'channel' ? 'home' : chPrev); }
+
+function showChannelError(msg) {
+    const name = chState.name;
+    document.getElementById('chGrid').innerHTML = `<div class="nores-hint"><h3>${esc(msg)}</h3><p>You can try again, or search for the channel's name instead.</p><button class="ebtn" id="chRetry">Try again</button> <button class="lm-btn" id="chSearch">Search instead</button></div>`;
+    document.getElementById('chRetry').onclick = () => { showSkel('chGrid'); loadChannelPage(chSeq, false); };
+    document.getElementById('chSearch').onclick = () => searchChannel(name);
+}
+
+// Page 1 (more = false) or the next page (more = true) of the channel's uploads.
+async function loadChannelPage(seq, more) {
+    const st = chState, btn = document.getElementById('chLmBtn');
+    btn.disabled = true; btn.textContent = 'Loading…';
+    const done = () => { btn.disabled = false; btn.textContent = 'Load more videos'; };
+    const fail = msg => { if (seq !== chSeq) return; done(); if (more) showToast(msg, 'err'); else showChannelError(msg); };
+    try {
+        // the uploads playlist ID is the channel ID with UC changed to UU
+        const up = await keyedJson(k => `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=UU${st.id.slice(2)}${st.token ? '&pageToken=' + encodeURIComponent(st.token) : ''}&key=${k}`);
+        if (seq !== chSeq) return;
+        if (up.failed) { fail(up.failed === 'keys' ? 'No working key right now' : "Couldn't load this channel's videos"); return; }
+        const items = (up.data.items || []).filter(it => isVid((it.contentDetails || {}).videoId || ''));
+        const ids = items.map(it => it.contentDetails.videoId);
+        let map = null;   // stays null when the details call fails: cards then show without durations
+        if (ids.length) {
+            const det = await keyedJson(k => `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${ids.join(',')}&key=${k}`);
+            if (seq !== chSeq) return;
+            if (!det.failed) map = buildDetailMap(det.data.items || []);
+        }
+        const grid = document.getElementById('chGrid');
+        if (!more) grid.innerHTML = '';
+        let shown = 0;
+        items.forEach(it => {
+            const id = it.contentDetails.videoId, info = map && map[id];
+            if (map && !info) return;   // private or deleted videos come back without details
+            const sn = it.snippet || {}, th = sn.thumbnails || {};
+            const thumb = (th.medium || th.high || th.default || {}).url || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+            grid.appendChild(makeCard(id, sn.title || id, st.name, info ? Number(info.views).toLocaleString() + ' views' : '', info ? info.duration : '', thumb, false, undefined, st.id));
+            shown++;
+        });
+        st.token = up.data.nextPageToken || null;
+        if (!shown && !more && !st.token) grid.innerHTML = '<div class="nores-hint"><h3>No public videos</h3><p>This channel has nothing to show.</p></div>';
+        document.getElementById('chLm').style.display = st.token ? 'block' : 'none';
+        done();
+    } catch (e) { fail('Could not load — check your connection'); }
 }
 
 /* ═══════════════════════════════════════════
