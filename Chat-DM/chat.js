@@ -79,6 +79,54 @@ const ROOM_NAME_MAX_LENGTH = 30;
 const ROOM_CREATE_COOLDOWN_KEY = "vusChatLastRoomCreate";
 
 const MAX_MESSAGES = 200;
+const INITIAL_MESSAGES = 40;   // how many messages load when a room opens (live ones can still grow the screen to MAX_MESSAGES). Every extra message is downloaded by everyone, on every open.
+const THUMB_MAX_DIM = 320, THUMB_MAX_CHARS = 50000;   // chat picture preview: longest side in px, and the size cap (the rules allow 60000)
+const INLINE_GIF_MAX_CHARS = 80000;                   // GIFs up to about 60 KB stay inline and keep animating in the chat
+// Pictures: a new picture is stored as a small preview (thumb) inside the message plus the full picture at rooms/<room>/imgData/<id>.
+// Only the preview loads with the chat; the full picture is fetched when someone clicks it. Old messages with imageData still work.
+function unpackImg(m) {
+  if (m && !m.imageData && m.img && typeof m.img === "object" && typeof m.thumb === "string") { m.imageData = m.thumb; m.fullImg = String(m.img.id || ""); }
+  return m;
+}
+function newImgId() {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-", b = new Uint8Array(22);
+  (window.crypto || window.msCrypto).getRandomValues(b);
+  let o = ""; for (let i = 0; i < b.length; i++) o += A[b[i] & 63];
+  return o;
+}
+function makeThumb(dataUrl) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onerror = () => resolve(null);
+    img.onload = () => {
+      try {
+        let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (!w || !h) return resolve(null);
+        const sc = Math.min(1, THUMB_MAX_DIM / Math.max(w, h));
+        w = Math.max(1, Math.round(w * sc)); h = Math.max(1, Math.round(h * sc));
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, w, h); cx.drawImage(img, 0, 0, w, h);
+        let q = 0.6, out = cv.toDataURL("image/jpeg", q);
+        while (out.length > THUMB_MAX_CHARS && q > 0.3) { q -= 0.1; out = cv.toDataURL("image/jpeg", q); }
+        resolve(out.length <= THUMB_MAX_CHARS ? out : null);
+      } catch (e) { resolve(null); }
+    };
+    img.src = dataUrl;
+  });
+}
+const fullImgCache = new Map();
+async function fetchFullImg(id) {
+  if (!id) return null;
+  if (fullImgCache.has(id)) return fullImgCache.get(id);
+  const snap = await ChatBackend._dbC.ref(ChatBackend._msgsPath.replace(/\/messages$/, "/imgData/") + id).get();
+  const v = snap.val();
+  if (typeof v === "string" && /^data:image\//.test(v)) {
+    if (fullImgCache.size >= 8) fullImgCache.delete(fullImgCache.keys().next().value);
+    fullImgCache.set(id, v);
+    return v;
+  }
+  return null;
+}
 const MAX_CHARS = 500;
 // The VUS AI account (#299816) may post up to 10,000 characters, only in the "VUS AI" channel, and is not hidden by the
 // speed / duplicate / new-account checks. Everyone else keeps the normal limits there too.
@@ -712,11 +760,11 @@ const ChatBackend = {
 
   watchMessages(onMessage, onGone) {
     if (window.VUS_LOADQ) window.VUS_LOADQ.startSoon(chatPrefs.chatFirst === false ? 1 : 7000);   // safety only: the real start is below, once the first batch of messages has arrived   // background loading starts once the main chat has had its turn (at once when Settings > Loading > Chat first is off)
-    const q = this._ref.limitToLast(isLowPower() ? LOW_POWER_MESSAGES : MAX_MESSAGES);   // Low Power Mode only loads the newest 15
+    const q = this._ref.limitToLast(isLowPower() ? LOW_POWER_MESSAGES : INITIAL_MESSAGES);   // Low Power Mode only loads the newest 15
     this._firstKey = null;
     q.on("child_added", snap => {
       if (!this._firstKey) this._firstKey = snap.key;   // the oldest message on screen: edits and reactions only need to be read from here on
-      onMessage({ id: snap.key, ...snap.val() });
+      onMessage(unpackImg({ id: snap.key, ...snap.val() }));
     });
     // "value" fires once the first batch of messages has been delivered: only now does the background loading start.
     q.once("value", () => { if (window.VUS_LOADQ) window.VUS_LOADQ.startSoon(chatPrefs.chatFirst === false ? 1 : 900); });
@@ -783,22 +831,34 @@ const ChatBackend = {
   },
 
   async sendImage(name, dataUrl, loginId, caption, replyTo) {
+    const msgRef = this._ref, imgBase = this._msgsPath.replace(/\/messages$/, "/imgData/");   // the room this picture is for, even if the person switches rooms meanwhile
     const prof = await this.getProfile(loginId);
     const color = prof && prof.color ? prof.color : null, cos = cosmFields(prof && prof.cosm);
     delete cos.fx;
+    let imageFields = { imageData: dataUrl };
+    if (!(/^data:image\/gif/i.test(dataUrl) && dataUrl.length <= INLINE_GIF_MAX_CHARS)) {
+      try {
+        const thumb = await makeThumb(dataUrl);
+        if (thumb) {
+          const fid = newImgId();
+          await this._dbC.ref(imgBase + fid).set(dataUrl);   // full picture first, so the message never points at nothing
+          imageFields = { img: { id: fid }, thumb: thumb };
+        }
+      } catch (e) { imageFields = { imageData: dataUrl }; }   // rules not published yet, or no preview could be made: the old way (whole picture in the message)
+    }
     const data = {
       name: name,
       ...(loginId ? { loginId: String(loginId) } : {}),
-      imageData: dataUrl,
+      ...imageFields,
       ...(caption ? { text: caption } : {}),
       ts: firebase.database.ServerValue.TIMESTAMP,
       ...(color ? { bubble: color.bubble, textColor: color.text, ...(color.ring ? { ring: color.ring } : {}) } : {}),
       ...cos,
       ...(replyTo ? { replyTo } : {})
     };
-    try { return await this._ref.push(data); }
+    try { return await msgRef.push(data); }
     catch (e) {
-      if ((replyTo || data.ring || data.rfx || data.tag || data.font) && isPermissionDenied(e)) { delete data.replyTo; delete data.ring; delete data.rfx; delete data.tag; delete data.font; return this._ref.push(data); }
+      if ((replyTo || data.ring || data.rfx || data.tag || data.font) && isPermissionDenied(e)) { delete data.replyTo; delete data.ring; delete data.rfx; delete data.tag; delete data.font; return msgRef.push(data); }
       throw e;
     }
   },
@@ -3643,7 +3703,16 @@ function renderMessage(msg) {
   if (msg.imageData) {
     const link = document.createElement("div");
     link.style.cursor = "zoom-in";
-    link.addEventListener("click", () => { if (window.VUS_UI && window.VUS_UI.openImage) window.VUS_UI.openImage(msg.imageData); });
+    link.addEventListener("click", async () => {
+      if (!(window.VUS_UI && window.VUS_UI.openImage)) return;
+      if (!msg.fullImg) { window.VUS_UI.openImage(msg.imageData); return; }
+      if (link.dataset.busy) return;
+      link.dataset.busy = "1"; link.style.opacity = "0.6";
+      let full = null;
+      try { full = await fetchFullImg(msg.fullImg); } catch (e) {}
+      link.style.opacity = ""; delete link.dataset.busy;
+      window.VUS_UI.openImage(full || msg.imageData);   // the full picture is gone (cleaned up): show the preview
+    });
     const img = document.createElement("img");
     img.src = msg.imageData;
     img.alt = "Shared image";
@@ -6866,7 +6935,7 @@ window.__logs={add(batch){for(const r of batch)rows.push(r);rows.sort((a,b)=>(b.
         const valid = ed && typeof ed.text === "string" && String(ed.by) === id && (!ed.ts || !m.ts || Number(ed.ts) - Number(m.ts) <= EDIT_WINDOW_MS + 5000);
         batch.push({
           id: k, ts: Number(m.ts) || 0, name: String(m.name || ""), loginId: id,
-          text: stripMentionMarks(String(m.text || "")), kind: m.video ? "video" : (m.imageData || m.gif) ? "image" : "text",
+          text: stripMentionMarks(String(m.text || "")), kind: m.video ? "video" : (m.imageData || m.img || m.gif) ? "image" : "text",
           edited: valid ? { text: stripMentionMarks(ed.text), ts: Number(ed.ts) || 0 } : null,
           role: (ROLES[roleId] || ROLES.unranked).label, tags: [roleId].concat(verified ? ["verified"] : []), verified
         });
@@ -7811,15 +7880,15 @@ document.addEventListener("keydown", (e) => {
 });
 
 
+let lastTypingWriteAt = 0;
 function handleTypingActivity() {
   const hasText = $msgInput.value.trim().length > 0;
   clearTimeout(typingStopTimer);
 
   if (hasText) {
-    if (!isCurrentlyTyping) {
+    if (!isCurrentlyTyping || Date.now() - lastTypingWriteAt > 3000) {   // one write per 3 s while typing, not one per key
       isCurrentlyTyping = true;
-      ChatBackend.setTyping(myName);
-    } else {
+      lastTypingWriteAt = Date.now();
       ChatBackend.setTyping(myName);
     }
     typingStopTimer = setTimeout(stopTyping, 2000);
@@ -10324,7 +10393,7 @@ function startAnnouncementWatch() {
   if (annWatchRef || !ChatBackend._db) return;
   annWatchStart = srvNow();
   annWatchRef = ChatBackend._dbC.ref("rooms/" + ANNOUNCE_ROOM + "/messages").limitToLast(1);
-  annWatchRef.on("child_added", snap => { onAnnouncementLive({ id: snap.key, ...snap.val() }); });
+  annWatchRef.on("child_added", snap => { onAnnouncementLive(unpackImg({ id: snap.key, ...snap.val() })); });
 }
 async function onAnnouncementLive(msg) {
   if (!msg || msg.system || !msg.text || annPopupSeen.has(msg.id)) return;
@@ -13006,17 +13075,24 @@ function regateChannelMessages() {
   });
 }
 const channelCounts = {};
-let channelCountRefs = [];
-function watchChannelCounts() {
-  if (channelCountRefs.length || !ChatBackend._db) return;
+let channelCountTimer = 0;
+// The "people online" numbers beside the channels: read once a minute, and only while this tab is in view, instead of keeping a live
+// listener on every channel (that sent every join, leave and AFK change of every channel to everybody).
+function pollChannelCounts() {
   CHANNELS.forEach(ch => {
     if (ch.hidden) return;
-    const ref = ChatBackend._dbC.ref("rooms/" + ch.room + "/presence");
-    ref.on("value", snap => { const n = snap.numChildren(); if (channelCounts[ch.id] !== n) { channelCounts[ch.id] = n; renderChannelList(); } });
-    channelCountRefs.push(ref);
+    ChatBackend._dbC.ref("rooms/" + ch.room + "/presence").get().then(snap => {
+      const n = snap.numChildren();
+      if (channelCounts[ch.id] !== n) { channelCounts[ch.id] = n; renderChannelList(); }
+    }).catch(() => {});
   });
 }
-function stopChannelCounts() { channelCountRefs.forEach(r => { try { r.off("value"); } catch (e) {} }); channelCountRefs = []; Object.keys(channelCounts).forEach(k => delete channelCounts[k]); }
+function watchChannelCounts() {
+  if (channelCountTimer || !ChatBackend._db) return;
+  channelCountTimer = setInterval(() => { if (!document.hidden && myLoginId) pollChannelCounts(); }, 60000);
+  pollChannelCounts();
+}
+function stopChannelCounts() { clearInterval(channelCountTimer); channelCountTimer = 0; Object.keys(channelCounts).forEach(k => delete channelCounts[k]); }
 function renderChannelList() {
   const list = document.getElementById("channelsList");
   if (!list) return;

@@ -8,7 +8,7 @@
           ".read": true,
           "$msg": {
             ".write": "!data.exists()",
-            ".validate": "(newData.child('system').val() === true && newData.hasChildren(['text','ts']) && newData.child('text').isString() && newData.child('text').val().matches(/^.{1,300}( joined| left)$/)) || (newData.hasChildren(['name','ts']) && (newData.child('text').exists() || newData.child('imageData').exists() || newData.child('video').exists() || newData.child('gif').exists()))",
+            ".validate": "(newData.child('system').val() === true && newData.hasChildren(['text','ts']) && newData.child('text').isString() && newData.child('text').val().matches(/^.{1,300}( joined| left)$/)) || (newData.hasChildren(['name','ts']) && (newData.child('text').exists() || newData.child('imageData').exists() || newData.child('img').exists() || newData.child('video').exists() || newData.child('gif').exists()))",
             "name": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40 && newData.val().matches(/[^\\\\s​‌‍﻿]/) && !newData.val().matches(/[­​‌‎‏‪‫‬‭‮⁠⁦⁧⁨⁩﻿]/)"
             },
@@ -20,6 +20,18 @@
             },
             "imageData": {
               ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 700000"
+            },
+            "img": {
+              ".validate": "newData.hasChildren(['id'])",
+              "id": {
+                ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{10,30}$/) && root.child('rooms/' + $room + '/imgData/' + newData.val()).exists()"
+              },
+              "$x": {
+                ".validate": false
+              }
+            },
+            "thumb": {
+              ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 60000"
             },
             "ts": {
               ".validate": "newData.val() === now"
@@ -163,6 +175,13 @@
             "gif": {
               ".validate": "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/media[0-9]*\\.giphy\\.com\\/[A-Za-z0-9_\\/.?=&%-]{5,280}$/)"
             }
+          }
+        },
+        "imgData": {
+          "$id": {
+            ".read": true,
+            ".write": "!data.exists()",
+            ".validate": "$id.matches(/^[A-Za-z0-9_-]{10,30}$/) && newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 700000"
           }
         },
         "presence": {
