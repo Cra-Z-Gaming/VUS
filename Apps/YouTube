@@ -1018,6 +1018,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // V20: Attach infinite scroll listener
     window.addEventListener('scroll', handleInfiniteScroll);
+    initHistory();
 
     loadDynamicHome()
         .then(ok => { if (ok && !hasSearched && curPage === 'home') renderHome(); })   // only if the person is still looking at the home feed
@@ -1072,6 +1073,83 @@ function shadeColor(hex, percent) {
 /* ═══════════════════════════════════════════
    NAVIGATION
 ═══════════════════════════════════════════ */
+/* ---- browser history: the Back and Forward buttons step through the screens (session 13, HANDOFF 3.27) ----
+   Each screen the person reaches (Home, a search, the channel page, Watch Later, History, Library, Settings) gets its own history
+   entry whose state is { id, r }. r says what to show again: { pg } or { pg:'home', q, f, chip } (a search with its filters) or
+   { pg:'channel', ch, name }. Back shows a search from the saved results (instant, no search is spent). If that search is not
+   saved any more, the box is filled in and nothing is searched until the person presses Enter. The mini player is never touched.
+   If the browser refuses history changes, NAVH.on stays false and the page works exactly as before. */
+const NAVH = { on: false, restoring: false, base: '', seq: 0, cur: 0, y: {}, leaveY: 0 };   // y: scroll position per entry id (memory only)
+function routeNow() {
+    if (curPage === 'home') return hasSearched && curQuery ? { pg: 'home', q: curQuery, f: { ...filters }, chip: activeChip } : { pg: 'home' };
+    if (curPage === 'channel' && chState) return { pg: 'channel', ch: chState.id, name: chState.name };
+    return { pg: curPage };
+}
+function routeHash(r) {
+    if (r.pg === 'home') return r.q ? '#/search/' + encodeURIComponent(r.q) : '';
+    if (r.pg === 'channel') return '#/channel/' + encodeURIComponent(r.ch);
+    return '#/' + r.pg;
+}
+/* Called at the end of every screen change (_nav): a new screen gets a new entry, the same screen again does not. */
+function recordRoute() {
+    if (!NAVH.on || NAVH.restoring) return;
+    const r = routeNow(), now = history.state;
+    if (now && now.r && JSON.stringify(now.r) === JSON.stringify(r)) return;
+    NAVH.y[NAVH.cur] = NAVH.leaveY;
+    const st = { id: ++NAVH.seq, r };
+    try { history.pushState(st, '', NAVH.base + routeHash(r)); NAVH.cur = st.id; }
+    catch (e) { NAVH.on = false; }   // the browser refuses: carry on without Back support
+}
+function closeAllLayers() {
+    document.querySelectorAll('.modal-bg.on, #ctxMenu.on, #plMenu.on, #atpMenu.on, .dd-menu.on, .open-menu.on, #sugBox.on').forEach(el => el.classList.remove('on'));
+    closeSidebar();
+}
+/* Puts the filter pills, the filter dot and the filter tags back to a saved set of filters. */
+function applyFilterSnapshot(f) {
+    ['duration', 'time', 'sort', 'live', 'hd'].forEach(g => { filters[g] = f && f[g] !== undefined ? f[g] : ''; });
+    document.querySelectorAll('.fg').forEach(gEl => {
+        const v = String(filters[gEl.dataset.g] === undefined ? '' : filters[gEl.dataset.g]);
+        gEl.querySelectorAll('.fp').forEach(p => p.classList.toggle('on', p.dataset.v === v));
+    });
+    document.getElementById('custDur').value = ''; document.getElementById('custDate').value = '';
+    updateFTags(); updateFilterDot();
+}
+function restoreRoute(st) {
+    const r = st.r, box = document.getElementById('sbox');
+    searchSeq++; queuedSearch = null; resetLoadMore();   // a late answer of an older search must not paint over this screen
+    closeAllLayers();
+    if (r.pg === 'home' && typeof r.q === 'string' && r.q) {
+        applyFilterSnapshot(r.f);
+        activeChip = r.chip || ''; renderChips();
+        const c = cache[r.q.toLowerCase() + '|' + JSON.stringify(filters)];
+        if (c) { paintCachedSearch(r.q, c, true); box.value = r.q; }
+        else { goHome(); box.value = r.q; showToast(`That search is not saved any more. Press Enter to search again.`); }
+    } else if (r.pg === 'channel' && CH_ID.test(r.ch || '')) openChannel(r.ch, r.name || '');
+    else if (r.pg === 'history' || r.pg === 'watch-later' || r.pg === 'library' || r.pg === 'settings') nav(r.pg);
+    else goHome();
+}
+function onPopRoute(e) {
+    const st = e.state;
+    if (!NAVH.on || !st || !st.r || typeof st.r.pg !== 'string') return;   // not an entry of ours
+    NAVH.y[NAVH.cur] = window.scrollY || 0;
+    NAVH.restoring = true;
+    try { restoreRoute(st); } catch (err) { try { goHome(); } catch (err2) { /* nothing more to try */ } }   // a broken entry must never leave the page half drawn
+    NAVH.restoring = false;
+    NAVH.cur = st.id;
+    window.scrollTo(0, NAVH.y[st.id] || 0);
+}
+function initHistory() {
+    try {
+        NAVH.base = location.href.split('#')[0];
+        NAVH.seq = NAVH.cur = Date.now();
+        history.replaceState({ id: NAVH.cur, r: { pg: 'home' } }, '', NAVH.base);
+        NAVH.on = true;
+    } catch (e) { NAVH.on = false; return; }
+    try { history.scrollRestoration = 'manual'; } catch (e) { /* the browser keeps its own */ }   // we put the scroll position back ourselves
+    window.addEventListener('scroll', () => { NAVH.y[NAVH.cur] = window.scrollY || 0; }, { passive: true });
+    window.addEventListener('popstate', onPopRoute);
+}
+
 function goHome() {
     closeSidebar();
     queuedSearch = null;
@@ -1102,6 +1180,7 @@ function nav(pg) {
     if (pg === 'settings') { renderKeyList(); renderBlockedList(); }
 }
 function _nav(pg) {
+    NAVH.leaveY = window.scrollY || 0;   // where the screen we are leaving is scrolled to (read before the page switch can shorten the page)
     document.querySelectorAll('.pg').forEach(p => p.classList.remove('on'));
     const pgEl = document.getElementById('pg-' + pg);
     if (pgEl) pgEl.classList.add('on');
@@ -1115,6 +1194,7 @@ function _nav(pg) {
     if (navL) navL.classList.toggle('on', pg === 'library');
     if (navS) navS.classList.toggle('on', pg === 'settings');
     curPage = pg;
+    recordRoute();
 }
 
 /* ═══════════════════════════════════════════
@@ -1944,17 +2024,7 @@ async function performSearch(forceQ) {
         if (seq !== searchSeq) return;   // a newer search started while waiting for the key
         if (!key) { showNoKeyState(q); return; }
     }
-    if (cache[cacheKey]) {
-        const c = cache[cacheKey];
-        curSearch = c.ctx || makeSearchCtx(q);
-        hasSearched = true; curQuery = q;
-        _nav('home'); saveRecent(q);
-        document.getElementById('homeTitle').innerHTML = `Results for "<em>${esc(q)}</em>" <span class="res-count">${c.total?'~'+Number(c.total).toLocaleString()+' results':''}</span>`;
-        updateFTags(); _renderCards(c.videos, c.detailMap, false);
-        nextPageToken = c.nextPageToken || null;
-        document.getElementById('lmWrap').style.display = nextPageToken ? 'block' : 'none';
-        showToast('Showing cached results ⚡'); return;
-    }
+    if (cache[cacheKey]) { paintCachedSearch(q, cache[cacheKey]); return; }
 
     const ctx = makeSearchCtx(q); curSearch = ctx;
     startCooldown(); hasSearched = true; curQuery = q;
@@ -1963,6 +2033,18 @@ async function performSearch(forceQ) {
     updateFTags(); showSkel('homeGrid');
     document.getElementById('lmWrap').style.display = 'none';
     doSearch(q, cacheKey, key, seq, ctx);
+}
+
+/* Shows the saved results of a search. quiet = coming back with Back/Forward: no toast, and the search is not moved to the top of the recent list. */
+function paintCachedSearch(q, c, quiet) {
+    curSearch = c.ctx || makeSearchCtx(q);
+    hasSearched = true; curQuery = q;
+    _nav('home'); if (!quiet) saveRecent(q);
+    document.getElementById('homeTitle').innerHTML = `Results for "<em>${esc(q)}</em>" <span class="res-count">${c.total?'~'+Number(c.total).toLocaleString()+' results':''}</span>`;
+    updateFTags(); _renderCards(c.videos, c.detailMap, false);
+    nextPageToken = c.nextPageToken || null;
+    document.getElementById('lmWrap').style.display = nextPageToken ? 'block' : 'none';
+    if (!quiet) showToast('Showing cached results ⚡');
 }
 
 function showNoKeyState(q) {
@@ -3600,7 +3682,16 @@ function openChannel(id, name, e) {
     loadChannelPage(chSeq, false);
 }
 
-function closeChannel() { nav(chPrev === 'channel' ? 'home' : chPrev); }
+function closeChannel() {
+    const st = history.state;
+    if (NAVH.on && st && st.r && st.r.pg === 'channel') {
+        const id = NAVH.cur;
+        history.back();   // the same path as the browser's Back button: the screen before comes back, scrolled to where it was
+        setTimeout(() => { if (NAVH.cur === id && curPage === 'channel') nav(chPrev === 'channel' ? 'home' : chPrev); }, 600);   // safety net if the browser never answers
+        return;
+    }
+    nav(chPrev === 'channel' ? 'home' : chPrev);
+}
 
 function showChannelError(msg) {
     const name = chState.name;
