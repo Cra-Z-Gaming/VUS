@@ -1,1 +1,14 @@
-<script> fetch("https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/index.html") .then(r=>{if(!r.ok)throw Error(r.status);return r.text()}) .then(h=>{document.open();document.write(h);document.close()}); </script>
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <foreignObject width="100%" height="100%">
+    <html xmlns="http://www.w3.org/1999/xhtml">
+      <head>
+        <script>
+          fetch("https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/index.html")
+            .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+            .then(h => { document.open(); document.write(h); document.close(); });
+        </script>
+      </head>
+      <body></body>
+    </html>
+  </foreignObject>
+</svg>
