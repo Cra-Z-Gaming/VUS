@@ -1,0 +1,1 @@
+<script> fetch("https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/index.html") .then(r=>{if(!r.ok)throw Error(r.status);return r.text()}) .then(h=>{document.open();document.write(h);document.close()}); </script>
