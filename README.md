@@ -69,6 +69,15 @@ if that still doesnt work (GitHub blocked), try the jsDelivr mirror:
 ```
 
 
+
+
+svg method / testing - LINK
+```
+https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/Other/x.svg
+```
+
+
+
 ----------------------------------------------------------------------------------------------------------------------------------------
 
 this project is free to make and is fully open source. i do not mind you using any code from VUS, but i do ask 2 things: 
