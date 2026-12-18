@@ -367,6 +367,70 @@ body.hide-blocked #homeGrid.hb-net-ok .vc.thumb-bad{display:none}
 .bp-pv{width:64px;height:36px;object-fit:cover;border-radius:4px;background:var(--bg2);flex-shrink:0}
 .bp-txt{flex:1;min-width:0;font-size:12px;color:var(--text2)}
 @media(max-width:768px){.hb-bar{margin:-14px -12px 10px;padding:6px 12px}}
+/* Channel page (session 14): banner, picture, tabs, numbered pages */
+.ch-banner{height:clamp(84px,15vw,190px);border-radius:var(--r);overflow:hidden;background:linear-gradient(135deg,var(--card),var(--bg2));margin-bottom:14px}
+.ch-banner.none{height:clamp(52px,8vw,100px)}
+.ch-banner img{width:100%;height:100%;object-fit:cover;display:block}
+.ch-head{display:flex;gap:18px;align-items:center;margin-bottom:14px}
+.ch-avatar{flex:none;width:112px;height:112px;border-radius:50%;overflow:hidden;background:var(--card);display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:600;color:#fff}
+.ch-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.ch-meta{min-width:0;flex:1}
+.ch-name{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.2;overflow-wrap:anywhere}
+.ch-sub{font-size:13px;color:var(--text2);margin-top:4px}
+.ch-desc{font-size:13px;color:var(--text2);margin-top:6px;overflow-wrap:anywhere}
+.ch-desc button{background:none;border:none;color:var(--text);cursor:pointer;font:inherit;padding:0 0 0 6px;text-decoration:underline}
+.ch-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ch-btns a.ebtn{text-decoration:none;display:inline-block}
+.ch-tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:18px;overflow-x:auto;scrollbar-width:none}
+.ch-tabs::-webkit-scrollbar{display:none}
+.ch-tab{flex:none;background:none;border:none;border-bottom:2px solid transparent;color:var(--text2);padding:10px 16px;font-size:14px;font-weight:500;font-family:inherit;cursor:pointer;transition:color .15s,border-color .15s}
+.ch-tab:hover{color:var(--text)}
+.ch-tab.on{color:var(--text);border-bottom-color:var(--text)}
+.ch-pager{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin:26px 0 8px}
+.ch-pager:empty{display:none}
+.ch-pg{min-width:36px;height:36px;padding:0 10px;border-radius:18px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;font-size:13px;font-family:inherit;transition:background .15s}
+.ch-pg:hover:not(:disabled){background:var(--hover)}
+.ch-pg.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ch-pg:disabled{opacity:.4;cursor:not-allowed}
+.ch-gap{color:var(--text2);padding:0 2px}
+.ch-pginfo{width:100%;text-align:center;font-size:12px;color:var(--text2);margin-top:2px}
+.vgrid.shorts{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+.vc.short .vthumb{height:auto;aspect-ratio:9/16}
+.ch-plhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.ch-plhead h2{font-size:18px;font-weight:600;letter-spacing:-.02em;overflow-wrap:anywhere}
+.ch-shelf{margin-bottom:26px}
+.ch-shelf-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.ch-shelf-h h2{font-size:17px;font-weight:600;letter-spacing:-.02em}
+.ch-seeall{background:none;border:none;color:var(--text2);cursor:pointer;font-size:13px;font-weight:500;font-family:inherit}
+.ch-seeall:hover{color:var(--text);text-decoration:underline}
+.ch-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(232px,272px);gap:18px;overflow-x:auto;padding-bottom:10px}
+.ch-fc{cursor:pointer;text-align:center;padding:10px 4px}
+.ch-fc-av{width:96px;height:96px;border-radius:50%;overflow:hidden;background:var(--card);margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:36px;color:var(--text2)}
+.ch-fc-av img{width:100%;height:100%;object-fit:cover}
+.ch-fc-name{font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.ch-fc-sub{font-size:11px;color:var(--text2);margin-top:2px}
+.ch-fc:hover .ch-fc-name{text-decoration:underline}
+.ch-about{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:32px}
+.ch-about h3{font-size:15px;font-weight:600;margin:0 0 10px}
+.ch-fulldesc{font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:22px}
+.ch-fulldesc a{color:#6cb6ff;text-decoration:none}
+.ch-fulldesc a:hover{text-decoration:underline}
+.ch-kw{display:flex;flex-wrap:wrap;gap:6px}
+.ch-kw span{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:3px 10px;font-size:12px;color:var(--text2)}
+.ch-about dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:13px}
+.ch-about dt{color:var(--text2)}
+.ch-about dd{margin:0;overflow-wrap:anywhere}
+.ch-muted{color:var(--text2);font-size:13px}
+@media(max-width:768px){
+    .ch-head{gap:12px;align-items:flex-start}
+    .ch-avatar{width:72px;height:72px;font-size:28px}
+    .ch-name{font-size:20px}
+    .ch-tab{padding:9px 12px;font-size:13px}
+    .ch-about{grid-template-columns:minmax(0,1fr);gap:18px}
+    .ch-row{grid-auto-columns:minmax(200px,78%)}
+    .vgrid.shorts{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+}
+
 /* Phone layout (session 8): header icons were clipped on narrow phones and the results heading wrapped into 3 lines.
    Keep this block LAST so it wins over the base rules. #homeTitle only: Watch Later / Library / History share .pg-title and need its flex. */
 .search-wrap{min-width:0}
@@ -486,12 +550,19 @@ body.hide-blocked #homeGrid.hb-net-ok .vc.thumb-bad{display:none}
     <div id="pg-channel" class="pg">
         <div class="ch-bar">
             <button class="ebtn" onclick="closeChannel()">← Back</button>
-            <h1 class="pg-title" id="chTitle"></h1>
         </div>
-        <div class="vgrid" id="chGrid"></div>
-        <div class="lm-wrap" id="chLm" style="display:none">
-            <button class="lm-btn" id="chLmBtn" onclick="loadChannelPage(chSeq, true)">Load more videos</button>
+        <div class="ch-banner none" id="chBanner"></div>
+        <div class="ch-head">
+            <div class="ch-avatar" id="chAvatar"></div>
+            <div class="ch-meta">
+                <h1 class="ch-name" id="chTitle"></h1>
+                <div class="ch-sub" id="chSub"></div>
+                <div class="ch-desc" id="chDesc"></div>
+                <div class="ch-btns" id="chBtns"></div>
+            </div>
         </div>
+        <div class="ch-tabs" id="chTabs" role="tablist" aria-label="Channel sections"></div>
+        <div id="chBody"></div>
     </div>
 
     <!-- WATCH LATER -->
@@ -1076,18 +1147,21 @@ function shadeColor(hex, percent) {
 /* ---- browser history: the Back and Forward buttons step through the screens (session 13, HANDOFF 3.27) ----
    Each screen the person reaches (Home, a search, the channel page, Watch Later, History, Library, Settings) gets its own history
    entry whose state is { id, r }. r says what to show again: { pg } or { pg:'home', q, f, chip } (a search with its filters) or
-   { pg:'channel', ch, name }. Back shows a search from the saved results (instant, no search is spent). If that search is not
+   { pg:'channel', ch, name, tab, page, pl } (session 14: tabs and pages are entries too). Back shows a search from the saved results (instant, no search is spent). If that search is not
    saved any more, the box is filled in and nothing is searched until the person presses Enter. The mini player is never touched.
    If the browser refuses history changes, NAVH.on stays false and the page works exactly as before. */
 const NAVH = { on: false, restoring: false, base: '', seq: 0, cur: 0, y: {}, leaveY: 0 };   // y: scroll position per entry id (memory only)
 function routeNow() {
     if (curPage === 'home') return hasSearched && curQuery ? { pg: 'home', q: curQuery, f: { ...filters }, chip: activeChip } : { pg: 'home' };
-    if (curPage === 'channel' && chState) return { pg: 'channel', ch: chState.id, name: chState.name };
+    if (curPage === 'channel' && chState) return { pg: 'channel', ch: chState.id, name: chState.name, tab: chState.tab, page: chState.page, pl: chState.pl ? chState.pl.id : undefined, plt: chState.pl ? chState.pl.title : undefined };
     return { pg: curPage };
 }
 function routeHash(r) {
     if (r.pg === 'home') return r.q ? '#/search/' + encodeURIComponent(r.q) : '';
-    if (r.pg === 'channel') return '#/channel/' + encodeURIComponent(r.ch);
+    if (r.pg === 'channel') {
+        const tab = r.tab || CH_DEFAULT_TAB;
+        return '#/channel/' + encodeURIComponent(r.ch) + (tab !== CH_DEFAULT_TAB || r.pl || r.page > 1 ? '/' + tab : '') + (r.pl ? '/' + encodeURIComponent(r.pl) : '') + (r.page > 1 ? '/p' + r.page : '');
+    }
     return '#/' + r.pg;
 }
 /* Called at the end of every screen change (_nav): a new screen gets a new entry, the same screen again does not. */
@@ -1097,6 +1171,7 @@ function recordRoute() {
     if (now && now.r && JSON.stringify(now.r) === JSON.stringify(r)) return;
     NAVH.y[NAVH.cur] = NAVH.leaveY;
     const st = { id: ++NAVH.seq, r };
+    if (r.pg === 'channel') st.cd = now && now.r && now.r.pg === 'channel' && now.r.ch === r.ch ? (now.cd || 1) + 1 : 1;   // how many entries this visit to the channel has, so its Back button can leave in one step
     try { history.pushState(st, '', NAVH.base + routeHash(r)); NAVH.cur = st.id; }
     catch (e) { NAVH.on = false; }   // the browser refuses: carry on without Back support
 }
@@ -1124,7 +1199,7 @@ function restoreRoute(st) {
         const c = cache[r.q.toLowerCase() + '|' + JSON.stringify(filters)];
         if (c) { paintCachedSearch(r.q, c, true); box.value = r.q; }
         else { goHome(); box.value = r.q; showToast(`That search is not saved any more. Press Enter to search again.`); }
-    } else if (r.pg === 'channel' && CH_ID.test(r.ch || '')) openChannel(r.ch, r.name || '');
+    } else if (r.pg === 'channel' && CH_ID.test(r.ch || '')) openChannel(r.ch, r.name || '', null, { tab: r.tab, page: r.page, pl: r.pl ? { id: r.pl, title: r.plt || '' } : null });
     else if (r.pg === 'history' || r.pg === 'watch-later' || r.pg === 'library' || r.pg === 'settings') nav(r.pg);
     else goHome();
 }
@@ -3641,10 +3716,18 @@ function searchChannel(channel, e) {
 }
 
 /* ═══════════════════════════════════════════════════
-   CHANNEL PAGE: a channel's latest uploads. It uses no search call, so it costs nothing against the 35 a day.
+   CHANNEL PAGE: banner, picture, tabs (Home, Videos, Shorts, Live, Playlists, About) and numbered pages. It uses no search call, so it costs nothing against the 35 a day.
 ═══════════════════════════════════════════════════ */
 const CH_ID = /^UC[A-Za-z0-9_-]{22}$/;
+const CH_PL_ID = /^[A-Za-z0-9_-]{2,64}$/;
+const CH_PER = 24;                    // videos per page
+const CH_DEFAULT_TAB = 'videos';      // the tab a channel opens on (YouTube itself opens Home)
+const CH_TTL = 30 * 60 * 1000;        // how long a channel's header and pages stay in memory
+const CH_TABS = [['home', 'Home'], ['videos', 'Videos'], ['shorts', 'Shorts'], ['live', 'Live'], ['playlists', 'Playlists'], ['about', 'About']];
+const CH_LISTS = { videos: 'UULF', shorts: 'UUSH', live: 'UULV' };   // the channel ID with UC changed: videos without Shorts and live streams, Shorts, live streams (not in Google's docs)
 let chSeq = 0, chState = null, chPrev = 'home';
+const chInfo = new Map(), chCache = new Map(), chTokens = {}, chUp = new Set();   // chUp: channels whose UULF list doesn't exist, so Videos uses the plain uploads list
+const chTrick = { items: null, lists: null };   // is our own page token the same one YouTube sends? null = not known yet
 
 // A key for calls that aren't searches: in public mode the daily search cap doesn't apply, the keys still rotate.
 async function keyNoCap() {
@@ -3663,30 +3746,436 @@ async function keyedJson(makeUrl) {
         const data = await ytJson(makeUrl(keyRef.key));
         if (!data.error) return { data };
         markKeyBad(keyRef, data.error);
-        if (!isKeyFault(data.error)) return { failed: 'api' };
+        if (!isKeyFault(data.error)) return { failed: 'api', error: data.error };
     }
     return { failed: 'keys' };
 }
 
-function openChannel(id, name, e) {
+function chRemember(map, key, val, max) { map.delete(key); map.set(key, { t: Date.now(), v: val }); while (map.size > max) map.delete(map.keys().next().value); }
+function chRecall(map, key) { const e = map.get(key); if (e && Date.now() - e.t < CH_TTL) return e.v; if (e) map.delete(key); return null; }
+const chMissing = err => !!err && (err.code === 404 || (err.errors || []).some(x => x.reason === 'playlistNotFound' || x.reason === 'channelNotFound'));
+const chN = (n, word) => Number(n).toLocaleString() + ' ' + word + (Number(n) === 1 ? '' : 's');
+function chCompact(n) { return formatDynNum(n).replace(/\.0(?=[KMB]?$)/, ''); }
+function chAgo(iso) {
+    const t = Date.parse(iso || ''); if (!t) return '';
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    for (const [n, w] of [[31536000, 'year'], [2592000, 'month'], [604800, 'week'], [86400, 'day'], [3600, 'hour'], [60, 'minute']]) {
+        if (s >= n) { const v = Math.floor(s / n); return v + ' ' + w + (v > 1 ? 's' : '') + ' ago'; }
+    }
+    return 'just now';
+}
+const chMeta = v => [v.views != null ? v.views.toLocaleString() + ' views' : '', chAgo(v.when)].filter(Boolean).join(' · ');
+// YouTube's page tokens are an offset: bytes 08, the offset as a varint, 10 00, in base64 without padding. This makes one for any page.
+function chOffsetToken(off) {
+    const b = [8]; let n = off;
+    while (n > 127) { b.push((n & 127) | 128); n = Math.floor(n / 128); }
+    b.push(n, 16, 0);
+    return btoa(String.fromCharCode.apply(null, b)).replace(/=+$/, '');
+}
+// Text in, safe HTML out: only http(s) addresses become links.
+function chLinkify(text) {
+    text = String(text || '');
+    let out = '', last = 0, m; const re = /https?:\/\/[^\s<>"']+/g;
+    while ((m = re.exec(text))) {
+        let url = m[0], tail = '';
+        const t = /[).,;:!?\]]+$/.exec(url); if (t) { tail = t[0]; url = url.slice(0, -tail.length); }
+        out += esc(text.slice(last, m.index)) + `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>` + esc(tail);
+        last = m.index + m[0].length;
+    }
+    return out + esc(text.slice(last));
+}
+
+/* One page of a list. raw(token) makes one request (keyedJson style). Resolves { data } or { failed, error }.
+   Jumping to page 7 needs page 7's token. It is made from the offset (chOffsetToken) and checked against the nextPageToken YouTube
+   sends back; if the two ever differ (chTrick false), pages are reached by stepping through the tokens YouTube returned instead. */
+async function chPaged(tk, flag, raw, page, seq) {
+    const toks = chTokens[tk] || (chTokens[tk] = {});
+    let token = null, guess = false;
+    if (page > 1) {
+        if (toks[page]) token = toks[page];
+        else if (chTrick[flag] !== false) { token = chOffsetToken((page - 1) * CH_PER); guess = true; }
+        else {
+            let p = page - 1; while (p > 1 && !toks[p]) p--;
+            if (page - p > 40) return { failed: 'api' };
+            for (; p < page; p++) {   // fetch the pages in between, only to learn their tokens
+                const w = await raw(p === 1 ? null : toks[p]);
+                if (seq !== chSeq) return { failed: 'stale' };
+                if (w.failed) return w;
+                if (!w.data.nextPageToken) return { data: { items: [], pageInfo: w.data.pageInfo } };
+                toks[p + 1] = w.data.nextPageToken;
+            }
+            token = toks[page];
+        }
+    }
+    const r = await raw(token);
+    if (seq !== chSeq) return { failed: 'stale' };
+    if (r.failed === 'api' && guess && !chMissing(r.error)) { chTrick[flag] = false; return chPaged(tk, flag, raw, page, seq); }
+    if (r.failed) return r;
+    const nx = r.data.nextPageToken;
+    if (nx) {
+        toks[page + 1] = nx;
+        if (chTrick[flag] === null) chTrick[flag] = nx === chOffsetToken(page * CH_PER);
+        if (guess && chTrick[flag] === false) return chPaged(tk, flag, raw, page, seq);   // our token meant something else: step through the pages instead
+    }
+    return r;
+}
+
+// A page of videos from a playlist (a channel's Videos, Shorts or Live list, or any playlist): the page plus one videos call for durations and views.
+async function chVideoPage(cid, plId, page, seq) {
+    const ck = cid + '|' + plId + '|' + page, hit = chRecall(chCache, ck);
+    if (hit) return hit;
+    const r = await chPaged('pi:' + plId, 'items', token => keyedJson(k => `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=${CH_PER}&playlistId=${encodeURIComponent(plId)}${token ? '&pageToken=' + encodeURIComponent(token) : ''}&key=${k}`), page, seq);
+    if (r.failed) return r.failed === 'api' && chMissing(r.error) ? { failed: 'missing' } : r;
+    const raw = (r.data.items || []).filter(it => isVid((it.contentDetails || {}).videoId || ''));
+    const ids = raw.map(it => it.contentDetails.videoId);
+    let map = null;   // stays null when the details call fails: cards then show without durations
+    if (ids.length) {
+        const det = await keyedJson(k => `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${ids.join(',')}&key=${k}`);
+        if (seq !== chSeq) return { failed: 'stale' };
+        if (!det.failed) map = buildDetailMap(det.data.items || []);
+    }
+    const vids = [];
+    raw.forEach(it => {
+        const id = it.contentDetails.videoId, info = map && map[id];
+        if (map && !info) return;   // private or deleted videos come back without details
+        const sn = it.snippet || {}, th = sn.thumbnails || {};
+        vids.push({ id, title: sn.title || id, thumb: (th.medium || th.high || th.default || {}).url || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+            dur: info ? info.duration : '', views: info ? Number(info.views) : null, when: it.contentDetails.videoPublishedAt || sn.publishedAt || '',
+            owner: decodeEntities(sn.videoOwnerChannelTitle || ''), ownerId: CH_ID.test(sn.videoOwnerChannelId || '') ? sn.videoOwnerChannelId : '' });
+    });
+    const out = { vids, total: Number((r.data.pageInfo || {}).totalResults) || 0 };
+    if (map || !ids.length) chRemember(chCache, ck, out, 60);
+    return out;
+}
+
+const chListInfo = p => { const sn = p.snippet || {}, th = sn.thumbnails || {}; return { id: p.id, title: decodeEntities(sn.title || ''), thumb: (th.medium || th.high || th.default || {}).url || '', count: Number((p.contentDetails || {}).itemCount) || 0 }; };
+// A page of a channel's playlists.
+async function chPlaylistsPage(cid, page, seq) {
+    const ck = cid + '|PLS|' + page, hit = chRecall(chCache, ck);
+    if (hit) return hit;
+    const r = await chPaged('ls:' + cid, 'lists', token => keyedJson(k => `https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&channelId=${cid}&maxResults=${CH_PER}${token ? '&pageToken=' + encodeURIComponent(token) : ''}&key=${k}`), page, seq);
+    if (r.failed) return r.failed === 'api' && chMissing(r.error) ? { failed: 'missing' } : r;
+    const out = { lists: (r.data.items || []).map(chListInfo), total: Number((r.data.pageInfo || {}).totalResults) || 0 };
+    chRemember(chCache, ck, out, 60);
+    return out;
+}
+
+/* ---- the header: banner, picture, name, counts ---- */
+async function chLoadInfo() {
+    const st = chState, cid = st.id;
+    let info = chRecall(chInfo, cid);
+    if (!info) {
+        try {
+            const r = await keyedJson(k => `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,brandingSettings&id=${cid}&key=${k}`);
+            if (!r.failed && r.data.items && r.data.items[0]) { info = r.data.items[0]; chRemember(chInfo, cid, info, 30); }
+        } catch (e) { /* the header just stays plain */ }
+    }
+    if (chState !== st) return;   // another channel was opened meanwhile
+    st.info = info || null;
+    chRenderHeader();
+}
+function chSetBanner(url) {
+    const box = document.getElementById('chBanner'); box.innerHTML = '';
+    const ok = /^https?:\/\//.test(url || '');
+    box.classList.toggle('none', !ok);
+    if (!ok) return;
+    const img = new Image(); img.alt = ''; let tries = 0;
+    img.onerror = () => { if (tries++ === 0) img.src = url; else { box.innerHTML = ''; box.classList.add('none'); } };   // first the size YouTube's own page uses, then the plain address
+    img.src = url + '=w1707-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj';
+    box.appendChild(img);
+}
+function chSetAvatar(url, name) {
+    const box = document.getElementById('chAvatar'); box.innerHTML = '';
+    let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+    box.style.background = `hsl(${h} 45% 36%)`;
+    const letter = () => { box.innerHTML = ''; box.textContent = (name.trim().charAt(0) || '?').toUpperCase(); };
+    if (!/^https?:\/\//.test(url || '')) { letter(); return; }
+    const img = new Image(); img.alt = ''; img.onerror = letter; img.src = url;
+    box.appendChild(img);
+}
+function chRenderHeader() {
+    const st = chState, info = st.info, sn = (info && info.snippet) || {}, stt = (info && info.statistics) || {}, br = (info && info.brandingSettings) || {};
+    const name = decodeEntities(sn.title || '') || st.name;
+    document.getElementById('chTitle').textContent = name;
+    chSetBanner((br.image || {}).bannerExternalUrl);
+    const th = sn.thumbnails || {};
+    chSetAvatar((th.high || th.medium || th.default || {}).url, name);
+    const parts = [];
+    if (sn.customUrl) parts.push(sn.customUrl.charAt(0) === '@' ? sn.customUrl : '@' + sn.customUrl);
+    if (stt.hiddenSubscriberCount) parts.push('Subscribers hidden');
+    else if (stt.subscriberCount != null) parts.push(Number(stt.subscriberCount) === 1 ? '1 subscriber' : chCompact(stt.subscriberCount) + ' subscribers');
+    if (stt.videoCount != null) parts.push(chN(stt.videoCount, 'video'));
+    document.getElementById('chSub').textContent = parts.join(' · ');
+    const d = String(sn.description || '').replace(/\s+/g, ' ').trim(), box = document.getElementById('chDesc');
+    box.textContent = d.length > 150 ? d.slice(0, 150).trim() + '…' : d;
+    if (d.length > 150) { const more = document.createElement('button'); more.type = 'button'; more.textContent = 'more'; more.onclick = () => chSetTab('about'); box.appendChild(more); }
+}
+function chRenderShell() {
+    const st = chState;
+    document.getElementById('chTitle').textContent = st.name;
+    chSetBanner(''); chSetAvatar('', st.name);
+    document.getElementById('chSub').textContent = ''; document.getElementById('chDesc').textContent = '';
+    const btns = document.getElementById('chBtns'); btns.innerHTML = '';
+    const a = document.createElement('a'); a.className = 'ebtn sec'; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.href = 'https://www.youtube.com/channel/' + st.id; a.textContent = 'Open on YouTube ↗';
+    btns.appendChild(a);
+    chRenderTabs();
+    document.getElementById('chBody').innerHTML = '';
+}
+
+/* ---- tabs ---- */
+function chRenderTabs() {
+    const bar = document.getElementById('chTabs'); bar.innerHTML = '';
+    CH_TABS.forEach(([key, label]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'ch-tab'; b.dataset.tab = key; b.id = 'chTab-' + key; b.textContent = label; b.setAttribute('role', 'tab');
+        b.onclick = () => chSetTab(key);
+        bar.appendChild(b);
+    });
+    bar.onkeydown = e => {   // arrow keys move between tabs
+        const keys = CH_TABS.map(t => t[0]); let i = keys.indexOf(chState.tab);
+        if (e.key === 'ArrowRight') i = (i + 1) % keys.length; else if (e.key === 'ArrowLeft') i = (i + keys.length - 1) % keys.length;
+        else if (e.key === 'Home') i = 0; else if (e.key === 'End') i = keys.length - 1; else return;
+        e.preventDefault(); chSetTab(keys[i]);
+        const nb = document.getElementById('chTab-' + keys[i]); if (nb) nb.focus();
+    };
+    chMarkTab();
+}
+function chMarkTab() {
+    document.querySelectorAll('#chTabs .ch-tab').forEach(b => { const on = b.dataset.tab === chState.tab; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on); });
+}
+function chPush() { NAVH.leaveY = window.scrollY || 0; recordRoute(); }
+function chScroll() {
+    const el = document.getElementById('chTabs'); if (!el) return;
+    window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + (window.scrollY || 0) - 70));
+}
+function chSetTab(tab) {
+    const st = chState; if (!st || !CH_TABS.some(t => t[0] === tab)) return;
+    if (tab === st.tab && !st.pl && st.page === 1) return;
+    st.tab = tab; st.page = 1; st.pl = null; chSeq++;
+    chPush(); chShowTab();
+}
+function chGoPage(n) {
+    const st = chState; if (!st || n === st.page || n < 1) return;
+    st.page = n; chSeq++;
+    chPush(); chShowTab(); chScroll();
+}
+function chOpenPlaylist(id, title) {
+    const st = chState; if (!st || !CH_PL_ID.test(id || '')) return;
+    st.tab = 'playlists'; st.pl = { id, title: String(title || '') }; st.page = 1; chSeq++;
+    chPush(); chShowTab(); chScroll();
+}
+function chShowTab() {
+    const st = chState, seq = chSeq;
+    chMarkTab();
+    if (st.tab === 'home') return chShowHome(seq);
+    if (st.tab === 'about') return chShowAbout(seq);
+    if (st.tab === 'playlists' && !st.pl) return chShowPlaylists(seq);
+    return chShowVideos(seq);   // Videos, Shorts, Live, or the videos of one playlist
+}
+function chRenderPager(total) {
+    const st = chState, el = document.getElementById('chPager'); if (!st || !el) return;
+    const pages = Math.max(1, Math.ceil((Number(total) || 0) / CH_PER)), cur = st.page;
+    el.innerHTML = '';
+    if (pages < 2 && cur < 2) return;
+    const mk = (label, n, o) => {
+        o = o || {};
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'ch-pg' + (o.on ? ' on' : ''); b.textContent = label; b.dataset.p = n;
+        b.setAttribute('aria-label', o.aria || 'Page ' + n);
+        if (o.on) b.setAttribute('aria-current', 'page');
+        if (o.dis) b.disabled = true; else b.onclick = () => chGoPage(n);
+        return b;
+    };
+    el.appendChild(mk('‹', cur - 1, { dis: cur <= 1, aria: 'Previous page' }));
+    const set = new Set([1, pages, cur - 1, cur, cur + 1]);
+    if (cur <= 3) [2, 3, 4].forEach(n => set.add(n));
+    if (cur >= pages - 2) [pages - 1, pages - 2, pages - 3].forEach(n => set.add(n));
+    let prev = 0;
+    [...set].filter(n => n >= 1 && n <= pages).sort((a, b) => a - b).forEach(n => {
+        if (n - prev > 1) { const g = document.createElement('span'); g.className = 'ch-gap'; g.textContent = '…'; el.appendChild(g); }
+        el.appendChild(mk(String(n), n, { on: n === cur })); prev = n;
+    });
+    el.appendChild(mk('›', cur + 1, { dis: cur >= pages, aria: 'Next page' }));
+    const info = document.createElement('div'); info.className = 'ch-pginfo'; info.textContent = `Page ${cur} of ${pages}`;
+    el.appendChild(info);
+}
+
+/* ---- Videos, Shorts, Live and the videos of one playlist ---- */
+const CH_EMPTY = { videos: ['No videos', 'This channel has no public videos.'], shorts: ['No Shorts', 'This channel has no Shorts.'], live: ['No live streams', 'This channel has no live streams.'], pl: ['This playlist is empty', ''] };
+const chEmpty = (msg, sub) => `<div class="nores-hint"><h3>${esc(msg)}</h3>${sub ? '<p>' + esc(sub) + '</p>' : ''}</div>`;
+async function chShowVideos(seq) {
+    const st = chState, body = document.getElementById('chBody');
+    const kind = st.pl ? 'pl' : st.tab, short = kind === 'shorts';
+    const plId = () => kind === 'pl' ? st.pl.id : (kind === 'videos' && chUp.has(st.id) ? 'UU' : CH_LISTS[kind]) + st.id.slice(2);
+    body.innerHTML = (kind === 'pl' ? `<div class="ch-plhead"><button class="ebtn sec" id="chPlBack" type="button">← Playlists</button><h2>${esc(st.pl.title || 'Playlist')}</h2></div>` : '')
+        + `<div class="vgrid${short ? ' shorts' : ''}" id="chGrid"></div><div class="ch-pager" id="chPager"></div>`;
+    if (kind === 'pl') document.getElementById('chPlBack').onclick = () => chSetTab('playlists');
+    const grid = document.getElementById('chGrid');
+    const paint = r => {
+        grid.innerHTML = '';
+        if (!r.vids.length) grid.innerHTML = chEmpty(CH_EMPTY[kind][0], st.page > 1 ? 'There is nothing on this page.' : CH_EMPTY[kind][1]);
+        r.vids.forEach(v => { const c = makeCard(v.id, v.title, v.owner || st.name, chMeta(v), v.dur, v.thumb, false, undefined, v.ownerId || st.id); if (short) c.classList.add('short'); grid.appendChild(c); });
+        chRenderPager(r.total);
+    };
+    const hit = chRecall(chCache, st.id + '|' + plId() + '|' + st.page);
+    if (hit) { paint(hit); return; }
+    showSkel('chGrid');
+    try {
+        let r = await chVideoPage(st.id, plId(), st.page, seq);
+        if (r.failed === 'missing' && kind === 'videos' && !chUp.has(st.id)) { chUp.add(st.id); r = await chVideoPage(st.id, plId(), st.page, seq); }
+        if (seq !== chSeq || r.failed === 'stale') return;
+        if (r.failed === 'missing') {   // no such list: empty if the channel itself exists, an error if it doesn't
+            await st.infoP; if (seq !== chSeq) return;
+            if (st.info) grid.innerHTML = chEmpty(CH_EMPTY[kind][0], CH_EMPTY[kind][1]); else showChannelError("Couldn't load this channel's videos");
+            return;
+        }
+        if (r.failed) { showChannelError(r.failed === 'keys' ? 'No working key right now' : "Couldn't load this channel's videos"); return; }
+        paint(r);
+    } catch (e) { if (seq === chSeq) showChannelError('Could not load — check your connection'); }
+}
+
+/* ---- Playlists ---- */
+function chPlaylistCard(p) {
+    const el = document.createElement('div'); el.className = 'vc plc';
+    el.innerHTML = `<div class="vthumb">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}<div class="vdur">${esc(chN(p.count, 'video'))}</div></div><div class="vinfo"><div class="vtitle">${esc(p.title || 'Playlist')}</div><div class="vmeta"><div class="vviews">View full playlist</div></div></div>`;
+    el.onclick = () => chOpenPlaylist(p.id, p.title);
+    a11yClickable(el, 'Open playlist ' + (p.title || ''));
+    return el;
+}
+async function chShowPlaylists(seq) {
+    const st = chState, body = document.getElementById('chBody');
+    body.innerHTML = '<div class="vgrid" id="chGrid"></div><div class="ch-pager" id="chPager"></div>';
+    const grid = document.getElementById('chGrid');
+    const paint = r => {
+        grid.innerHTML = '';
+        if (!r.lists.length) grid.innerHTML = chEmpty('No playlists', st.page > 1 ? 'There is nothing on this page.' : 'This channel has no public playlists.');
+        r.lists.forEach(p => grid.appendChild(chPlaylistCard(p)));
+        chRenderPager(r.total);
+    };
+    const hit = chRecall(chCache, st.id + '|PLS|' + st.page);
+    if (hit) { paint(hit); return; }
+    showSkel('chGrid');
+    try {
+        const r = await chPlaylistsPage(st.id, st.page, seq);
+        if (seq !== chSeq || r.failed === 'stale') return;
+        if (r.failed === 'missing') { grid.innerHTML = chEmpty('No playlists', 'This channel has no public playlists.'); return; }
+        if (r.failed) { showChannelError(r.failed === 'keys' ? 'No working key right now' : "Couldn't load this channel's playlists"); return; }
+        paint(r);
+    } catch (e) { if (seq === chSeq) showChannelError('Could not load — check your connection'); }
+}
+
+/* ---- Home: the channel's own shelves (channelSections). A shelf of popular videos needs a search call, so it is left out. ---- */
+function chChannelCard(c) {
+    const sn = c.snippet || {}, stt = c.statistics || {}, name = decodeEntities(sn.title || ''), th = sn.thumbnails || {}, av = (th.medium || th.default || {}).url || '';
+    const el = document.createElement('div'); el.className = 'ch-fc';
+    el.innerHTML = `<div class="ch-fc-av">${/^https?:\/\//.test(av) ? `<img src="${esc(av)}" loading="lazy" alt="">` : esc((name.charAt(0) || '?').toUpperCase())}</div><div class="ch-fc-name">${esc(name)}</div><div class="ch-fc-sub">${stt.hiddenSubscriberCount || stt.subscriberCount == null ? '' : esc(chCompact(stt.subscriberCount) + ' subscribers')}</div>`;
+    el.onclick = () => openChannel(c.id, name);
+    a11yClickable(el, 'Open channel ' + name, 'link');
+    return el;
+}
+function chShelfEl(sh, plMeta, chMap) {
+    const st = chState; let cards = [], title = sh.title, seeAll = null;
+    if (sh.t === 'videos' || sh.t === 'live' || sh.t === 'pl') {
+        const vids = sh.r && sh.r.vids ? sh.r.vids.slice(0, 12) : [];
+        cards = vids.map(v => makeCard(v.id, v.title, v.owner || st.name, chMeta(v), v.dur, v.thumb, false, undefined, v.ownerId || st.id));
+        if (sh.t === 'pl') { title = sh.title || (plMeta[sh.id] || {}).title || 'Playlist'; seeAll = () => chOpenPlaylist(sh.id, title); }
+        else seeAll = () => chSetTab(sh.see);
+    } else if (sh.t === 'lists') {
+        const lists = sh.all ? (sh.r && sh.r.lists ? sh.r.lists.slice(0, 12) : []) : sh.ids.map(id => plMeta[id]).filter(Boolean);
+        cards = lists.map(chPlaylistCard);
+        if (sh.see) seeAll = () => chSetTab(sh.see);
+    } else if (sh.t === 'chans') cards = sh.ids.map(id => chMap[id]).filter(Boolean).map(chChannelCard);
+    if (!cards.length) return null;
+    const el = document.createElement('section'); el.className = 'ch-shelf';
+    el.innerHTML = '<div class="ch-shelf-h"><h2></h2></div><div class="ch-row"></div>';
+    el.querySelector('h2').textContent = title || '';
+    if (seeAll) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ch-seeall'; b.textContent = 'See all'; b.onclick = seeAll; el.querySelector('.ch-shelf-h').appendChild(b); }
+    const row = el.querySelector('.ch-row'); cards.forEach(c => row.appendChild(c));
+    return el;
+}
+async function chShowHome(seq) {
+    const st = chState, cid = st.id, body = document.getElementById('chBody');
+    body.innerHTML = '<div class="vgrid" id="chGrid"></div>'; showSkel('chGrid');
+    try {
+        let secs = [];
+        const s = await keyedJson(k => `https://www.googleapis.com/youtube/v3/channelSections?part=snippet,contentDetails&channelId=${cid}&key=${k}`);
+        if (seq !== chSeq) return;
+        if (!s.failed) secs = (s.data.items || []).slice().sort((a, b) => ((a.snippet || {}).position || 0) - ((b.snippet || {}).position || 0));
+        const shelves = [], seen = {}, add = sh => { if (shelves.length < 6) shelves.push(sh); };
+        secs.forEach(sec => {
+            const sn = sec.snippet || {}, cd = sec.contentDetails || {}, title = decodeEntities(sn.title || '');
+            switch (sn.type) {
+                case 'recentUploads': if (!seen.videos) { seen.videos = 1; add({ t: 'videos', title: title || 'Latest videos', see: 'videos' }); } break;
+                case 'singlePlaylist': { const id = (cd.playlists || [])[0]; if (id && CH_PL_ID.test(id)) add({ t: 'pl', id, title }); break; }
+                case 'multiplePlaylists': { const ids = (cd.playlists || []).filter(i => CH_PL_ID.test(i)).slice(0, 12); if (ids.length) add({ t: 'lists', ids, title: title || 'Playlists' }); break; }
+                case 'allPlaylists': if (!seen.lists) { seen.lists = 1; add({ t: 'lists', all: true, title: title || 'Playlists', see: 'playlists' }); } break;
+                case 'multipleChannels': { const ids = (cd.channels || []).filter(i => CH_ID.test(i)).slice(0, 12); if (ids.length) add({ t: 'chans', ids, title: title || 'Featured channels' }); break; }
+                case 'liveEvent': case 'completedEvent': case 'upcomingEvent': if (!seen.live) { seen.live = 1; add({ t: 'live', title: 'Live streams', see: 'live' }); } break;
+                default: break;   // popular uploads and the rest are not available without a search call
+            }
+        });
+        if (!shelves.length) shelves.push({ t: 'videos', title: 'Latest videos', see: 'videos' });
+        const plIds = [...new Set(shelves.flatMap(sh => sh.t === 'pl' ? [sh.id] : sh.t === 'lists' && sh.ids ? sh.ids : []))];
+        const chIds = [...new Set(shelves.flatMap(sh => sh.t === 'chans' ? sh.ids : []))];
+        const plMeta = {}, chMap = {}, jobs = [];
+        if (plIds.length) jobs.push(keyedJson(k => `https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&id=${plIds.join(',')}&maxResults=50&key=${k}`).then(r => { if (!r.failed) (r.data.items || []).forEach(p => { plMeta[p.id] = chListInfo(p); }); }));
+        if (chIds.length) jobs.push(keyedJson(k => `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=${chIds.join(',')}&maxResults=50&key=${k}`).then(r => { if (!r.failed) (r.data.items || []).forEach(c => { chMap[c.id] = c; }); }));
+        shelves.forEach(sh => {
+            const pid = sh.t === 'videos' ? (chUp.has(cid) ? 'UU' : 'UULF') + cid.slice(2) : sh.t === 'live' ? 'UULV' + cid.slice(2) : sh.t === 'pl' ? sh.id : '';
+            if (pid) jobs.push(chVideoPage(cid, pid, 1, seq).then(r => { sh.r = r; }));
+            if (sh.t === 'lists' && sh.all) jobs.push(chPlaylistsPage(cid, 1, seq).then(r => { sh.r = r; }));
+        });
+        await Promise.all(jobs.map(j => j.catch(() => null)));
+        if (seq !== chSeq) return;
+        const vs = shelves.find(sh => sh.t === 'videos');
+        if (vs && vs.r && vs.r.failed === 'missing' && !chUp.has(cid)) { chUp.add(cid); vs.r = await chVideoPage(cid, 'UU' + cid.slice(2), 1, seq); if (seq !== chSeq) return; }
+        body.innerHTML = '<div class="ch-home"></div>';
+        const home = body.firstChild; let drawn = 0;
+        shelves.forEach(sh => { const el = chShelfEl(sh, plMeta, chMap); if (el) { home.appendChild(el); drawn++; } });
+        if (!drawn) body.innerHTML = chEmpty('Nothing to show on Home yet', 'Try the Videos tab.');
+    } catch (e) { if (seq === chSeq) showChannelError('Could not load — check your connection'); }
+}
+
+/* ---- About ---- */
+async function chShowAbout(seq) {
+    const st = chState, body = document.getElementById('chBody');
+    body.innerHTML = '<p class="ch-muted">Loading…</p>';
+    try { await st.infoP; } catch (e) { /* handled below */ }
+    if (seq !== chSeq) return;
+    const info = st.info;
+    if (!info) { showChannelError("Couldn't load this channel's details"); return; }
+    const sn = info.snippet || {}, stt = info.statistics || {}, br = info.brandingSettings || {};
+    const rows = [];
+    if (sn.publishedAt) rows.push(['Joined', new Date(sn.publishedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })]);
+    if (stt.subscriberCount != null && !stt.hiddenSubscriberCount) rows.push(['Subscribers', chCompact(stt.subscriberCount)]);
+    if (stt.viewCount != null) rows.push(['Total views', Number(stt.viewCount).toLocaleString()]);
+    if (stt.videoCount != null) rows.push(['Videos', Number(stt.videoCount).toLocaleString()]);
+    if (sn.country) { let c = sn.country; try { c = new Intl.DisplayNames(undefined, { type: 'region' }).of(sn.country) || c; } catch (e) { /* keep the code */ } rows.push(['Location', c]); }
+    rows.push(['Channel', 'youtube.com/channel/' + st.id]);
+    const kw = []; String((br.channel || {}).keywords || '').replace(/"([^"]+)"|(\S+)/g, (m, a, b) => { if (kw.length < 20) kw.push(a || b); return m; });
+    body.innerHTML = `<div class="ch-about"><div class="ch-about-main"><h3>Description</h3><div class="ch-fulldesc">${sn.description ? chLinkify(sn.description) : '<span class="ch-muted">This channel has no description.</span>'}</div>${kw.length ? '<h3>Keywords</h3><div class="ch-kw">' + kw.map(k => `<span>${esc(k)}</span>`).join('') + '</div>' : ''}</div><div class="ch-about-side"><h3>Details</h3><dl>${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div></div>`;
+}
+
+function openChannel(id, name, e, opts) {
     if (e) e.stopPropagation();
     if (!CH_ID.test(id || '')) { searchChannel(name); return; }   // saved videos and the built-in list don't know the channel ID
+    if (!opts && curPage === 'channel' && chState && chState.id === id) { chSetTab(CH_DEFAULT_TAB); return; }   // a click on this channel's own name
+    opts = opts || {};
     if (curPage !== 'channel') chPrev = curPage;
-    chState = { id, name, token: null };
+    const pl = opts.pl && CH_PL_ID.test(opts.pl.id || '') ? { id: opts.pl.id, title: String(opts.pl.title || '') } : null;
+    const tab = pl ? 'playlists' : (CH_TABS.some(t => t[0] === opts.tab) ? opts.tab : CH_DEFAULT_TAB);
+    chState = { id, name, tab, page: Math.max(1, Math.min(9999, parseInt(opts.page, 10) || 1)), pl, info: null, infoP: null };
     chSeq++;
-    document.getElementById('chTitle').innerHTML = `Latest from <em>${esc(name)}</em>`;
-    document.getElementById('chLm').style.display = 'none';
-    showSkel('chGrid');
+    chRenderShell();
     _nav('channel');
     scrollTo(0, 0);
-    loadChannelPage(chSeq, false);
+    chState.infoP = chLoadInfo();
+    chShowTab();
 }
 
 function closeChannel() {
     const st = history.state;
     if (NAVH.on && st && st.r && st.r.pg === 'channel') {
-        const id = NAVH.cur;
-        history.back();   // the same path as the browser's Back button: the screen before comes back, scrolled to where it was
+        const id = NAVH.cur, n = Math.max(1, st.cd || 1);
+        if (n > 1) history.go(-n); else history.back();   // the same path as the browser's Back button, over this visit's tab and page entries in one step: the screen before comes back, scrolled to where it was
         setTimeout(() => { if (NAVH.cur === id && curPage === 'channel') nav(chPrev === 'channel' ? 'home' : chPrev); }, 600);   // safety net if the browser never answers
         return;
     }
@@ -3694,47 +4183,10 @@ function closeChannel() {
 }
 
 function showChannelError(msg) {
-    const name = chState.name;
-    document.getElementById('chGrid').innerHTML = `<div class="nores-hint"><h3>${esc(msg)}</h3><p>You can try again, or search for the channel's name instead.</p><button class="ebtn" id="chRetry">Try again</button> <button class="lm-btn" id="chSearch">Search instead</button></div>`;
-    document.getElementById('chRetry').onclick = () => { showSkel('chGrid'); loadChannelPage(chSeq, false); };
-    document.getElementById('chSearch').onclick = () => searchChannel(name);
-}
-
-// Page 1 (more = false) or the next page (more = true) of the channel's uploads.
-async function loadChannelPage(seq, more) {
-    const st = chState, btn = document.getElementById('chLmBtn');
-    btn.disabled = true; btn.textContent = 'Loading…';
-    const done = () => { btn.disabled = false; btn.textContent = 'Load more videos'; };
-    const fail = msg => { if (seq !== chSeq) return; done(); if (more) showToast(msg, 'err'); else showChannelError(msg); };
-    try {
-        // the uploads playlist ID is the channel ID with UC changed to UU
-        const up = await keyedJson(k => `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=UU${st.id.slice(2)}${st.token ? '&pageToken=' + encodeURIComponent(st.token) : ''}&key=${k}`);
-        if (seq !== chSeq) return;
-        if (up.failed) { fail(up.failed === 'keys' ? 'No working key right now' : "Couldn't load this channel's videos"); return; }
-        const items = (up.data.items || []).filter(it => isVid((it.contentDetails || {}).videoId || ''));
-        const ids = items.map(it => it.contentDetails.videoId);
-        let map = null;   // stays null when the details call fails: cards then show without durations
-        if (ids.length) {
-            const det = await keyedJson(k => `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${ids.join(',')}&key=${k}`);
-            if (seq !== chSeq) return;
-            if (!det.failed) map = buildDetailMap(det.data.items || []);
-        }
-        const grid = document.getElementById('chGrid');
-        if (!more) grid.innerHTML = '';
-        let shown = 0;
-        items.forEach(it => {
-            const id = it.contentDetails.videoId, info = map && map[id];
-            if (map && !info) return;   // private or deleted videos come back without details
-            const sn = it.snippet || {}, th = sn.thumbnails || {};
-            const thumb = (th.medium || th.high || th.default || {}).url || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-            grid.appendChild(makeCard(id, sn.title || id, st.name, info ? Number(info.views).toLocaleString() + ' views' : '', info ? info.duration : '', thumb, false, undefined, st.id));
-            shown++;
-        });
-        st.token = up.data.nextPageToken || null;
-        if (!shown && !more && !st.token) grid.innerHTML = '<div class="nores-hint"><h3>No public videos</h3><p>This channel has nothing to show.</p></div>';
-        document.getElementById('chLm').style.display = st.token ? 'block' : 'none';
-        done();
-    } catch (e) { fail('Could not load — check your connection'); }
+    const st = chState;
+    document.getElementById('chBody').innerHTML = `<div class="nores-hint"><h3>${esc(msg)}</h3><p>You can try again, or search for the channel's name instead.</p><button class="ebtn" id="chRetry">Try again</button> <button class="lm-btn" id="chSearch">Search instead</button></div>`;
+    document.getElementById('chRetry').onclick = () => { chSeq++; if (!st.info) st.infoP = chLoadInfo(); chShowTab(); };
+    document.getElementById('chSearch').onclick = () => searchChannel(st.name);
 }
 
 /* ═══════════════════════════════════════════
