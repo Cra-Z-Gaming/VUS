@@ -89,3 +89,4 @@ this project is free to make and is fully open source. i do not mind you using a
 Donations would help motivate me to keep building and improving projects within VUS
 
 I’d also be able to rent proxy servers and bring more proxy options to VUS for those interested.
+
