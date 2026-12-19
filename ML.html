@@ -1,0 +1,339 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<title>VUS MultiLauncher</title>
+<style>
+body {
+    margin: 0;
+    background: #000;
+    height: 100vh;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+}
+#buttons {
+    display: flex;
+    gap: 24px;
+}
+.launchCol {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+.launch-btn {
+    padding: 25px 60px;
+    font-size: 28px;
+    font-weight: bold;
+    color: white;
+    background: #444;
+    border: 2px solid #666;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+.launch-btn:hover {
+    background: #555;
+    transform: scale(1.05);
+}
+.launch-btn.default {
+    border-color: #4ade80;
+    box-shadow: 0 0 16px rgba(74, 222, 128, 0.25);
+}
+
+#hint {
+    color: #777;
+    font-size: 12.5px;
+    text-align: center;
+}
+#status {
+    color: #f87171;
+    font-size: 13px;
+    text-align: center;
+    min-height: 16px;
+}
+.toggleGroup {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #aaa;
+    font-size: 14px;
+    user-select: none;
+}
+.toggleGroup span.active {
+    color: #4ade80;
+    font-weight: bold;
+}
+
+.switch {
+    position: relative;
+    width: 52px;
+    height: 28px;
+}
+.switch input { display: none; }
+.slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: #555;
+    border-radius: 28px;
+    transition: 0.2s;
+}
+.slider::before {
+    content: "";
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    left: 3px;
+    top: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: 0.2s;
+}
+input:checked + .slider {
+    background: #4ade80;
+}
+input:checked + .slider::before {
+    transform: translateX(24px);
+}
+
+/* Source switch is "pick A or B", not "on/off", so the track stays grey
+   and only the knob + highlighted label show which side is selected. */
+.switch.source input:checked + .slider {
+    background: #555;
+}
+</style>
+</head><body>
+
+<div id="buttons">
+    <div class="launchCol">
+        <button id="hub" class="launch-btn">Open VUS Hub</button>
+        <label class="toggleGroup">
+            <span id="labelHub">VUS Hub</span>
+            <span class="switch">
+                <input type="checkbox" id="hubToggle">
+                <span class="slider"></span>
+            </span>
+        </label>
+    </div>
+    <div class="launchCol">
+        <button id="os" class="launch-btn">Open VUS-OS</button>
+        <label class="toggleGroup">
+            <span id="labelOs">VUS-OS</span>
+            <span class="switch">
+                <input type="checkbox" id="osToggle">
+                <span class="slider"></span>
+            </span>
+        </label>
+    </div>
+</div>
+
+<label class="toggleGroup" title="Raw updates fastest. Use CDN if Raw is blocked on this network.">
+    <span id="labelRaw">Raw GitHub</span>
+    <span class="switch source">
+        <input type="checkbox" id="sourceToggle">
+        <span class="slider"></span>
+    </span>
+    <span id="labelCdn">jsDelivr CDN</span>
+</label>
+
+<div id="hint">Enable switch to auto-open on next visit</div>
+<div id="status"></div>
+
+<script>
+// =====================================================================
+//  SETTINGS - edit these
+// =====================================================================
+
+// Which source to load from by default:
+//   "raw" = raw.githubusercontent.com  (updates fastest)
+//   "cdn" = cdn.jsdelivr.net           (works on networks that block raw, but can lag behind)
+// Changing this value takes effect on the next load, even if you have
+// already flipped the switch before.
+const DEFAULT_SOURCE = "raw";
+
+// How long to wait on one source before giving up on it (milliseconds).
+const FETCH_TIMEOUT_MS = 8000;
+
+// The apps to launch. Add or change repos/branches here.
+const APPS = {
+    hub: { owner: "Cra-Z-Gaming", repo: "VUS",    branch: "main", path: "index.html" },
+    os:  { owner: "Cra-Z-Gaming", repo: "VUS-OS", branch: "main", path: "index.html" },
+};
+
+// =====================================================================
+
+const HUB_KEY = "vus_autolaunch_hub";
+const OS_KEY = "vus_autolaunch_os";
+const SOURCE_KEY = "vus_source";
+const DEFAULT = DEFAULT_SOURCE === "cdn" ? "cdn" : "raw";   // guards against typos
+
+const hubBtn = document.getElementById("hub");
+const osBtn = document.getElementById("os");
+const hubToggle = document.getElementById("hubToggle");
+const osToggle = document.getElementById("osToggle");
+const sourceToggle = document.getElementById("sourceToggle");
+const labelHub = document.getElementById("labelHub");
+const labelOs = document.getElementById("labelOs");
+const labelRaw = document.getElementById("labelRaw");
+const labelCdn = document.getElementById("labelCdn");
+const statusEl = document.getElementById("status");
+
+// ---------- saved settings ----------
+
+function getEnabled(key, fallback) {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v === "true";
+}
+function setEnabled(key, value) {
+    localStorage.setItem(key, value);
+}
+
+function getSource() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(SOURCE_KEY));
+        // A saved choice only counts if it was made under the current
+        // DEFAULT_SOURCE, so editing DEFAULT_SOURCE above always takes effect.
+        if (saved && saved.basedOn === DEFAULT && (saved.value === "raw" || saved.value === "cdn")) {
+            return saved.value;
+        }
+    } catch (e) {}
+    return DEFAULT;
+}
+function setSource(value) {
+    localStorage.setItem(SOURCE_KEY, JSON.stringify({ value, basedOn: DEFAULT }));
+}
+
+// ---------- UI ----------
+
+function applyUI() {
+    const hubOn = getEnabled(HUB_KEY, true);   // Hub enabled by default
+    const osOn = getEnabled(OS_KEY, false);    // OS disabled by default
+    const source = getSource();
+    hubToggle.checked = hubOn;
+    osToggle.checked = osOn;
+    sourceToggle.checked = source === "cdn";
+    labelHub.classList.toggle("active", hubOn);
+    labelOs.classList.toggle("active", osOn);
+    labelRaw.classList.toggle("active", source === "raw");
+    labelCdn.classList.toggle("active", source === "cdn");
+    hubBtn.classList.toggle("default", hubOn);
+    osBtn.classList.toggle("default", osOn);
+}
+
+function setStatus(msg) {
+    statusEl.textContent = msg || "";
+}
+
+function flashSaved(labelEl) {
+    // Remember the real label once, and reset any pending timer, so
+    // toggling quickly can't leave the label stuck on "Saved".
+    if (!labelEl.dataset.label) labelEl.dataset.label = labelEl.textContent;
+    labelEl.textContent = "Saved";
+    clearTimeout(labelEl._saveTimer);
+    labelEl._saveTimer = setTimeout(() => {
+        labelEl.textContent = labelEl.dataset.label;
+    }, 900);
+}
+
+hubToggle.addEventListener("change", () => {
+    setEnabled(HUB_KEY, hubToggle.checked);
+    applyUI();
+    flashSaved(labelHub);
+});
+osToggle.addEventListener("change", () => {
+    setEnabled(OS_KEY, osToggle.checked);
+    applyUI();
+    flashSaved(labelOs);
+});
+sourceToggle.addEventListener("change", () => {
+    setSource(sourceToggle.checked ? "cdn" : "raw");
+    applyUI();
+});
+
+// ---------- loading ----------
+
+function sourceUrl(app, source) {
+    const { owner, repo, branch, path } = app;
+    const bust = "?v=" + Date.now();
+    return source === "cdn"
+        ? `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${path}${bust}`
+        : `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}${bust}`;
+}
+
+async function fetchText(url) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+    try {
+        const r = await fetch(url, { signal: ctrl.signal });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return await r.text();
+    } catch (e) {
+        throw new Error(e.name === "AbortError" ? "timed out" : e.message);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function showError(win, lines) {
+    if (win.closed) return;
+    win.document.open();
+    win.document.write(
+        '<body style="background:#000;color:#f87171;font-family:Arial,sans-serif;padding:24px">' +
+        '<h2>Could not load</h2><pre id="e" style="color:#aaa"></pre>' +
+        '<p style="color:#777">Try flipping the Raw / CDN switch on the launcher.</p></body>'
+    );
+    win.document.close();
+    win.document.getElementById("e").textContent = lines.join("\n");
+}
+
+async function launch(appKey) {
+    // Must open the window right away (before any await) or popup blockers kick in.
+    const win = window.open("about:blank", "_blank");
+    if (!win) {
+        setStatus("Popup blocked. Allow popups for this page, then click a button.");
+        return;
+    }
+    setStatus("");
+
+    // Chosen source first, the other one only as a fallback.
+    const first = getSource();
+    const order = first === "raw" ? ["raw", "cdn"] : ["cdn", "raw"];
+    const app = APPS[appKey];
+    const errors = [];
+    let code = null;
+
+    for (const source of order) {
+        try {
+            code = await fetchText(sourceUrl(app, source));
+            break;
+        } catch (e) {
+            errors.push(source + ": " + e.message);
+        }
+    }
+
+    if (win.closed) return;   // tab was closed while loading
+    if (code === null) {
+        showError(win, errors);
+        return;
+    }
+    win.document.open();
+    win.document.write(code);
+    win.document.close();
+}
+
+hubBtn.onclick = () => launch("hub");
+osBtn.onclick = () => launch("os");
+
+applyUI();
+
+window.onload = () => {
+    if (getEnabled(HUB_KEY, true)) launch("hub");
+    if (getEnabled(OS_KEY, false)) launch("os");
+};
+</script>
+</body></html>
