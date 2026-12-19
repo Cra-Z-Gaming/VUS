@@ -1149,20 +1149,15 @@ function shadeColor(hex, percent) {
    entry whose state is { id, r }. r says what to show again: { pg } or { pg:'home', q, f, chip } (a search with its filters) or
    { pg:'channel', ch, name, tab, page, pl } (session 14: tabs and pages are entries too). Back shows a search from the saved results (instant, no search is spent). If that search is not
    saved any more, the box is filled in and nothing is searched until the person presses Enter. The mini player is never touched.
-   If the browser refuses history changes, NAVH.on stays false and the page works exactly as before. */
-const NAVH = { on: false, restoring: false, base: '', seq: 0, cur: 0, y: {}, leaveY: 0 };   // y: scroll position per entry id (memory only)
+   If the browser refuses history changes, NAVH.on stays false and the page works exactly as before.
+   THE ADDRESS NEVER CHANGES (session 15): the person must never see the page's URL change, online or from disk. pushState and replaceState are
+   called with NO third argument, so every entry keeps the address the page was opened with (any hash or query included) and the screen lives
+   in the entry's state only. Never pass a URL to them and never touch location.hash. */
+const NAVH = { on: false, restoring: false, seq: 0, cur: 0, y: {}, leaveY: 0 };   // y: scroll position per entry id (memory only)
 function routeNow() {
     if (curPage === 'home') return hasSearched && curQuery ? { pg: 'home', q: curQuery, f: { ...filters }, chip: activeChip } : { pg: 'home' };
     if (curPage === 'channel' && chState) return { pg: 'channel', ch: chState.id, name: chState.name, tab: chState.tab, page: chState.page, pl: chState.pl ? chState.pl.id : undefined, plt: chState.pl ? chState.pl.title : undefined };
     return { pg: curPage };
-}
-function routeHash(r) {
-    if (r.pg === 'home') return r.q ? '#/search/' + encodeURIComponent(r.q) : '';
-    if (r.pg === 'channel') {
-        const tab = r.tab || CH_DEFAULT_TAB;
-        return '#/channel/' + encodeURIComponent(r.ch) + (tab !== CH_DEFAULT_TAB || r.pl || r.page > 1 ? '/' + tab : '') + (r.pl ? '/' + encodeURIComponent(r.pl) : '') + (r.page > 1 ? '/p' + r.page : '');
-    }
-    return '#/' + r.pg;
 }
 /* Called at the end of every screen change (_nav): a new screen gets a new entry, the same screen again does not. */
 function recordRoute() {
@@ -1172,7 +1167,7 @@ function recordRoute() {
     NAVH.y[NAVH.cur] = NAVH.leaveY;
     const st = { id: ++NAVH.seq, r };
     if (r.pg === 'channel') st.cd = now && now.r && now.r.pg === 'channel' && now.r.ch === r.ch ? (now.cd || 1) + 1 : 1;   // how many entries this visit to the channel has, so its Back button can leave in one step
-    try { history.pushState(st, '', NAVH.base + routeHash(r)); NAVH.cur = st.id; }
+    try { history.pushState(st, ''); NAVH.cur = st.id; }   // no URL on purpose: the address must not change
     catch (e) { NAVH.on = false; }   // the browser refuses: carry on without Back support
 }
 function closeAllLayers() {
@@ -1215,9 +1210,8 @@ function onPopRoute(e) {
 }
 function initHistory() {
     try {
-        NAVH.base = location.href.split('#')[0];
         NAVH.seq = NAVH.cur = Date.now();
-        history.replaceState({ id: NAVH.cur, r: { pg: 'home' } }, '', NAVH.base);
+        history.replaceState({ id: NAVH.cur, r: { pg: 'home' } }, '');   // no URL on purpose: the address must not change
         NAVH.on = true;
     } catch (e) { NAVH.on = false; return; }
     try { history.scrollRestoration = 'manual'; } catch (e) { /* the browser keeps its own */ }   // we put the scroll position back ourselves
