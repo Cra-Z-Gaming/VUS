@@ -363,6 +363,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .hb-note.warn{color:#e0a72a}
 body.hide-blocked .vc.pic-blocked{display:none}
 body.hide-blocked #homeGrid.hb-net-ok .vc.thumb-bad{display:none}
+body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
+.hb-bar.hb-ch{position:static;margin:0 0 14px;padding:0;border-bottom:0}
 .bp-item{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--border)}
 .bp-pv{width:64px;height:36px;object-fit:cover;border-radius:4px;background:var(--bg2);flex-shrink:0}
 .bp-txt{flex:1;min-width:0;font-size:12px;color:var(--text2)}
@@ -1435,6 +1437,7 @@ const BLK = { MIN: 3, MIN_CHANNELS: 2, MAX_KEPT: 12, MAX_FORGOTTEN: 60, PARALLEL
 const FP_OK = /^[0-9]{1,5}x[0-9]{1,5}:[0-9a-f]{16}$/; // a picture id: its size, then a 64-bit hash of its pixels
 const PV_OK = /^data:image[/](?:jpeg|png);base64,[A-Za-z0-9+/=]{1,12000}$/; // the only kind of preview picture the Settings list will show
 let hideBlockedOn = lsGet('hideBlocked') === '1';
+const HB_CARDS = '#homeGrid .vc, #pg-channel .vc';   // the cards the filter looks at: Home, and (session 15) everything on the channel page
 let blockedThumbs = lsJSON('blockedThumbs', [], Array.isArray).filter(b => b && typeof b.fp === 'string' && FP_OK.test(b.fp)).slice(0, BLK.MAX_KEPT);
 let notBlockedThumbs = lsJSON('notBlockedThumbs', [], Array.isArray).filter(f => typeof f === 'string' && FP_OK.test(f)).slice(0, BLK.MAX_FORGOTTEN); // pictures the person said are fine: never learned again
 let blockedSet = new Set(blockedThumbs.map(b => b.fp));
@@ -1545,7 +1548,7 @@ function learnBlocked(fp) {
     showToast(`🚫 Learned a blocked picture. Videos that show it are hidden now. You can undo it in Settings.`);
 }
 function markBlockedCards() {
-    document.querySelectorAll('#homeGrid .vc[data-fp]').forEach(c => c.classList.toggle('pic-blocked', blockedSet.has(c.dataset.fp)));
+    document.querySelectorAll('#homeGrid .vc[data-fp], #pg-channel .vc[data-fp]').forEach(c => c.classList.toggle('pic-blocked', blockedSet.has(c.dataset.fp)));
 }
 function saveBlocked() {
     try {
@@ -1568,13 +1571,16 @@ function forgetAllBlocked() {
     showToast('Forgot all blocked pictures.');
 }
 function updateHideBar() {
-    const note = document.getElementById('hbNote');
-    const grid = document.getElementById('homeGrid');
+    hbUpdate(document.getElementById('homeGrid'), document.getElementById('hbNote'));
+    hbUpdate(document.getElementById('pg-channel'), document.getElementById('hbNoteCh'));   // the channel page has its own bar (session 15)
+}
+// Counts what is hidden inside root (the Home grid or the channel page) and writes it into that page's note.
+function hbUpdate(grid, note) {
     // a card whose picture will not load is hidden only while at least one other picture shows: if none does, the connection (or a filter) is the problem and hiding every card would leave an empty page
     if (grid) grid.classList.toggle('hb-net-ok', [...grid.querySelectorAll('.vc img')].some(im => im.complete && im.naturalWidth > 0 && im.style.visibility !== 'hidden'));
     if (!note) return;
-    const nPic = hideBlockedOn ? document.querySelectorAll('#homeGrid .vc.pic-blocked').length : 0;
-    const nBad = hideBlockedOn && grid && grid.classList.contains('hb-net-ok') ? document.querySelectorAll('#homeGrid .vc.thumb-bad:not(.pic-blocked)').length : 0;
+    const nPic = hideBlockedOn && grid ? grid.querySelectorAll('.vc.pic-blocked').length : 0;
+    const nBad = hideBlockedOn && grid && grid.classList.contains('hb-net-ok') ? grid.querySelectorAll('.vc.thumb-bad:not(.pic-blocked)').length : 0;
     const n = nPic + nBad;
     let msg = '', warn = false;
     if (hideBlockedOn) {
@@ -1593,15 +1599,15 @@ function setHideBlocked(on) {
     hideBlockedOn = !!on;
     try { localStorage.setItem('hideBlocked', hideBlockedOn ? '1' : '0'); } catch {}
     document.body.classList.toggle('hide-blocked', hideBlockedOn);
-    const cb = document.getElementById('hbCheck'); if (cb) cb.checked = hideBlockedOn;
+    for (const id of ['hbCheck', 'hbCheckCh']) { const cb = document.getElementById(id); if (cb) cb.checked = hideBlockedOn; }   // Home's box and the channel page's box always agree
     probeStats = { ok: 0, fail: 0, unread: 0 }; hbUnreadable = false; probeQueue.length = 0; queuedCards = new WeakSet(); // switching it on is a fresh start
     scanGrid();
     updateHideBar();
 }
-// Looks at every card on the Home grid: known pictures are applied at once, the rest are queued to be read.
+// Looks at every card on the Home grid and on the channel page: known pictures are applied at once, the rest are queued to be read.
 function scanGrid() {
     if (!hideBlockedOn) return;
-    document.querySelectorAll('#homeGrid .vc').forEach(card => {
+    document.querySelectorAll(HB_CARDS).forEach(card => {
         const url = card.dataset.thumb;
         if (!url) return;
         const known = fpCache.get(url);
@@ -1611,18 +1617,36 @@ function scanGrid() {
     });
     updateHideBar();
 }
+// The bar's content: the box and the note. The Home bar and the channel page's bar share it; only the ids differ (hbCheck / hbNote, hbCheckCh / hbNoteCh).
+function hbBarHtml(sfx) {
+    return `<label class='hb-lbl' title='Hides videos that show the blocked picture, and videos whose thumbnail does not load. The picture is learned by itself: when 3 or more videos from different channels show the exact same thumbnail. Manage it in Settings.'><input type='checkbox' id='hbCheck${sfx}'><span>&#128683; Hide blocked videos</span></label><span class='hb-note' id='hbNote${sfx}' role='status' aria-live='polite'></span>`;
+}
 function initHideBlocked() {
     const home = document.getElementById('pg-home');
     if (home && !document.getElementById('hbBar')) {
         const bar = document.createElement('div');
         bar.id = 'hbBar'; bar.className = 'hb-bar';
         bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Thumbnail filter');
-        bar.innerHTML = `<label class='hb-lbl' title='Hides videos that show the blocked picture, and videos whose thumbnail does not load. The picture is learned by itself: when 3 or more videos from different channels show the exact same thumbnail. Manage it in Settings.'><input type='checkbox' id='hbCheck'><span>&#128683; Hide blocked videos</span></label><span class='hb-note' id='hbNote' role='status' aria-live='polite'></span>`;
+        bar.innerHTML = hbBarHtml('');
         home.insertBefore(bar, home.firstChild);
         bar.querySelector('#hbCheck').addEventListener('change', e => setHideBlocked(e.target.checked));
     }
-    const cb = document.getElementById('hbCheck'); if (cb) cb.checked = hideBlockedOn;
+    const chPage = document.getElementById('pg-channel'), chBody = document.getElementById('chBody');
+    if (chPage && chBody && !document.getElementById('hbBarCh')) {   // session 15: the same box on the channel page, between the tabs and the videos
+        const bar = document.createElement('div');
+        bar.id = 'hbBarCh'; bar.className = 'hb-bar hb-ch';
+        bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Thumbnail filter');
+        bar.innerHTML = hbBarHtml('Ch');
+        chPage.insertBefore(bar, chBody);
+        bar.querySelector('#hbCheckCh').addEventListener('change', e => setHideBlocked(e.target.checked));
+    }
+    for (const id of ['hbCheck', 'hbCheckCh']) { const cb = document.getElementById(id); if (cb) cb.checked = hideBlockedOn; }
     document.body.classList.toggle('hide-blocked', hideBlockedOn);
+    if (chBody && typeof MutationObserver !== 'undefined') {
+        new MutationObserver(muts => { // a tab, a page of videos, a shelf or a playlist opens: every new card is looked at
+            if (hideBlockedOn && muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.classList.contains('vc') || n.querySelector('.vc'))))) scanGrid();
+        }).observe(chBody, { childList: true, subtree: true });
+    }
     const grid = document.getElementById('homeGrid');
     if (grid && typeof MutationObserver !== 'undefined') {
         new MutationObserver(muts => { // results, load more, the trending list: every batch of new cards is looked at
