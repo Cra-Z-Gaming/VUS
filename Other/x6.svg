@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="100%" height="100%"
+     style="width:100vw;height:100vh;display:block;background:#000;">
+  <foreignObject x="0" y="0" width="100%" height="100%"
+                 style="width:100vw;height:100vh;">
+    <body xmlns="http://www.w3.org/1999/xhtml"
+          style="margin:0;padding:0;width:100vw;height:100vh;background:#000;
+                 display:flex;align-items:center;justify-content:center;overflow:hidden;">
+      <iframe id="vus"
+              style="width:100%;height:100%;border:0;background:#000;display:block;"
+              title="VUS"></iframe>
+
+      <script><![CDATA[
+        (function () {
+          var page = "https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/ML.html";
+          var base = "https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/";
+          var frame = document.getElementById("vus");
+
+          fetch(page)
+            .then(function (r) {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              return r.text();
+            })
+            .then(function (html) {
+              var inject =
+                '<base href="' + base + '">' +
+                '<style>' +
+                'html, body {' +
+                '  margin: 0 !important;' +
+                '  padding: 0 !important;' +
+                '  width: 100% !important;' +
+                '  height: 100vh !important;' +
+                '  min-height: 100vh !important;' +
+                '  background: #000 !important;' +
+                '  display: flex !important;' +
+                '  flex-direction: column !important;' +
+                '  align-items: center !important;' +
+                '  justify-content: center !important;' +
+                '  box-sizing: border-box !important;' +
+                '  overflow: hidden !important;' +
+                '}' +
+                'body > * {' +
+                '  position: relative !important;' +
+                '  top: auto !important;' +
+                '  left: auto !important;' +
+                '  transform: none !important;' +
+                '  margin-top: 0 !important;' +
+                '  margin-bottom: 0 !important;' +
+                '}' +
+                '</style>';
+
+              if (/<head([^>]*)>/i.test(html)) {
+                html = html.replace(/<head([^>]*)>/i, '<head$1>' + inject);
+              } else {
+                html = inject + html;
+              }
+
+              frame.srcdoc = html;
+            })
+            .catch(function (e) {
+              frame.srcdoc =
+                '<body style="margin:0;background:#000;color:#f66;font:14px sans-serif;' +
+                'display:flex;align-items:center;justify-content:center;height:100vh">' +
+                'Failed to load ML.html: ' + e.message + '</body>';
+            });
+        })();
+      ]]></script>
+    </body>
+  </foreignObject>
+</svg>
