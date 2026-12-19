@@ -73,7 +73,7 @@ if that still doesnt work (GitHub blocked), try the jsDelivr mirror:
 
 svg method / testing - LINK
 ```
-https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/Other/x.svg
+https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/Other/x5.svg
 ```
 
 
