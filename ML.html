@@ -211,7 +211,7 @@ function setSource(value) {
 // ---------- UI ----------
 
 function applyUI() {
-    const hubOn = getEnabled(HUB_KEY, true);   // Hub enabled by default
+    const hubOn = getEnabled(HUB_KEY, false);   // Hub enabled by default
     const osOn = getEnabled(OS_KEY, false);    // OS disabled by default
     const source = getSource();
     hubToggle.checked = hubOn;
@@ -332,7 +332,7 @@ osBtn.onclick = () => launch("os");
 applyUI();
 
 window.onload = () => {
-    if (getEnabled(HUB_KEY, true)) launch("hub");
+    if (getEnabled(HUB_KEY, false)) launch("hub");
     if (getEnabled(OS_KEY, false)) launch("os");
 };
 </script>
