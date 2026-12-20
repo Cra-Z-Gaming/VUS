@@ -243,6 +243,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .mp-help{padding:5px 10px;font-size:10px;color:var(--text2);background:rgba(0,0,0,.35)}
 .mp-help button{background:none;border:none;color:var(--accent);font-size:10px;font-family:inherit;cursor:pointer;padding:0}
 .mp-help button:hover{text-decoration:underline}
+.mp-q{display:none;align-items:center;gap:4px;padding:3px 8px;background:rgba(0,0,0,.35);font-size:11px;color:var(--text2)}
+.mp-q.on{display:flex}
+.mp-q .mp-btn:disabled{opacity:.35;cursor:default}
+.mp-q .mp-btn:disabled:hover{background:none;color:var(--text2)}
+.mp-q .mp-btn.on{color:var(--accent)}
+.mp-q-info{flex:1;min-width:0;margin-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mp-open{width:auto;padding:0 8px;font-size:11px;font-family:inherit;white-space:nowrap;border:1px solid var(--border);border-radius:4px 0 0 4px;color:var(--text)}
 .mp-open-dd{width:20px;font-size:10px;border:1px solid var(--border);border-left:none;border-radius:0 4px 4px 0;margin-right:4px}
 .open-menu{position:fixed;min-width:150px;background:var(--card);border:1px solid var(--border);border-radius:8px;box-shadow:var(--sh);z-index:99500;padding:4px;display:none;font-size:12px}
@@ -583,6 +589,8 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
     <div id="pg-watch-later" class="pg">
         <h1 class="pg-title">Watch Later
             <div class="wl-acts" id="wlActs" style="display:none">
+                <button class="abtn a-ok q-play" onclick="playAll('WL')" title="Play every video shown below, one after another with Next">&#9654; Play all</button>
+                <button class="abtn a-sec q-play" onclick="playAll('WL', true)" title="Play the videos shown below in random order">&#128256; Shuffle</button>
                 <div class="dd-wrap">
                     <button class="abtn a-sec" onclick="toggleDropdown('ddExportWL')">📋 Export ▾</button>
                     <div class="dd-menu" id="ddExportWL">
@@ -646,6 +654,8 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
     <div id="pg-library" class="pg">
         <h1 class="pg-title">Library
             <div class="wl-acts" id="libActs" style="display:none">
+                <button class="abtn a-ok q-play" onclick="playAll(null)" title="Play every video shown below, one after another with Next">&#9654; Play all</button>
+                <button class="abtn a-sec q-play" onclick="playAll(null, true)" title="Play the videos shown below in random order">&#128256; Shuffle</button>
                 <div class="dd-wrap">
                     <button class="abtn a-sec" onclick="toggleDropdown('ddExportLib')">📋 Export ▾</button>
                     <div class="dd-menu" id="ddExportLib">
@@ -844,6 +854,12 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
         <button class="mp-btn" onclick="popOutPlayer()" title="Pop out (P)">⤢</button>
         <button class="mp-btn" onclick="closeMiniPlayer()" title="Close (Q)">✕</button>
     </div>
+    <div class="mp-q" id="mpQ">
+        <button class="mp-btn" id="mpPrev" onclick="queueStep(-1)" title="Previous video in the list (B)" aria-label="Previous video in the list">&#9198;</button>
+        <button class="mp-btn" id="mpNext" onclick="queueStep(1)" title="Next video in the list (N)" aria-label="Next video in the list">&#9197;</button>
+        <button class="mp-btn" id="mpShuf" onclick="toggleShuffle()" title="Shuffle (S)" aria-label="Shuffle" aria-pressed="false">&#128256;</button>
+        <span class="mp-q-info" id="mpQInfo"></span>
+    </div>
     <div class="mp-box" id="mpBox"></div>
     <div class="mp-help">Video not loading? <button onclick="ytAltPlayer()">Try alternate player</button></div>
 </div>
@@ -868,6 +884,9 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
             <div class="sc-row"><span>Close mini player</span><span class="kbd">Q</span></div>
             <div class="sc-row"><span>Pop out to window</span><span class="kbd">P</span></div>
             <div class="sc-row"><span>Play random video</span><span class="kbd">R</span></div>
+            <div class="sc-row"><span>Next video in the list</span><span class="kbd">N</span></div>
+            <div class="sc-row"><span>Previous video in the list</span><span class="kbd">B</span></div>
+            <div class="sc-row"><span>Shuffle on / off</span><span class="kbd">S</span></div>
         </div>
         <div class="sc-sec">
             <div class="sc-lbl">Help</div>
@@ -1456,6 +1475,7 @@ function makeCard(id, rawTitle, rawChannel, meta, duration, thumb, isPlaylistCar
         card.innerHTML = `
             <div class="vthumb">
                 <img src="${esc(thumb)}" loading="lazy" alt="">
+                <div class="v-now-playing ${isPlaying?'on':''}"><span style="animation:pulse 1s infinite">●</span> Playing</div>
                 <button class="rm-btn" title="Remove from this list">✕</button>
             </div>
             <div class="vinfo">
@@ -1475,7 +1495,7 @@ function makeCard(id, rawTitle, rawChannel, meta, duration, thumb, isPlaylistCar
         card.querySelector('.wl-check').onclick = e => toggleWatched(id, e);
         card.onclick = e => {
             if (['rm-btn','wl-check','vch'].some(c => e.target.classList.contains(c))) return;
-            playVideo(id, title, thumb);
+            playFromList(key, id, title, thumb);
         };
     } else {
         card.innerHTML = `
@@ -2581,6 +2601,7 @@ function renderWL() {
 
     if (!list.length) {
         acts.style.display = 'flex'; stats.style.display = 'none'; top.style.display = 'none';
+        LIST_SHOWN.WL = []; acts.querySelectorAll('.q-play').forEach(b => { b.hidden = true; });
         grid.innerHTML = `<div class="empty"><h3>No videos here yet</h3><p>Click ➕ or ⏰ on any video, or import a string below.</p>
             <button class="ebtn" onclick="goHome()">Browse Videos</button>&nbsp;&nbsp;
             <button class="ebtn sec" onclick="showPanel('importOnlyPanel')">📥 Import</button></div>`;
@@ -2605,6 +2626,7 @@ function renderWL() {
     else if (sort==='az') shown.sort((a,b) => a.title.localeCompare(b.title));
     else if (sort==='za') shown.sort((a,b) => b.title.localeCompare(a.title));
 
+    LIST_SHOWN.WL = shown.map(v => v.id); acts.querySelectorAll('.q-play').forEach(b => { b.hidden = !shown.length; });
     grid.innerHTML = '';
     shown.forEach(v => grid.appendChild(makeCard(v.id, v.title, v.channel||'', '', '', v.thumbnail, true, 'WL')));
 }
@@ -2685,6 +2707,7 @@ function renderLibrary() {
     const list = playlists[curListKey].videos;
     if (!list.length) {
         acts.style.display = 'flex'; stats.style.display = 'none'; top.style.display = 'none';
+        LIST_SHOWN[curListKey] = []; acts.querySelectorAll('.q-play').forEach(b => { b.hidden = true; });
         grid.innerHTML = `<div class="empty"><h3>No videos here yet</h3><p>Click ➕ on any video and choose this playlist, or import a string below.</p>
             <button class="ebtn" onclick="goHome()">Browse Videos</button>&nbsp;&nbsp;
             <button class="ebtn sec" onclick="showPanel('importOnlyPanelLib')">📥 Import</button></div>`;
@@ -2709,6 +2732,7 @@ function renderLibrary() {
     else if (sort==='az') shown.sort((a,b) => a.title.localeCompare(b.title));
     else if (sort==='za') shown.sort((a,b) => b.title.localeCompare(a.title));
 
+    LIST_SHOWN[curListKey] = shown.map(v => v.id); acts.querySelectorAll('.q-play').forEach(b => { b.hidden = !shown.length; });
     grid.innerHTML = '';
     shown.forEach(v => grid.appendChild(makeCard(v.id, v.title, v.channel||'', '', '', v.thumbnail, true, curListKey)));
 }
@@ -3620,7 +3644,65 @@ const { ytPlay, ytStop, ytAltPlayer, ytPopPlayer, ytEmbedUrl } = (function () {
     return { ytPlay, ytStop, ytAltPlayer, ytPopPlayer: popPlayer, ytEmbedUrl: (vid) => RELAY ? embedUrl(vid, MODES.indexOf('relay')) : '' };
 })();
 
-function playVideo(id, title, thumb) {
+/* ═══════════════════════════════════════════
+   PLAY THROUGH A LIST (session 17): Next, Previous and Shuffle for Watch Later and your playlists.
+   A card played from one of those lists starts a queue made of the videos in the order the list page shows them (after its sort and
+   filter). The queue lives in memory only and ends when the mini player closes or any other video is played. It uses no API calls.
+═══════════════════════════════════════════ */
+const LIST_SHOWN = {};   // list key -> ids in the order its page shows them, set by renderWL / renderLibrary
+let playQ = null;        // { key, base: ids in shown order, order: ids in play order, pos, shuffle }
+function shuffled(a) { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
+function qEntry(key, id) { const pl = playlists[key]; return pl ? pl.videos.find(v => v.id === id) : null; }
+function qName(key) { return key === 'WL' ? 'Watch Later' : (playlists[key] ? playlists[key].name : ''); }
+function startQueue(key, startId, shuffle) {
+    const ids = (LIST_SHOWN[key] || (playlists[key] ? playlists[key].videos.map(v => v.id) : [])).filter(id => qEntry(key, id));
+    if (!ids.length) { showToast('Nothing to play in this list'); return; }
+    let first = startId && ids.includes(startId) ? startId : null, order;
+    if (shuffle) { const rest = shuffled(ids.filter(id => id !== first)); order = first ? [first, ...rest] : rest; first = order[0]; }
+    else { order = ids; first = first || ids[0]; }
+    playQ = { key, base: ids, order, pos: order.indexOf(first), shuffle: !!shuffle };
+    qPlayAt();
+}
+function qPlayAt() {
+    const id = playQ.order[playQ.pos], e = qEntry(playQ.key, id);
+    playVideo(id, decodeEntities(e.title || ''), e.thumbnail, true);   // true: keep the queue
+}
+function playFromList(key, id, title, thumb) {
+    if (LIST_SHOWN[key] && LIST_SHOWN[key].includes(id)) startQueue(key, id, false); else playVideo(id, title, thumb);
+}
+function playAll(key, shuffle) {
+    key = key || curListKey;
+    if (!key || !playlists[key]) return;
+    startQueue(key, null, !!shuffle);
+}
+function queueStep(dir) {
+    if (!playQ || !mpVideoId) return;
+    if (!playlists[playQ.key]) { playQ = null; syncQueueBar(); return; }
+    let p = playQ.pos + dir;
+    while (p >= 0 && p < playQ.order.length && !qEntry(playQ.key, playQ.order[p])) p += dir;   // skip videos removed from the list meanwhile
+    if (p < 0 || p >= playQ.order.length) { showToast(dir > 0 ? 'That was the last video in the list' : 'This is the first video in the list'); return; }
+    playQ.pos = p; qPlayAt();
+}
+function toggleShuffle() {
+    if (!playQ || !mpVideoId) return;
+    const cur = playQ.order[playQ.pos];
+    if (playQ.shuffle) { playQ.order = playQ.base.slice(); playQ.pos = Math.max(0, playQ.order.indexOf(cur)); playQ.shuffle = false; }
+    else { playQ.order = [cur, ...shuffled(playQ.base.filter(id => id !== cur))]; playQ.pos = 0; playQ.shuffle = true; }
+    syncQueueBar();
+}
+function syncQueueBar() {
+    const bar = document.getElementById('mpQ'); if (!bar) return;
+    const on = !!(playQ && playQ.order.length > 1 && mpVideoId);
+    bar.classList.toggle('on', on);
+    if (!on) return;
+    document.getElementById('mpQInfo').textContent = `${playQ.pos + 1} of ${playQ.order.length} · ${qName(playQ.key)}`;
+    document.getElementById('mpPrev').disabled = playQ.pos <= 0;
+    document.getElementById('mpNext').disabled = playQ.pos >= playQ.order.length - 1;
+    const sh = document.getElementById('mpShuf'); sh.classList.toggle('on', playQ.shuffle); sh.setAttribute('aria-pressed', String(playQ.shuffle));
+}
+
+function playVideo(id, title, thumb, keepQ) {
+    if (!keepQ) playQ = null;   // a video picked anywhere else ends the play-through
     addToHist(id, title, thumb||`https://i.ytimg.com/vi/${id}/mqdefault.jpg`);
     watched[id] = true;
     localStorage.setItem('watchedVideos', JSON.stringify(watched));
@@ -3631,13 +3713,14 @@ function playVideo(id, title, thumb) {
     document.getElementById('mpTitle').textContent = title;
     document.getElementById('miniPlayer').classList.add('on');
     ytPlay(id, title);
+    syncQueueBar();
 }
 
 function closeMiniPlayer() {
     ytStop();
     document.getElementById('miniPlayer').classList.remove('on');
     document.querySelectorAll('.v-now-playing').forEach(el => el.classList.remove('on'));
-    mpVideoId = null;
+    mpVideoId = null; playQ = null; syncQueueBar();
 }
 
 function popOutPlayer() {
@@ -3758,6 +3841,9 @@ function bindKeyboard() {
             case 'H':  nav('history'); break;
             case 'w':  nav('watch-later'); break;
             case 'r':  randomVideo(); break;
+            case 'n':  queueStep(1); break;
+            case 'b':  queueStep(-1); break;
+            case 's':  toggleShuffle(); break;
             case 'q':  closeMiniPlayer(); break;
             case 'p':  popOutPlayer(); break;
             case '?':  openShortcuts(); break;
