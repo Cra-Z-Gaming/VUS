@@ -433,6 +433,13 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
     .vgrid.shorts{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
 }
 
+/* Trending by country and category (session 16) */
+.trend-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:-4px 0 14px;font-size:13px;color:var(--text2)}
+.trend-bar[hidden],.trend-alt[hidden]{display:none}
+.trend-bar .sel{min-width:0;max-width:100%}
+.trend-alt{background:none;border:0;color:var(--text2);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:2px 4px}
+.trend-alt:hover{color:var(--text)}
+
 /* Phone layout (session 8): header icons were clipped on narrow phones and the results heading wrapped into 3 lines.
    Keep this block LAST so it wins over the base rules. #homeTitle only: Watch Later / Library / History share .pg-title and need its flex. */
 .search-wrap{min-width:0}
@@ -541,6 +548,11 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
     <div id="pg-home" class="pg on">
         <div class="chip-row" id="chipRow"></div>
         <h1 class="pg-title" id="homeTitle">Recommended Videos</h1>
+        <div class="trend-bar" id="trendBar">
+            <label for="trendRegion">&#127757; Trending in</label>
+            <select class="sel" id="trendRegion" aria-label="Country for the trending videos"></select>
+            <button type="button" class="trend-alt" id="trendAlt" hidden></button>
+        </div>
         <div class="ftags" id="ftags"></div>
         <div class="vgrid" id="homeGrid"></div>
         <div class="lm-wrap" id="lmWrap" style="display:none">
@@ -950,31 +962,138 @@ const HOME_FALLBACK = [
     { id:'OPf0YbXqDm0', title:'Mark Ronson – Uptown Funk ft. Bruno Mars', channel:'Mark Ronson', views:'4.8B views', duration:'4:00' }
 ];
 
+// The countries YouTube has a most-popular chart for (code, name), sorted for the picker in initTrend().
+const TREND_REGIONS = [['DZ','Algeria'],['AR','Argentina'],['AU','Australia'],['AT','Austria'],['AZ','Azerbaijan'],['BH','Bahrain'],['BD','Bangladesh'],['BY','Belarus'],['BE','Belgium'],['BO','Bolivia'],['BA','Bosnia and Herzegovina'],['BR','Brazil'],['BG','Bulgaria'],['CA','Canada'],['CL','Chile'],['CO','Colombia'],['CR','Costa Rica'],['HR','Croatia'],['CY','Cyprus'],['CZ','Czechia'],['DK','Denmark'],['DO','Dominican Republic'],['EC','Ecuador'],['EG','Egypt'],['SV','El Salvador'],['EE','Estonia'],['FI','Finland'],['FR','France'],['GE','Georgia'],['DE','Germany'],['GH','Ghana'],['GR','Greece'],['GT','Guatemala'],['HN','Honduras'],['HK','Hong Kong'],['HU','Hungary'],['IS','Iceland'],['IN','India'],['ID','Indonesia'],['IQ','Iraq'],['IE','Ireland'],['IL','Israel'],['IT','Italy'],['JM','Jamaica'],['JP','Japan'],['JO','Jordan'],['KZ','Kazakhstan'],['KE','Kenya'],['KW','Kuwait'],['LV','Latvia'],['LB','Lebanon'],['LY','Libya'],['LT','Lithuania'],['LU','Luxembourg'],['MY','Malaysia'],['MT','Malta'],['MX','Mexico'],['ME','Montenegro'],['MA','Morocco'],['NP','Nepal'],['NL','Netherlands'],['NZ','New Zealand'],['NI','Nicaragua'],['NG','Nigeria'],['MK','North Macedonia'],['NO','Norway'],['OM','Oman'],['PK','Pakistan'],['PA','Panama'],['PG','Papua New Guinea'],['PY','Paraguay'],['PE','Peru'],['PH','Philippines'],['PL','Poland'],['PT','Portugal'],['PR','Puerto Rico'],['QA','Qatar'],['RO','Romania'],['RU','Russia'],['SA','Saudi Arabia'],['SN','Senegal'],['RS','Serbia'],['SG','Singapore'],['SK','Slovakia'],['SI','Slovenia'],['ZA','South Africa'],['KR','South Korea'],['ES','Spain'],['LK','Sri Lanka'],['SE','Sweden'],['CH','Switzerland'],['TW','Taiwan'],['TZ','Tanzania'],['TH','Thailand'],['TN','Tunisia'],['TR','Turkey'],['UG','Uganda'],['UA','Ukraine'],['AE','United Arab Emirates'],['GB','United Kingdom'],['US','United States'],['UY','Uruguay'],['VE','Venezuela'],['VN','Vietnam'],['YE','Yemen'],['ZW','Zimbabwe']];
+const TREND_NAME = new Map(TREND_REGIONS);
+// A chip whose name is a key here shows YouTube's chart for that category instead of running a search. Cooking and Art have no YouTube category, so those two chips still search.
+const TREND_CATS = { Music: '10', Gaming: '20', News: '25', Sports: '17', Movies: '1', Science: '28', Comedy: '23', Travel: '19', Tech: '28', Education: '27' };
+const TREND_TTL = 10 * 60 * 1000;
+let trendRegion = (() => { const v = lsGet('trendRegion'); return v && TREND_NAME.has(v) ? v : 'US'; })();   // the country of the trending list (US until the person picks another)
+let trendCat = null;        // { val, label, id } while a category's chart is on Home; only meaningful while !hasSearched
+let trendSeq = 0;           // bumped by every chart request, goHome and country change, so a late answer never paints over a newer screen
+let homeListRegion = '';    // the country S.HOME_VIDEOS was loaded for ('' = still the built-in list)
+const trendCache = new Map();   // 'US|10' -> { t, list }
+
+function trendItems(data) {
+    return (data.items || []).map(v => {
+        const sn = v.snippet || {}, vc = v.statistics && v.statistics.viewCount;
+        return {
+            id: v.id,
+            title: sn.title || '',
+            channel: sn.channelTitle || '',
+            channelId: sn.channelId || '',
+            views: (vc != null && vc !== '') ? formatDynNum(vc) + ' views' : '',   // live streams and hidden counts have no view count
+            duration: fmtDur(v.contentDetails && v.contentDetails.duration)
+        };
+    });
+}
+
 // Fetches the real trending list. Resolves true when S.HOME_VIDEOS was replaced, false when the
 // built-in list stays (no key, no cap left, or the request failed). getWorkingKey() waits for the
 // public key list itself, so this is safe to call at startup.
-async function loadDynamicHome() {
+async function loadDynamicHome(region = trendRegion) {
     if (!S.HOME_VIDEOS.length) S.HOME_VIDEOS = HOME_FALLBACK.slice();
     const key = await getWorkingKey();
     if (!key) return false;
     try {
-        const data = await ytJson(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&chart=mostPopular&regionCode=US&maxResults=24&key=${key.key}`);
+        const data = await ytJson(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&chart=mostPopular&regionCode=${region}&maxResults=24&key=${key.key}`);
+        if (region !== trendRegion) return false;   // the person picked another country while this was loading
         if (data.items && data.items.length > 0) {
-            S.HOME_VIDEOS = data.items.map(v => {
-                const sn = v.snippet || {}, vc = v.statistics && v.statistics.viewCount;
-                return {
-                    id: v.id,
-                    title: sn.title || '',
-                    channel: sn.channelTitle || '',
-                    channelId: sn.channelId || '',
-                    views: (vc != null && vc !== '') ? formatDynNum(vc) + ' views' : '',   // live streams and hidden counts have no view count
-                    duration: fmtDur(v.contentDetails && v.contentDetails.duration)
-                };
-            });
+            S.HOME_VIDEOS = trendItems(data); homeListRegion = region;
             return true;
         }
     } catch (e) { console.error("Dynamic home fetch failed, keeping the built-in list", e); }
     return false;
+}
+
+/* ═══════════════════════════════════════════
+   TRENDING BY COUNTRY AND CATEGORY (session 16)
+   Home's list is YouTube's "most popular" chart for one country (US until the person picks another); a category chip
+   shows that country's chart for the category. Each is one videos.list call: 1 unit, never one of the 35 searches.
+═══════════════════════════════════════════ */
+function trendName() { return TREND_NAME.get(trendRegion) || trendRegion; }
+function trendTitle() {
+    if (trendCat) return `${esc(trendCat.label)} &middot; trending in ${esc(trendName())}`;
+    return trendRegion !== 'US' && homeListRegion === trendRegion ? `Trending in ${esc(trendName())}` : 'Recommended Videos';
+}
+function syncTrendBar() {
+    const bar = document.getElementById('trendBar'); if (!bar) return;
+    bar.hidden = !!(hasSearched && curQuery);   // search results are not a trending list
+    const sel = document.getElementById('trendRegion'); if (sel && sel.value !== trendRegion) sel.value = trendRegion;
+    const alt = document.getElementById('trendAlt'), c = !hasSearched ? trendCat : null;
+    if (alt) { alt.hidden = !c; if (c) alt.textContent = `\u{1F50E} Search "${c.val}" instead`; }
+}
+function paintHomeList(list) {
+    const grid = document.getElementById('homeGrid'); grid.innerHTML = '';
+    list.forEach(v => grid.appendChild(makeCard(v.id, v.title, v.channel, v.views, v.duration, `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, false, undefined, v.channelId)));
+}
+// One category chart (cached for 10 minutes). Resolves { list } or { failed: 'keys' | 'api' | 'net' }.
+async function fetchChart(region, catId) {
+    const ck = region + '|' + catId, hit = trendCache.get(ck);
+    if (hit && Date.now() - hit.t < TREND_TTL) return { list: hit.list };
+    let r;
+    try { r = await keyedJson(k => `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&chart=mostPopular&regionCode=${region}&videoCategoryId=${catId}&maxResults=24&key=${k}`); }
+    catch (e) { return { failed: 'net' }; }
+    if (!r.data) return { failed: r.failed };
+    const list = trendItems(r.data);
+    if (list.length) { trendCache.set(ck, { t: Date.now(), list }); while (trendCache.size > 40) trendCache.delete(trendCache.keys().next().value); }
+    return { list };
+}
+// Shows a category chip's chart on Home. Like a search it is a screen of its own (Back returns to it), but it costs no search.
+async function showTrendCategory(val, label) {
+    const mine = { val, label, id: TREND_CATS[val] };
+    searchSeq++; queuedSearch = null; nextPageToken = null; curSearch = null; resetLoadMore();
+    hasSearched = false; curQuery = ''; activeChip = val; trendCat = mine;
+    document.getElementById('sbox').value = '';
+    renderChips(); _nav('home');
+    document.getElementById('homeTitle').innerHTML = trendTitle();
+    document.getElementById('lmWrap').style.display = 'none';
+    updateFTags(); showSkel('homeGrid'); syncTrendBar();
+    const seq = ++trendSeq, region = trendRegion;
+    const res = await fetchChart(region, mine.id);
+    if (seq !== trendSeq || trendCat !== mine || hasSearched || curPage !== 'home') return;   // a newer screen took over while this was loading
+    if (res.list && res.list.length) { paintHomeList(res.list); return; }
+    const grid = document.getElementById('homeGrid');
+    if (res.failed === 'keys' || res.failed === 'net') grid.innerHTML = `<div class="nores-hint"><h3>Couldn't load the trending videos</h3><p>${res.failed === 'net' ? `YouTube couldn't be reached just now.` : `No API key worked just now.`} Try again in a bit.</p><button class="lm-btn trend-retry">Try again</button></div>`;
+    else grid.innerHTML = `<div class="nores-hint"><h3>No trending list for ${esc(val)} in ${esc(trendName())}</h3><p>YouTube has no chart for this category here right now. Try another country, or search for it.</p><button class="lm-btn trend-search">Search "${esc(val)}" instead</button></div>`;
+    const rb = grid.querySelector('.trend-retry'); if (rb) rb.onclick = () => showTrendCategory(val, label);
+    const sb = grid.querySelector('.trend-search'); if (sb) sb.onclick = () => searchTrendCat(val);
+}
+function searchTrendCat(val) { activeChip = val; renderChips(); document.getElementById('sbox').value = val; performSearch(val); }
+async function setTrendRegion(code) {
+    if (!TREND_NAME.has(code) || code === trendRegion) { syncTrendBar(); return; }
+    const prev = trendRegion; trendRegion = code;
+    try { localStorage.setItem('trendRegion', code); } catch {}
+    if (hasSearched || curPage !== 'home') { syncTrendBar(); return; }   // nothing on screen shows a trending list; the pick is kept for Home
+    if (trendCat) { showTrendCategory(trendCat.val, trendCat.label); return; }   // same screen, new country: reloads in place, no new Back entry
+    const seq = ++trendSeq;
+    document.getElementById('homeTitle').innerHTML = `Trending in ${esc(trendName())}`; showSkel('homeGrid');
+    const ok = await loadDynamicHome(code).catch(() => false);
+    if (seq !== trendSeq || code !== trendRegion || hasSearched || trendCat) return;
+    if (ok) { renderHome(); return; }
+    trendRegion = prev; try { localStorage.setItem('trendRegion', prev); } catch {}   // it did not load: keep the country whose list is still there
+    renderHome(); showToast(`Couldn't load the trending videos for ${TREND_NAME.get(code)}.`);
+}
+// The plain list belongs to the picked country. When it doesn't (start-up, or a country picked while a category was on screen), fetch it and repaint if Home still shows it.
+let homeLoading = '';
+function ensureHomeList() {
+    const region = trendRegion;
+    if (homeListRegion === region || homeLoading === region) return;
+    homeLoading = region;
+    loadDynamicHome(region)
+        .then(ok => { if (ok && region === trendRegion && !hasSearched && curPage === 'home' && !trendCat) renderHome(); })   // only if the person is still looking at the home feed
+        .catch(() => {})
+        .then(() => { if (homeLoading === region) homeLoading = ''; });
+}
+function initTrend() {
+    const sel = document.getElementById('trendRegion'); if (!sel) return;
+    sel.innerHTML = '';
+    TREND_REGIONS.slice().sort((a, b) => a[1].localeCompare(b[1])).forEach(([c, n]) => { const o = document.createElement('option'); o.value = c; o.textContent = n; sel.appendChild(o); });
+    sel.value = trendRegion;
+    sel.addEventListener('change', () => setTrendRegion(sel.value));
+    const alt = document.getElementById('trendAlt');
+    if (alt) alt.addEventListener('click', () => { if (trendCat && !hasSearched) searchTrendCat(trendCat.val); });
+    syncTrendBar();
 }
 
 /* ═══════════════════════════════════════════
@@ -1082,6 +1201,7 @@ document.addEventListener('DOMContentLoaded', function() {
     bindContextMenu();
     bindKeyboard();
     initHideBlocked();
+    initTrend();
     initDrag();
     updateBadge();
     updateHistCt();
@@ -1093,9 +1213,7 @@ document.addEventListener('DOMContentLoaded', function() {
     window.addEventListener('scroll', handleInfiniteScroll);
     initHistory();
 
-    loadDynamicHome()
-        .then(ok => { if (ok && !hasSearched && curPage === 'home') renderHome(); })   // only if the person is still looking at the home feed
-        .catch(() => {});
+    ensureHomeList();   // the trending list for the saved country (US at first); repaints Home when it arrives
 });
 
 /* ═══════════════════════════════════════════
@@ -1157,7 +1275,7 @@ function shadeColor(hex, percent) {
    in the entry's state only. Never pass a URL to them and never touch location.hash. */
 const NAVH = { on: false, restoring: false, seq: 0, cur: 0, y: {}, leaveY: 0 };   // y: scroll position per entry id (memory only)
 function routeNow() {
-    if (curPage === 'home') return hasSearched && curQuery ? { pg: 'home', q: curQuery, f: { ...filters }, chip: activeChip } : { pg: 'home' };
+    if (curPage === 'home') return hasSearched && curQuery ? { pg: 'home', q: curQuery, f: { ...filters }, chip: activeChip } : (trendCat ? { pg: 'home', tc: trendCat.val } : { pg: 'home' });   // a category's chart is a screen of its own; the country is a setting, so it is not part of the entry
     if (curPage === 'channel' && chState) return { pg: 'channel', ch: chState.id, name: chState.name, tab: chState.tab, page: chState.page, pl: chState.pl ? chState.pl.id : undefined, plt: chState.pl ? chState.pl.title : undefined };
     return { pg: curPage };
 }
@@ -1196,6 +1314,9 @@ function restoreRoute(st) {
         const c = cache[r.q.toLowerCase() + '|' + JSON.stringify(filters)];
         if (c) { paintCachedSearch(r.q, c, true); box.value = r.q; }
         else { goHome(); box.value = r.q; showToast(`That search is not saved any more. Press Enter to search again.`); }
+    } else if (r.pg === 'home' && typeof r.tc === 'string' && TREND_CATS[r.tc]) {
+        const lab = S.CATEGORIES.find(c => c.replace(/^\S+\s/, '') === r.tc) || r.tc;
+        showTrendCategory(r.tc, lab);
     } else if (r.pg === 'channel' && CH_ID.test(r.ch || '')) openChannel(r.ch, r.name || '', null, { tab: r.tab, page: r.page, pl: r.pl ? { id: r.pl, title: r.plt || '' } : null });
     else if (r.pg === 'history' || r.pg === 'watch-later' || r.pg === 'library' || r.pg === 'settings') nav(r.pg);
     else goHome();
@@ -1227,8 +1348,8 @@ function goHome() {
     searchSeq++;
     nextPageToken = null; curSearch = null; resetLoadMore();
     document.getElementById('sbox').value = '';
-    hasSearched = false; curQuery = ''; activeChip = '';
-    renderChips(); _nav('home'); renderHome();
+    hasSearched = false; curQuery = ''; activeChip = ''; trendCat = null; trendSeq++;
+    renderChips(); _nav('home'); renderHome(); ensureHomeList();
 }
 /* ---- mobile sidebar (under 768px it is a slide-in drawer) ---- */
 function setSidebar(open) {
@@ -1265,6 +1386,7 @@ function _nav(pg) {
     if (navL) navL.classList.toggle('on', pg === 'library');
     if (navS) navS.classList.toggle('on', pg === 'settings');
     curPage = pg;
+    syncTrendBar();
     recordRoute();
 }
 
@@ -1280,7 +1402,8 @@ function renderChips() {
         c.textContent = label;
         c.onclick = () => {
             if (val === '') { activeChip = ''; renderChips(); goHome(); }
-            else { activeChip = val; renderChips(); document.getElementById('sbox').value = val; performSearch(val); }
+            else if (TREND_CATS[val]) showTrendCategory(val, label);   // the category's trending list: no search is spent
+            else searchTrendCat(val);
         };
         a11yClickable(c); c.setAttribute('aria-pressed', activeChip === val ? 'true' : 'false');
         row.appendChild(c);
@@ -1295,13 +1418,14 @@ function renderChips() {
 function renderHome() {
     const grid = document.getElementById('homeGrid');
     grid.innerHTML = '';
-    document.getElementById('homeTitle').innerHTML = 'Recommended Videos';
+    document.getElementById('homeTitle').innerHTML = trendTitle();
     document.getElementById('lmWrap').style.display = 'none';
     updateFTags();
     S.HOME_VIDEOS.forEach(v => {
         const thumb = `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;
         grid.appendChild(makeCard(v.id, v.title, v.channel, v.views, v.duration, thumb, false, undefined, v.channelId));
     });
+    syncTrendBar();
 }
 
 /* ═══════════════════════════════════════════
