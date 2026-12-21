@@ -62,7 +62,7 @@ Owner's wishes: fake numbers with real area codes, no emails, no real phone veri
 
 * Sign-up: username, display name, password first. Then choose an area code and see a random number, with **New random number**, **Use custom number** and **Confirm**. Create the account only on Confirm. Custom numbers are open to everyone.
 * Optional **Use my location** button picks the nearest area code from a built-in list, on the device only. Store just the chosen number. Fall back to the list. Default 315 where 315 and 680 overlap.
-* Proposed rules: numbers unique; 7 digits after the area code, first one 2-9, no N11 (911, 411); usernames start with a letter; display names can't contain 7+ digits (not a serious concern to the owner).
+* Rules (changed 21 Dec): numbers unique; **any** 7 digits after the area code. Dialing 911 and similar shows a "not a real phone service" message. Usernames start with a letter; display names can't contain 7+ digits. The owner needs to run the SQL that replaces the `number_format` constraint.
 * Sign in and dial by username or number. Existing accounts pick a number at next sign-in.
 * These numbers may match real people's, so dial only inside the app. Dialing 911 should say it can't make emergency calls.
 * No email means no "forgot password"; the owner would reset it.

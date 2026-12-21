@@ -211,7 +211,9 @@ async function loadLib() {
 const AREAS = '315:43.05,-76.15 518:42.65,-73.75 607:42.1,-75.91 585:43.16,-77.61 716:42.89,-78.88 845:41.7,-73.92 914:41.03,-73.77 212:40.78,-73.97 718:40.65,-73.95 516:40.72,-73.6 631:40.8,-73.1 201:40.85,-74.1 609:40.22,-74.76 215:39.95,-75.17 412:40.44,-80 203:41.3,-72.92 617:42.36,-71.06 401:41.82,-71.41 603:43,-71.45 802:44.3,-72.8 207:44.3,-69.8 302:39.5,-75.6 410:39.29,-76.61 202:38.9,-77.04 804:37.54,-77.44 304:38.35,-81.63 704:35.23,-80.84 803:34,-81.03 404:33.75,-84.39 305:25.77,-80.2 407:28.54,-81.38 904:30.33,-81.66 205:33.52,-86.8 601:32.3,-90.18 615:36.16,-86.78 502:38.25,-85.76 614:39.96,-83 216:41.5,-81.69 313:42.33,-83.05 317:39.77,-86.16 312:41.88,-87.63 414:43.04,-87.91 612:44.98,-93.27 515:41.59,-93.62 314:38.63,-90.2 816:39.1,-94.58 501:34.75,-92.29 504:29.95,-90.07 405:35.47,-97.52 214:32.78,-96.8 713:29.76,-95.37 512:30.27,-97.74 915:31.76,-106.49 316:37.69,-97.34 402:41.26,-95.93 605:43.55,-96.73 701:46.88,-96.79 303:39.74,-104.99 307:41.14,-104.82 406:46.6,-112 208:43.62,-116.2 801:40.76,-111.89 505:35.08,-106.65 602:33.45,-112.07 702:36.17,-115.14 213:34.05,-118.24 415:37.77,-122.42 916:38.58,-121.49 503:45.52,-122.68 206:47.61,-122.33 907:61.22,-149.9 808:21.31,-157.86'
   .split(' ').map(s => s.split(/[:,]/));
 const fmtNum = n => '(' + n.slice(0, 3) + ') ' + n.slice(3, 6) + '-' + n.slice(6);
-const okLocal = s => /^[2-9]\d{6}$/.test(s) && s.slice(1, 3) !== '11';
+const okLocal = s => /^\d{7}$/.test(s);
+const EMERGENCY = /^(112|999|988|[2-9]11)$/;
+const NOT_REAL = 'This isn\u2019t a real phone service, so real numbers and emergency calls won\u2019t work. In an emergency, use your phone\u2019s own dialer.';
 function pickNumber(canCancel) {
   return new Promise(done => {
     const o = el('div', 'dialbox'), sel = el('select', 'field'), show = el('h2'), own = el('input', 'field hidden'), msg = el('div', 'err');
@@ -221,7 +223,7 @@ function pickNumber(canCancel) {
     let local = '';
     const local7 = () => own.classList.contains('hidden') ? local : own.value.replace(/\D/g, '');
     const draw = () => { const l = (local7() + '_______').slice(0, 7); show.textContent = fmtNum(sel.value + l); msg.textContent = ''; };
-    const roll = () => { do local = String(2000000 + Math.floor(Math.random() * 8000000)); while (!okLocal(local)); own.classList.add('hidden'); draw(); };
+    const roll = () => { local = String(Math.floor(Math.random() * 1e7)).padStart(7, '0'); own.classList.add('hidden'); draw(); };
     const btn = (cls, text, fn) => { const b = el('button', cls, text); b.onclick = fn; return b; };
     const close = v => { o.remove(); done(v); };
     const loc = btn('link', 'Use my location', () => {
@@ -234,7 +236,7 @@ function pickNumber(canCancel) {
       }, no, { timeout: 10000 });
     });
     const ok = btn('bigbtn', 'Confirm', async () => {
-      if (!okLocal(local7())) { msg.textContent = 'Enter 7 digits. It can\u2019t start with 0, 1 or a code like 911.'; return; }
+      if (!okLocal(local7())) { msg.textContent = 'Enter all 7 digits.'; return; }
       const n = sel.value + local7();
       const r = await sb.rpc('username_for_number', { n });
       if (r.error) msg.textContent = r.error.message; else if (r.data) msg.textContent = 'That number is taken.'; else close(n);
@@ -383,7 +385,7 @@ function renderDial(body) {
     const d = dialed, n = d.replace(/^1/, ''), t = ++tok;
     num.textContent = n.length > 10 || d.length < 4 ? d : n.length > 6 ? fmtNum(n) : n.slice(0, 3) + '-' + n.slice(3);
     found = null; who.textContent = '';
-    if (d === '911') return note('This app can\u2019t make emergency calls. Use your phone\u2019s dialer.');
+    if (EMERGENCY.test(d)) return note(NOT_REAL);
     if (n.length !== 10) return;
     const r = await sb.from('profiles').select('id,username,display_name').eq('number', n).neq('id', me.id);
     if (t !== tok) return;
@@ -392,7 +394,7 @@ function renderDial(body) {
   };
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].forEach(k => key(k, () => { if (dialed.length < 11) { dialed += k; update(); } }));
   pad.append(el('span'));
-  const call = key('', () => { if (found) startCall(found); else if (dialed !== '911') toast(dialed ? 'No account at that number' : 'Enter a number'); }, '#30c14e');
+  const call = key('', () => { if (found) startCall(found); else if (EMERGENCY.test(dialed)) toast(NOT_REAL); else toast(dialed ? 'No account at that number' : 'Enter a number'); }, '#30c14e');
   call.innerHTML = ICONS.phone; call.style.color = '#fff';
   key('\u232b', () => { dialed = dialed.slice(0, -1); update(); }, 'transparent');
   box.append(el('div', 'empty', 'Your number: ' + fmtNum(me.number)), num, who, pad); body.append(box); update();
@@ -409,7 +411,7 @@ function renderSearch(body) {
     const v = inp.value, d = v.replace(/\D/g, '');
     if (/[a-z_]/i.test(v) || !d) { searchUsers(v, l => { if (inp.value === v) show(l); }); return; }
     res.textContent = '';
-    if (d === '911') { res.append(el('div', 'empty', 'This app can\u2019t make emergency calls. Use your phone\u2019s dialer.')); return; }
+    if (EMERGENCY.test(d)) { res.append(el('div', 'empty', NOT_REAL)); return; }
     const n = d.replace(/^1/, ''); if (n.length !== 10) return;
     const r = await sb.from('profiles').select('id,username,display_name').eq('number', n).neq('id', me.id);
     if (inp.value === v) show(r.data || []);
@@ -422,7 +424,8 @@ function searchUsers(q, cb) {
   q = q.toLowerCase().replace(/[^a-z0-9_]/g, ''); clearTimeout(sTimer); const tok = ++sTok;
   if (!q) { cb([]); return; }
   sTimer = setTimeout(async () => {
-    const r = await sb.from('profiles').select('id,username,display_name').ilike('username', q + '%').neq('id', me.id).order('username').limit(8);
+    const s = sb.from('profiles').select('id,username,display_name').neq('id', me.id);
+    const r = await (/[a-z_]/.test(q) ? s.ilike('username', q + '%') : s.eq('number', q.replace(/^1/, ''))).order('username').limit(8);
     if (tok === sTok) cb(r.data || []);
   }, 250);
 }
@@ -439,7 +442,7 @@ function openSheet(ttl, doneLabel) {
 }
 function openAdd() {
   const S = openSheet('Add Contact', 'Cancel'), inp = el('input', 'field'), res = el('div');
-  inp.placeholder = 'Search by username'; inp.autocapitalize = 'none'; inp.spellcheck = false; S.body.append(inp, res);
+  inp.placeholder = 'Search by username or number'; inp.autocapitalize = 'none'; inp.spellcheck = false; S.body.append(inp, res);
   inp.oninput = () => searchUsers(inp.value, list => {
     res.textContent = ''; list.forEach(u => res.append(resultRow(u, async () => {
       if (contacts.some(c => c.id === u.id)) { toast('Already in your contacts'); return; }

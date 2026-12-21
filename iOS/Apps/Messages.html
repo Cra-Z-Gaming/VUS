@@ -330,7 +330,7 @@ function leave() {
 // ---------- data ----------
 async function loadAll() {
   const r = await sb.from('conversation_members')
-    .select('last_read_at, accepted, conversations(id,is_group,name,created_at, members:conversation_members(user_id, profiles(id,username,display_name)))')
+    .select('last_read_at, accepted, conversations(id,is_group,name,created_at, members:conversation_members(user_id, profiles(id,username,display_name,number)))')
     .eq('user_id', me.id);
   if (r.error) { toast('Could not load chats', r.error.message); return; }
   const bl = await sb.from('blocks').select('blocked'), blocked = new Set((bl.data || []).map(x => x.blocked));
@@ -401,7 +401,9 @@ function renderList() {
   let n = 0;
   for (const { c, l } of rows) {
     const nm = title(c);
-    if (q && !(nm.toLowerCase().includes(q) || (l && l.body.toLowerCase().includes(q)))) continue;
+    const d = /[a-z_]/.test(q) ? '' : q.replace(/\D/g, '').replace(/^1(?=\d{10})/, '');
+    const byNum = d.length >= 3 && (c.members || []).some(m => m.id !== me.id && (m.number || '').includes(d));
+    if (q && !(byNum || nm.toLowerCase().includes(q) || (l && l.body.toLowerCase().includes(q)))) continue;
     n++;
     const row = el('div', 'row'), unread = isUnread(c);
     row.append(el('span', unread ? 'udot' : ''), avatar(nm, c.is_group ? c.id : nm, 48, c.is_group));
@@ -512,7 +514,8 @@ function searchUsers(q, cb, exclude) {
   q = q.toLowerCase().replace(/[^a-z0-9_]/g, ''); clearTimeout(sTimer); const tok = ++sTok;
   if (!q) { cb([]); return; }
   sTimer = setTimeout(async () => {
-    const r = await sb.from('profiles').select('id,username,display_name').ilike('username', q + '%').neq('id', me.id).order('username').limit(8);
+    const s = sb.from('profiles').select('id,username,display_name').neq('id', me.id);
+    const r = await (/[a-z_]/.test(q) ? s.ilike('username', q + '%') : s.eq('number', q.replace(/^1/, ''))).order('username').limit(8);
     if (tok === sTok) cb((r.data || []).filter(u => !(exclude || []).includes(u.username)));
   }, 250);
 }
@@ -528,10 +531,10 @@ function openCompose() {
   const seg = el('div', 'seg'), s1 = el('button', 'on', 'Message'), s2 = el('button', '', 'Group'); seg.append(s1, s2);
   const gname = el('input', 'field hidden'); gname.placeholder = 'Group name'; gname.maxLength = 40;
   const chips = el('div', 'chips');
-  const to = el('input', 'field'); to.placeholder = 'To: username'; to.autocapitalize = 'none'; to.spellcheck = false;
+  const to = el('input', 'field'); to.placeholder = 'To: username or number'; to.autocapitalize = 'none'; to.spellcheck = false;
   const res = el('div'), create = el('button', 'bigbtn hidden', 'Create Group');
   b.append(seg, gname, chips, to, res, create);
-  const setMode = m => { mode = m; s1.classList.toggle('on', m === 'dm'); s2.classList.toggle('on', m === 'group'); gname.classList.toggle('hidden', m === 'dm'); create.classList.toggle('hidden', m === 'dm'); to.placeholder = m === 'dm' ? 'To: username' : 'Add people by username'; res.textContent = ''; to.value = ''; };
+  const setMode = m => { mode = m; s1.classList.toggle('on', m === 'dm'); s2.classList.toggle('on', m === 'group'); gname.classList.toggle('hidden', m === 'dm'); create.classList.toggle('hidden', m === 'dm'); to.placeholder = m === 'dm' ? 'To: username or number' : 'Add people by username or number'; res.textContent = ''; to.value = ''; };
   s1.onclick = () => setMode('dm'); s2.onclick = () => setMode('group');
   const drawChips = () => { chips.textContent = ''; picked.forEach(u => { const c = el('div', 'chip'); c.append(el('span', '', u.display_name || u.username), el('span', '', '\u00d7')); c.onclick = () => { picked.splice(picked.indexOf(u), 1); drawChips(); }; chips.append(c); }); };
   to.oninput = () => searchUsers(to.value, list => {
@@ -553,7 +556,7 @@ function openInfo() {
   const c = convs.get(openId); if (!c || !c.is_group) return;
   const S = openSheet(c.name || 'Group'), b = S.body;
   const card = el('div', 'card'); c.members.forEach(m => { const it = el('div', 'it'); it.append(el('span', '', (m.display_name || m.username) + (m.id === me.id ? ' (you)' : '')), el('span', 'dim', '@' + m.username)); card.append(it); });
-  const add = el('input', 'field'); add.placeholder = 'Add someone by username'; add.autocapitalize = 'none'; add.spellcheck = false;
+  const add = el('input', 'field'); add.placeholder = 'Add by username or number'; add.autocapitalize = 'none'; add.spellcheck = false;
   const res = el('div');
   add.oninput = () => searchUsers(add.value, list => {
     res.textContent = ''; list.forEach(u => res.append(resultRow(u, async () => {
