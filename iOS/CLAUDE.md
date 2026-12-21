@@ -33,6 +33,7 @@ The shell loads `apps.json` from GitHub `Cra-Z-Gaming/VUS`, branch `main` (jsDel
 
 ## Calls
 
+* Phone tabs: **Dial** is a number-only keypad; **Search** finds people by username or number (added 21 Dec 2026, not run).
 * WebRTC audio, Google STUN plus a Metered TURN relay. The login is in the `TURN` constant in `Phone.html`. It is visible to anyone who views the code; the owner accepts the quota risk.
 * Relay **not yet confirmed working**. To test: find `new RTCPeerConnection`, add `iceTransportPolicy: 'relay'`, call between two accounts, then remove it.
 * Incoming calls only ring while Phone is running.

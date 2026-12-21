@@ -182,6 +182,7 @@ function toast(title, sub) {
 function fail(e) { toast('Something went wrong', (e && e.message) || String(e)); }
 function notify(title, body) { try { if (window.Notification && Notification.permission === 'granted') new Notification(title, { body }); } catch (e) {} }
 const ICONS = {
+  search: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>',
   star: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.2l-5.7 3.1 1.1-6.3L2.8 9.5l6.4-.9z"/></svg>',
   clock: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
   person: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c0-4.6 3.8-7.2 8.5-7.2s8.5 2.6 8.5 7.2z"/></svg>',
@@ -327,7 +328,7 @@ async function refresh() {
 }
 
 // ---------- tabs + lists ----------
-const TABS = [['favorites', 'Favorites', 'star'], ['recents', 'Recents', 'clock'], ['contacts', 'Contacts', 'person'], ['dial', 'Dial', 'dial']];
+const TABS = [['favorites', 'Favorites', 'star'], ['recents', 'Recents', 'clock'], ['contacts', 'Contacts', 'person'], ['dial', 'Dial', 'dial'], ['search', 'Search', 'search']];
 function drawTabs() {
   const t = $('#tabs'); t.textContent = '';
   TABS.forEach(([k, label, ic]) => { const b = el('button', k === tab ? 'on' : ''); b.innerHTML = ICONS[ic]; b.append(el('span', '', label)); b.onclick = () => { tab = k; drawTabs(); render(); }; t.append(b); });
@@ -362,12 +363,44 @@ function render() {
   } else if (tab === 'contacts') {
     if (!contacts.length) body.append(el('div', 'empty', 'No contacts yet.\nTap + to add someone by username.'));
     [...contacts].sort((a, b) => contactName(a).localeCompare(contactName(b))).forEach(u => body.append(personRow(u, '@' + u.username, '', () => openPerson(u), false)));
-  } else renderDial(body);
+  } else if (tab === 'search') renderSearch(body); else renderDial(body);
 }
+let dialed = '';
 function renderDial(body) {
+  const box = el('div', 'dialbox'), num = el('h2'), who = el('div'), pad = el('div');
+  box.style.cssText = 'align-items:center;text-align:center';
+  num.style.cssText = 'margin:0;min-height:34px;font-size:30px;font-weight:400';
+  who.style.cssText = 'align-self:stretch;min-height:56px';
+  pad.style.cssText = 'display:grid;grid-template-columns:repeat(3,72px);gap:12px 22px';
+  let found = null, tok = 0;
+  const key = (text, fn, bg) => {
+    const b = el('button', '', text);
+    b.style.cssText = 'width:72px;height:72px;border:0;border-radius:50%;font-size:28px;color:inherit;display:grid;place-items:center;background:' + (bg || 'rgba(128,128,128,.18)');
+    b.onclick = fn; pad.append(b); return b;
+  };
+  const note = t => { who.textContent = ''; who.append(el('div', 'empty', t)); };
+  const update = async () => {
+    const d = dialed, n = d.replace(/^1/, ''), t = ++tok;
+    num.textContent = n.length > 10 || d.length < 4 ? d : n.length > 6 ? fmtNum(n) : n.slice(0, 3) + '-' + n.slice(3);
+    found = null; who.textContent = '';
+    if (d === '911') return note('This app can\u2019t make emergency calls. Use your phone\u2019s dialer.');
+    if (n.length !== 10) return;
+    const r = await sb.from('profiles').select('id,username,display_name').eq('number', n).neq('id', me.id);
+    if (t !== tok) return;
+    found = (r.data || [])[0] || null;
+    if (found) who.append(resultRow(found, () => openPerson(found))); else note('No account has that number.');
+  };
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].forEach(k => key(k, () => { if (dialed.length < 11) { dialed += k; update(); } }));
+  pad.append(el('span'));
+  const call = key('', () => { if (found) startCall(found); else if (dialed !== '911') toast(dialed ? 'No account at that number' : 'Enter a number'); }, '#30c14e');
+  call.innerHTML = ICONS.phone; call.style.color = '#fff';
+  key('\u232b', () => { dialed = dialed.slice(0, -1); update(); }, 'transparent');
+  box.append(el('div', 'empty', 'Your number: ' + fmtNum(me.number)), num, who, pad); body.append(box); update();
+}
+function renderSearch(body) {
   const box = el('div', 'dialbox'), inp = el('input', 'field'), res = el('div');
   inp.placeholder = 'Username or number'; inp.autocapitalize = 'none'; inp.spellcheck = false;
-  box.append(el('div', 'empty', 'Your number: ' + fmtNum(me.number)), inp, res); body.append(box);
+  box.append(inp, res); body.append(box);
   const show = list => {
     res.textContent = ''; list.forEach(u => res.append(resultRow(u, () => openPerson(u))));
     if (!list.length && inp.value.trim()) res.append(el('div', 'empty', 'No one found'));
