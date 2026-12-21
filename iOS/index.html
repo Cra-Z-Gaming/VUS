@@ -926,7 +926,7 @@ if (window !== window.parent && window.name === APP_FRAME && !window.vusApp && l
 }
 
 // ===================== Settings you may want to change =====================
-const VERSION = '3.1 (19.12.2026)';
+const VERSION = '3.2 (20.12.2026)';
 // Where the App Store gets its apps. jsDelivr first (what the user asked for), GitHub as backup.
 const SRC = {
   cdn: 'https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/apps.json',
@@ -994,6 +994,8 @@ const SVG = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
 };
 const BUILTIN = {
+  'b:phone':    { name: 'Phone',      svg: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>', bg: 'linear-gradient(160deg,#5ee27a,#12a13a)' },
+  'b:messages': { name: 'Messages',   svg: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.5 3.4 6-.2 1.2-.8 2.4-1.7 3.4 1.9-.1 3.5-.8 4.7-1.7 1.1.3 2.3.5 3.6.5 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg>', bg: 'linear-gradient(160deg,#5ee27a,#12a13a)' },
   'b:store':    { name: 'App Store',  svg: SVG.bag,   bg: 'linear-gradient(160deg,#4aa3ff,#1463e6)' },
   'b:notes':    { name: 'Notes',      svg: SVG.notes, bg: 'linear-gradient(160deg,#ffe066,#f5b301)' },
   'b:calc':     { name: 'Calculator', svg: SVG.calc,  bg: 'linear-gradient(160deg,#4a4a50,#1c1c1f)' },
@@ -1456,7 +1458,7 @@ function drawLockNote() {
 // changes. A notification shows as a banner, in the list on the Lock Screen and as a number on the icon; opening the app clears its notifications.
 const NF_MAX = 60, NF_APP = 12, nfRate = {};
 let pendingOpen = null;   // a notification was tapped on the Lock Screen: this app opens after unlocking
-const nfCan = k => { const a = appOf(k); return !!a && (BUILTIN[k] ? k === 'b:store' || k === 'b:settings' : kindOf(a) === 'repo'); };
+const nfCan = k => { const a = appOf(k); return !!a && (BUILTIN[k] ? ['b:store', 'b:settings', 'b:phone', 'b:messages'].includes(k) : kindOf(a) === 'repo'); };
 const nfAllowed = k => nfCan(k) && (BUILTIN[k] ? S.nfApp[k] !== false : S.nfApp[k] === true);
 const permOf = k => S.nfApp && S.nfApp[k] === true ? 'granted' : S.nfApp && S.nfApp[k] === false ? 'denied' : 'default';
 function nfClean() {   // saved data is checked every time: a note of an app that is gone goes, texts are cut, numbers are numbers
@@ -3060,7 +3062,31 @@ function showHtml(r, html, done, source) {
   // an app that reloads itself comes back as an empty page: write it in again
   ifr.onload = () => { let empty = false; try { const n = ifr.contentWindow; empty = n.location.href === 'about:blank' && !n.vusApp; } catch (e) {} if (empty) restartWeb(r); };
 }
-function restartWeb(r) { r.el.textContent = ''; startWeb(r); }
+function restartWeb(r) { r.el.textContent = ''; (NATIVE[r.key] || startWeb)(r); }
+
+// Phone and Messages are part of the phone (not in apps.json). They always have full access: microphone, saved data, location.
+const BUNDLED = { 'b:phone': 'Apps/Phone.html', 'b:messages': 'Apps/Messages.html' };
+const BUNDLED_REPO = 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/iOS/';
+async function bundledApp(r) {
+  r.el.classList.add('web');
+  const ifr = el('iframe', 'wf');
+  ifr.name = APP_FRAME; ifr.title = r.app.name;
+  ifr.setAttribute('allow', 'autoplay *; microphone *; geolocation *; clipboard-write *');
+  r.el.append(ifr); r.ifr = ifr;
+  ifr.addEventListener('load', () => dragScroll(ifr.contentWindow));
+  const L = loadingPanel(r), done = () => L.classList.add('done'), path = BUNDLED[r.key];
+  // the copy next to index.html first, then GitHub (for a phone opened as a file)
+  let html = null;
+  for (const u of [path, BUNDLED_REPO + path]) {
+    try { const t = await getText(u); if (t.includes('SUPABASE_URL')) { html = t; break; } } catch (e) {}
+  }
+  if (running.get(r.key) !== r || r.ifr !== ifr) return;
+  if (html != null) { showHtml(r, html, done, html); return; }
+  const inn = L.querySelector('.in'), retry = el('button', 'pill blue', 'Try again');
+  retry.onclick = () => restartWeb(r);
+  inn.textContent = '';
+  inn.append(iconEl(r.app), el('div', 'err', `Couldn't load ${r.app.name}. Check the internet connection, then try again.`), retry);
+}
 
 // ===================== The wall =====================
 // Apps are walled off from the phone. A GitHub app runs in a frame with no address of its own, so it can't reach the
@@ -3823,7 +3849,7 @@ function settingsApp(r) {
     } },
     wall: { title: 'Wallpaper', build() { return [grp('', wallRow())]; } },
     dnd: { title: 'Do Not Disturb', build() {
-      const d = dndFix(), apps = ['b:store', 'b:settings', ...S.installed.filter(k => S.apps[k] && nfCan(k))];
+      const d = dndFix(), apps = ['b:phone', 'b:messages', 'b:store', 'b:settings', ...S.installed.filter(k => S.apps[k] && nfCan(k))];
       const time = (label, key) => {
         const row = el('div', 'si'), i = el('input', 'tin'); i.type = 'time'; i.value = d[key]; i.setAttribute('aria-label', label);
         i.onchange = () => { if (/^([01]\d|2[0-3]):[0-5]\d$/.test(i.value)) { d[key] = i.value; d.skip = ''; save(); dndSync(true); draw(); } else i.value = d[key]; };
@@ -3838,7 +3864,7 @@ function settingsApp(r) {
     } },
     notif: { title: 'Notifications', build() {
       nfClean();
-      const apps = ['b:store', 'b:settings', ...S.installed.filter(k => S.apps[k] && nfCan(k))];
+      const apps = ['b:phone', 'b:messages', 'b:store', 'b:settings', ...S.installed.filter(k => S.apps[k] && nfCan(k))];
       const rows = apps.map(k => toggle(appOf(k).name, !BUILTIN[k] && S.nfApp[k] === undefined ? 'Has not asked yet' : '', nfAllowed(k), v => setNotify(k, v)));
       const test = act('Send a test notification', () => { if (!notify('b:settings', 'Test notification', 'This is how a notification looks.', { force: true })) toast(BUILTIN['b:settings'], 'Settings', 'Notifications from Settings are off'); else if (dndAct() && !dndFix().allow.includes('b:settings')) toast(BUILTIN['b:settings'], 'Settings', 'Do Not Disturb is on: no banner, it is in the list'); });
       return [
@@ -5378,7 +5404,7 @@ function photosApp(r) {
   draw(); load();
 }
 
-const NATIVE = { 'b:store': storeApp, 'b:notes': notesApp, 'b:calc': calcApp, 'b:settings': settingsApp, 'b:camera': cameraApp, 'b:photos': photosApp };
+const NATIVE = { 'b:phone': bundledApp, 'b:messages': bundledApp, 'b:store': storeApp, 'b:notes': notesApp, 'b:calc': calcApp, 'b:settings': settingsApp, 'b:camera': cameraApp, 'b:photos': photosApp };
 
 // ===================== Keyboard (computer) =====================
 addEventListener('keydown', e => {

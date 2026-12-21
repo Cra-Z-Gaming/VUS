@@ -108,7 +108,7 @@ h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
     <div class="logo"><svg width="42" height="42" viewBox="0 0 24 24" fill="#fff"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.5 3.4 6-.2 1.2-.8 2.4-1.7 3.4 1.9-.1 3.5-.8 4.7-1.7 1.1.3 2.3.5 3.6.5 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg></div>
     <h2 id="atitle">Messages</h2>
     <p class="sub" id="asub">Sign in with your username</p>
-    <input id="u" placeholder="Username" autocapitalize="none" autocomplete="username" maxlength="20" spellcheck="false">
+    <input id="u" placeholder="Username or number" autocapitalize="none" autocomplete="username" maxlength="20" spellcheck="false">
     <input id="dn" class="hidden" placeholder="Display name (optional)" maxlength="40">
     <input id="pw" type="password" placeholder="Password" autocomplete="current-password" maxlength="72">
     <div id="aerr" class="err"></div>
@@ -204,7 +204,12 @@ function toast(title, sub, onTap) {
 }
 
 // ---------- talking to the phone (the VUS iOS shell) ----------
-function toShell(m) { try { if (window.parent !== window) parent.postMessage(Object.assign({ vusph: 1 }, m), '*'); } catch (e) {} }
+function toShell(m) {
+  try {
+    if (m.a === 'badge') { if (navigator.setAppBadge) navigator.setAppBadge(m.n); }
+    else if (m.a === 'notify' && window.Notification && Notification.permission === 'granted') new Notification(m.title, { body: m.body, tag: m.tag });
+  } catch (e) {}
+}
 function notify(title, body, tag) { toShell({ a: 'notify', title, body, tag }); }
 function badge() { let n = 0; for (const c of convs.values()) if (isUnread(c)) n++; toShell({ a: 'badge', n }); }
 
@@ -274,7 +279,15 @@ function friendly(msg) {
 }
 async function doAuth() {
   const err = $('#aerr'), btn = $('#go'); err.textContent = '';
-  const uname = $('#u').value.trim().toLowerCase(), pw = $('#pw').value;
+  let uname = $('#u').value.trim().toLowerCase(); const pw = $('#pw').value;
+  const digits = uname.replace(/\D/g, '').replace(/^1/, '');
+  if (signup) { err.textContent = 'Create your account in the Phone app, then sign in here.'; return; }
+  if (!/[a-z_]/.test(uname) && digits.length === 10) {
+    const f = await sb.rpc('username_for_number', { n: digits });
+    if (!f.data) { err.textContent = f.error ? f.error.message : 'No account has that number.'; return; }
+    uname = f.data;
+  }
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   if (!/^[a-z0-9_]{3,20}$/.test(uname)) { err.textContent = 'Username: 3-20 letters, numbers or _'; return; }
   if (pw.length < 6) { err.textContent = 'Password must be at least 6 characters.'; return; }
   btn.disabled = true;
@@ -301,6 +314,7 @@ async function enter(user) {
   const r = await sb.from('profiles').select('id,username,display_name').eq('id', user.id).single();
   if (r.error || !r.data) { showAuth(); $('#aerr').textContent = 'Could not load your profile. ' + (r.error ? r.error.message : ''); return; }
   me = r.data; savedMap = readSaved();
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   $('#auth').classList.add('hidden'); $('#list').classList.remove('hidden');
   $('#acct').textContent = (me.display_name || me.username).charAt(0).toUpperCase();
   await loadAll(); startRealtime(); toShell({ a: 'signedin' });
