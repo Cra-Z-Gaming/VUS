@@ -171,6 +171,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .wl-top{display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:wrap}
 .sel{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:5px 11px;color:var(--text);font-size:12px;font-family:inherit;cursor:pointer;transition:border-color .15s}
 .sel:focus{outline:none;border-color:var(--accent)}
+.lf-in{flex:1 1 150px;min-width:0;max-width:260px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:5px 11px;color:var(--text);font-size:12px;font-family:inherit;transition:border-color .15s}
+.lf-in:focus{outline:none;border-color:var(--accent)}
+.lf-in::placeholder{color:var(--text2)}
+.lf-count{font-size:11px;color:var(--text2);white-space:nowrap}
+@media(hover:none){.lf-in{font-size:16px}}
 
 /* PANELS */
 .panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:16px;display:none}
@@ -610,6 +615,7 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
             <div class="wl-stat"><div class="wl-sv" id="stChannels">—</div><div class="wl-sl">Channels</div></div>
         </div>
         <div class="wl-top" id="wlTop" style="display:none">
+            <input type="search" class="lf-in" id="wlQ" placeholder="Filter this list" aria-label="Filter this list by title or channel" autocomplete="off" spellcheck="false" oninput="listFilterInput('wl')" onkeydown="listFilterKey(event,'wl')">
             <select class="sel" id="wlSort" onchange="renderWL()">
                 <option value="newest">Newest first</option>
                 <option value="oldest">Oldest first</option>
@@ -621,6 +627,7 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
                 <option value="unwatched">Unwatched only</option>
                 <option value="watched">Watched only</option>
             </select>
+            <span class="lf-count" id="wlQCount" role="status" aria-live="polite"></span>
         </div>
 
         <div class="panel" id="exportPanel">
@@ -678,6 +685,7 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
             <div class="wl-stat"><div class="wl-sv" id="libStChannels">—</div><div class="wl-sl">Channels</div></div>
         </div>
         <div class="wl-top" id="libTop" style="display:none">
+            <input type="search" class="lf-in" id="libQ" placeholder="Filter this list" aria-label="Filter this playlist by title or channel" autocomplete="off" spellcheck="false" oninput="listFilterInput('lib')" onkeydown="listFilterKey(event,'lib')">
             <select class="sel" id="libSort" onchange="renderLibrary()">
                 <option value="newest">Newest first</option>
                 <option value="oldest">Oldest first</option>
@@ -689,6 +697,7 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
                 <option value="unwatched">Unwatched only</option>
                 <option value="watched">Watched only</option>
             </select>
+            <span class="lf-count" id="libQCount" role="status" aria-live="polite"></span>
         </div>
 
         <div class="panel" id="exportPanelLib">
@@ -840,6 +849,10 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
         <h1 class="pg-title">Watch History
             <button class="abtn a-bad" style="margin-left:auto" onclick="clearHistory()">🗑 Clear History</button>
         </h1>
+        <div class="wl-top" id="histTop" style="display:none">
+            <input type="search" class="lf-in" id="histQ" placeholder="Filter this list" aria-label="Filter your history by title" autocomplete="off" spellcheck="false" oninput="listFilterInput('hist')" onkeydown="listFilterKey(event,'hist')">
+            <span class="lf-count" id="histQCount" role="status" aria-live="polite"></span>
+        </div>
         <div id="histGrid"></div>
     </div>
 
@@ -2590,6 +2603,34 @@ function removeVideoFromPlaylist(plKey, id) {
 /* ═══════════════════════════════════════════
    WATCH LATER PAGE
 ═══════════════════════════════════════════ */
+/* ═══════════════════════════════════════════
+   LIST FILTER BOX (Watch Later, playlists, History)
+   Not a YouTube search: it only hides cards already on the page (no key, no cooldown, no request).
+   Every word typed must appear in the title or the channel; case, accents and &amp;-style text are ignored.
+═══════════════════════════════════════════ */
+const LF_IDS = { wl: 'wlQ', lib: 'libQ', hist: 'histQ' };
+const LF_TIMERS = {};
+let libQKey = null;   // the playlist the Library's filter text was typed for; another playlist starts with an empty box
+function lfNorm(s) { return decodeEntities(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function lfTerms(id) { const el = document.getElementById(id); return el ? lfNorm(el.value).split(/\s+/).filter(Boolean) : []; }
+function lfMatch(terms, ...parts) { const hay = lfNorm(parts.join(' ')); return terms.every(t => hay.includes(t)); }
+function lfCount(id, shown, base, terms) { document.getElementById(id).textContent = terms.length ? shown + ' of ' + base + ' shown' : ''; }
+function lfEmpty(which) {
+    const q = document.getElementById(LF_IDS[which]).value.trim();
+    return `<div class="empty"><h3>No videos match \u201c${esc(q)}\u201d</h3><p>Try fewer words or another spelling.</p><button class="ebtn sec" onclick="lfClear('${which}')">Clear filter</button></div>`;
+}
+function lfRender(which) {
+    if (which === 'wl') { if (curPage === 'watch-later') renderWL(); }
+    else if (which === 'lib') { if (curPage === 'library') renderLibrary(); }
+    else if (curPage === 'history') renderHistory();
+}
+function lfClear(which) { const el = document.getElementById(LF_IDS[which]); el.value = ''; lfRender(which); el.focus(); }
+function listFilterInput(which) { clearTimeout(LF_TIMERS[which]); LF_TIMERS[which] = setTimeout(() => lfRender(which), 120); }
+function listFilterKey(e, which) {
+    if (e.key === 'Escape' && e.target.value) { e.target.value = ''; clearTimeout(LF_TIMERS[which]); lfRender(which); }
+    else if (e.key === 'Enter') e.target.blur();   // closes the phone keyboard
+}
+
 function renderWL() {
     closePanel('exportPanel'); closePanel('importOnlyPanel'); closeDropdowns();
 
@@ -2621,6 +2662,9 @@ function renderWL() {
     let shown = [...list];
     if (filt==='watched')   shown = shown.filter(v =>  watched[v.id]);
     if (filt==='unwatched') shown = shown.filter(v => !watched[v.id]);
+    const qTerms = lfTerms('wlQ'), qBase = shown.length;
+    if (qTerms.length) shown = shown.filter(v => lfMatch(qTerms, v.title, v.channel||''));
+    lfCount('wlQCount', shown.length, qBase, qTerms);
     if (sort==='oldest') shown.sort((a,b) => new Date(a.addedAt)-new Date(b.addedAt));
     else if (sort==='newest') shown.sort((a,b) => new Date(b.addedAt)-new Date(a.addedAt));
     else if (sort==='az') shown.sort((a,b) => a.title.localeCompare(b.title));
@@ -2628,6 +2672,7 @@ function renderWL() {
 
     LIST_SHOWN.WL = shown.map(v => v.id); acts.querySelectorAll('.q-play').forEach(b => { b.hidden = !shown.length; });
     grid.innerHTML = '';
+    if (!shown.length && qTerms.length) { grid.innerHTML = lfEmpty('wl'); return; }
     shown.forEach(v => grid.appendChild(makeCard(v.id, v.title, v.channel||'', '', '', v.thumbnail, true, 'WL')));
 }
 
@@ -2690,6 +2735,7 @@ function renderLibrary() {
     if (!curListKey || !plKeys.includes(curListKey)) curListKey = plKeys[0] || null;
 
     renderLibTabs(plKeys);
+    if (libQKey !== curListKey) { document.getElementById('libQ').value = ''; libQKey = curListKey; }
 
     const grid = document.getElementById('libGrid');
     const acts = document.getElementById('libActs');
@@ -2727,6 +2773,9 @@ function renderLibrary() {
     let shown = [...list];
     if (filt==='watched')   shown = shown.filter(v =>  watched[v.id]);
     if (filt==='unwatched') shown = shown.filter(v => !watched[v.id]);
+    const qTerms = lfTerms('libQ'), qBase = shown.length;
+    if (qTerms.length) shown = shown.filter(v => lfMatch(qTerms, v.title, v.channel||''));
+    lfCount('libQCount', shown.length, qBase, qTerms);
     if (sort==='oldest') shown.sort((a,b) => new Date(a.addedAt)-new Date(b.addedAt));
     else if (sort==='newest') shown.sort((a,b) => new Date(b.addedAt)-new Date(a.addedAt));
     else if (sort==='az') shown.sort((a,b) => a.title.localeCompare(b.title));
@@ -2734,6 +2783,7 @@ function renderLibrary() {
 
     LIST_SHOWN[curListKey] = shown.map(v => v.id); acts.querySelectorAll('.q-play').forEach(b => { b.hidden = !shown.length; });
     grid.innerHTML = '';
+    if (!shown.length && qTerms.length) { grid.innerHTML = lfEmpty('lib'); return; }
     shown.forEach(v => grid.appendChild(makeCard(v.id, v.title, v.channel||'', '', '', v.thumbnail, true, curListKey)));
 }
 
@@ -3297,14 +3347,19 @@ function addToHist(id, title, thumb) {
 
 function renderHistory() {
     const container = document.getElementById('histGrid');
+    document.getElementById('histTop').style.display = hist.length ? 'flex' : 'none';
     if (!hist.length) {
         container.innerHTML = '<div class="empty"><h3>No history yet</h3><p>Videos you watch will appear here.</p><button class="ebtn" onclick="goHome()">Browse Videos</button></div>';
         return;
     }
     const now = new Date(), today = new Date(now.getFullYear(),now.getMonth(),now.getDate());
     const yesterday = new Date(today - 86400000);
+    const hTerms = lfTerms('histQ');
+    const hItems = hTerms.length ? hist.filter(h => lfMatch(hTerms, h.title)) : hist;   // history keeps no channel names, so only titles can match
+    lfCount('histQCount', hItems.length, hist.length, hTerms);
+    if (!hItems.length) { container.innerHTML = lfEmpty('hist'); return; }
     const groups = {};
-    hist.forEach(h => {
+    hItems.forEach(h => {
         const d = new Date(h.watchedAt), day = new Date(d.getFullYear(),d.getMonth(),d.getDate());
         let label;
         if (day.getTime()===today.getTime()) label = 'Today';
@@ -3330,6 +3385,7 @@ function renderHistory() {
 
 function clearHistory() {
     if (confirm('Clear all watch history?')) {
+        document.getElementById('histQ').value = '';
         hist=[]; localStorage.setItem('videoHistory',JSON.stringify(hist));
         updateHistCt(); renderHistory();
     }

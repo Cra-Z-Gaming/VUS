@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Phone</title>
+<style>
+/* ===== VUS Phone: iPhone-style Phone app (contacts, recents, voice calls). One file. Backend: Supabase (free plan). ===== */
+:root{--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--txt:#fff;--dim:#8e8e93;--blue:#0a84ff;--red:#ff453a;--green:#30d158;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--txt);font-family:var(--font);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input{font:inherit;color:inherit;border:0;outline:0;background:none;margin:0}
+svg{display:block}
+.view{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.hidden{display:none!important}
+.scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.link{color:var(--blue);font-size:16px}
+.dim{color:var(--dim)}
+.red{color:var(--red)}
+
+/* sign in */
+.authbox{margin:auto;width:min(320px,86%);display:flex;flex-direction:column;gap:10px;text-align:center}
+.authbox .logo{width:72px;height:72px;margin:0 auto 4px;border-radius:17px;background:linear-gradient(180deg,#5bf675,#0cbc2c);display:grid;place-items:center}
+.authbox h2{margin:4px 0 0;font-size:26px}
+.authbox .sub{margin:0 0 8px;color:var(--dim);font-size:14px}
+.authbox input{background:var(--card);border-radius:12px;padding:13px 14px;font-size:16px;text-align:left}
+.bigbtn{background:var(--blue);border-radius:12px;padding:13px;font-weight:600;font-size:16px;margin-top:4px}
+.bigbtn:disabled{opacity:.5}
+.err{color:var(--red);font-size:13px;min-height:16px;line-height:1.3}
+
+/* main */
+.top{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 0;min-height:44px}
+.cbtn{width:34px;height:34px;border-radius:50%;background:var(--card2);display:grid;place-items:center;color:var(--blue);font-weight:600;font-size:15px}
+h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
+.tabs{display:flex;border-top:1px solid #1f1f21;background:rgba(20,20,22,.96);padding:6px 0 8px}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--dim)}
+.tabs button.on{color:var(--blue)}
+.row{display:flex;gap:12px;align-items:center;padding:0 16px;cursor:pointer}
+.row:active{background:#111}
+.row .mid{flex:1;min-width:0;padding:10px 0;border-bottom:1px solid #1f1f21;display:flex;flex-direction:column;gap:1px}
+.row .nm{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .sm{font-size:13.5px;color:var(--dim)}
+.row .tm{font-size:14px;color:var(--dim);flex:none;padding-right:2px}
+.row .go{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--green);flex:none}
+.empty{padding:60px 36px;text-align:center;color:var(--dim);line-height:1.4;white-space:pre-line}
+.av{border-radius:50%;display:grid;place-items:center;font-weight:600;color:#fff;flex:none}
+.field{background:var(--card2);border-radius:12px;padding:12px 14px;font-size:16px;width:100%}
+.dialbox{padding:0 16px;display:flex;flex-direction:column;gap:12px}
+.callbtn{width:64px;height:64px;border-radius:50%;background:var(--green);display:grid;place-items:center;margin:6px auto}
+
+/* sheets */
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:20}
+.pane{width:100%;height:92%;background:var(--card);border-radius:14px 14px 0 0;display:flex;flex-direction:column;animation:up .25s cubic-bezier(.2,.85,.25,1)}
+@keyframes up{from{transform:translateY(40%);opacity:.4}}
+.shead{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;font-weight:600;font-size:17px}
+.sbody{flex:1;overflow-y:auto;padding:0 16px 20px;scrollbar-width:none;display:flex;flex-direction:column;gap:12px}
+.res{display:flex;align-items:center;gap:12px;padding:8px 2px;cursor:pointer}
+.res .t1{font-size:16px}.res .t2{font-size:13px;color:var(--dim)}
+.card{background:var(--card2);border-radius:12px;overflow:hidden}
+.card .it{padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid #3a3a3c;font-size:16px}
+.card .it:last-child{border-bottom:0}
+.card button.it{width:100%;text-align:left}
+.person{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 4px}
+.person .n{font-size:24px;font-weight:600}
+.actions{display:flex;gap:12px;justify-content:center}
+.act{width:86px;background:var(--card2);border-radius:12px;padding:12px 0 9px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--blue)}
+.act.g{color:var(--green)}
+
+/* call screen */
+#callui{position:absolute;inset:0;z-index:40;background:linear-gradient(180deg,#2b3550,#10131c 70%);display:none;flex-direction:column;align-items:center;padding:56px 24px 40px}
+#callui.on{display:flex}
+#callui .who{margin-top:6px;font-size:32px;font-weight:600;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#callui .st{margin-top:6px;font-size:17px;color:#c7c7cc}
+#callui .sp{flex:1}
+.cbtns{display:flex;gap:34px;align-items:flex-end;justify-content:center}
+.cb{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:#d1d1d6}
+.cb i{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);font-style:normal}
+.cb.r i{background:var(--red)}.cb.g i{background:var(--green)}
+.cb.mute.on i{background:#fff;color:#000}
+.toast{position:absolute;left:12px;right:12px;top:10px;z-index:60;background:#2c2c2e;border-radius:16px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);transform:translateY(-140%);transition:transform .35s cubic-bezier(.2,.85,.25,1)}
+.toast.show{transform:none}
+.toast b{display:block;font-size:14px}.toast span{font-size:13.5px;color:#d1d1d6;display:block}
+</style>
+</head>
+<body>
+
+<div id="auth" class="view hidden">
+  <div class="authbox">
+    <div class="logo"><svg width="40" height="40" viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></div>
+    <h2 id="atitle">Phone</h2>
+    <p class="sub" id="asub">Sign in with your username</p>
+    <input id="u" placeholder="Username" autocapitalize="none" autocomplete="username" maxlength="20" spellcheck="false">
+    <input id="dn" class="hidden" placeholder="Display name (optional)" maxlength="40">
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" maxlength="72">
+    <div id="aerr" class="err"></div>
+    <button id="go" class="bigbtn">Sign In</button>
+    <button id="swap" class="link">Create account</button>
+  </div>
+</div>
+
+<div id="main" class="view hidden">
+  <div class="top"><button id="acct" class="cbtn" aria-label="Account"></button><button id="plus" class="cbtn hidden" aria-label="Add contact" style="font-size:22px">+</button></div>
+  <h1 id="h1">Recents</h1>
+  <div class="scroll" id="body"></div>
+  <div class="tabs" id="tabs"></div>
+</div>
+
+<div id="callui">
+  <div id="cav"></div>
+  <div class="who" id="cwho"></div>
+  <div class="st" id="cst"></div>
+  <div class="sp"></div>
+  <div class="cbtns" id="cbtns"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+<div id="sheets"></div>
+<audio id="remote" autoplay playsinline></audio>
+
+<script>
+(function () {
+'use strict';
+
+// ---------- settings ----------
+const SUPABASE_URL = 'https://xeuznpwcyogobhwqfymv.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhldXpucHdjeW9nb2Jod3FmeW12Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTM4NTksImV4cCI6MjExMzM2OTg1OX0.I3PZEk7LfPHt2Bnp_GdaNcr0FLsdPiqp2hBLZnDvGsI'; // public "anon" key, safe in the browser (row level security protects the data)
+const EMAIL_DOMAIN = 'vusphone.app';   // must match the Messages app
+const LIB_URLS = [
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js',
+  'https://unpkg.com/@supabase/supabase-js@2.49.1/dist/umd/supabase.js'
+];
+// Calls use free Google STUN servers. Strict networks (many schools) need a TURN relay as well.
+// Paste yours here, e.g. { urls: ['turn:your.host:443?transport=tcp', 'turns:your.host:443?transport=tcp'], username: '...', credential: '...' }
+const TURN = [];
+const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }].concat(TURN);
+const RING_TIMEOUT = 45000;
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+const mem = {};
+const ls = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return k in mem ? mem[k] : null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { mem[k] = v; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
+};
+const authStorage = { getItem: k => ls.get(k), setItem: (k, v) => ls.set(k, v), removeItem: k => ls.del(k) };
+const PAL = [['#ff9f0a', '#ff6a00'], ['#30d158', '#12a13a'], ['#0a84ff', '#0058d6'], ['#bf5af2', '#8e2de2'], ['#ff375f', '#d6003a'], ['#64d2ff', '#1e90c9'], ['#ffd60a', '#d4a600']];
+function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+function avatar(name, key, size) {
+  const a = el('div', 'av'), p = PAL[hash(key || name || '?') % PAL.length];
+  a.style.cssText = 'width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .42) + 'px;background:linear-gradient(160deg,' + p[0] + ',' + p[1] + ')';
+  a.textContent = (name || '?').trim().charAt(0).toUpperCase(); return a;
+}
+function fmtTime(iso) {
+  const d = new Date(iso), n = new Date();
+  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const y = new Date(n); y.setDate(n.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  if (n - d < 6 * 864e5) return d.toLocaleDateString([], { weekday: 'long' });
+  return d.toLocaleDateString([], { month: 'numeric', day: 'numeric', year: '2-digit' });
+}
+const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+let toastT;
+function toast(title, sub) {
+  const t = $('#toast'); t.textContent = ''; t.append(el('b', '', title)); if (sub) t.append(el('span', '', sub));
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3500);
+}
+function fail(e) { toast('Something went wrong', (e && e.message) || String(e)); }
+function notify(title, body) { try { if (window.Notification && Notification.permission === 'granted') new Notification(title, { body }); } catch (e) {} }
+const ICONS = {
+  star: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.2l-5.7 3.1 1.1-6.3L2.8 9.5l6.4-.9z"/></svg>',
+  clock: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+  person: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c0-4.6 3.8-7.2 8.5-7.2s8.5 2.6 8.5 7.2z"/></svg>',
+  dial: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg>',
+  phone: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>',
+  mic: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  end: '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff" style="transform:rotate(135deg)"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>',
+  ans: '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>'
+};
+
+// ---------- state ----------
+let sb = null, me = null, ch = null, tab = 'recents', contacts = [], logs = [];
+const nameOf = u => (u && (u.display_name || u.username)) || 'Unknown';
+function contactName(u) { const c = contacts.find(x => x.id === u.id); return (c && c.nickname) || nameOf(u); }
+
+async function loadLib() {
+  if (window.supabase && window.supabase.createClient) return;
+  for (const u of LIB_URLS) {
+    try { await new Promise((res, rej) => { const s = document.createElement('script'); s.src = u; s.onload = res; s.onerror = rej; document.head.append(s); }); if (window.supabase) return; } catch (e) {}
+  }
+  throw new Error('Could not load the Supabase library. Check your connection.');
+}
+
+// ---------- sign in / up ----------
+let signup = false;
+function setAuthMode(s) {
+  signup = s; $('#dn').classList.toggle('hidden', !s);
+  $('#go').textContent = s ? 'Create Account' : 'Sign In';
+  $('#swap').textContent = s ? 'I already have an account' : 'Create account';
+  $('#asub').textContent = s ? 'Pick a username (3-20 letters, numbers, _)' : 'Sign in with your username';
+  $('#pw').autocomplete = s ? 'new-password' : 'current-password'; $('#aerr').textContent = '';
+}
+function showAuth() { $('#main').classList.add('hidden'); $('#auth').classList.remove('hidden'); $('#pw').value = ''; setAuthMode(false); }
+function friendly(msg) {
+  if (/invalid login/i.test(msg)) return 'Wrong username or password.';
+  if (/already registered|already been registered/i.test(msg)) return 'That username is taken.';
+  if (/password should be at least/i.test(msg)) return 'Password must be at least 6 characters.';
+  if (/rate limit|too many/i.test(msg)) return 'Too many tries. Wait a minute and try again.';
+  return msg;
+}
+async function doAuth() {
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+  const err = $('#aerr'), btn = $('#go'); err.textContent = '';
+  const uname = $('#u').value.trim().toLowerCase(), pw = $('#pw').value;
+  if (!/^[a-z0-9_]{3,20}$/.test(uname)) { err.textContent = 'Username: 3-20 letters, numbers or _'; return; }
+  if (pw.length < 6) { err.textContent = 'Password must be at least 6 characters.'; return; }
+  btn.disabled = true;
+  try {
+    const email = uname + '@' + EMAIL_DOMAIN; let r;
+    if (signup) {
+      const av = await sb.rpc('username_available', { uname });
+      if (av.data === false) throw new Error('That username is taken.');
+      r = await sb.auth.signUp({ email, password: pw, options: { data: { username: uname, display_name: $('#dn').value.trim() || uname } } });
+      if (r.error) throw r.error;
+      if (!r.data.session) throw new Error('Account created, but email confirmation is still ON in Supabase. Turn off "Confirm email" (Authentication > Providers > Email), then sign in.');
+    } else { r = await sb.auth.signInWithPassword({ email, password: pw }); if (r.error) throw r.error; }
+    await enter(r.data.user);
+  } catch (e) { err.textContent = friendly(e.message || String(e)); }
+  btn.disabled = false;
+}
+
+async function enter(user) {
+  const r = await sb.from('profiles').select('id,username,display_name').eq('id', user.id).single();
+  if (r.error || !r.data) { showAuth(); $('#aerr').textContent = 'Could not load your profile. ' + (r.error ? r.error.message : ''); return; }
+  me = r.data; $('#auth').classList.add('hidden'); $('#main').classList.remove('hidden');
+  $('#acct').textContent = nameOf(me).charAt(0).toUpperCase();
+  drawTabs(); await refresh(); startRealtime();
+}
+function leave() {
+  if (call) endLocal('Signed out');
+  if (ch) { try { sb.removeChannel(ch); } catch (e) {} ch = null; }
+  me = null; contacts = []; logs = []; $('#sheets').textContent = ''; showAuth();
+}
+
+// ---------- data ----------
+async function refresh() {
+  const [c, l] = await Promise.all([
+    sb.from('contacts').select('contact_id,nickname,favorite,p:profiles!contacts_contact_id_fkey(id,username,display_name)').eq('owner_id', me.id),
+    sb.from('call_logs').select('id,caller_id,callee_id,status,started_at,duration_seconds,caller:profiles!call_logs_caller_id_fkey(id,username,display_name),callee:profiles!call_logs_callee_id_fkey(id,username,display_name)').order('started_at', { ascending: false }).limit(50)
+  ]);
+  if (c.error) toast('Could not load contacts', c.error.message);
+  else contacts = (c.data || []).filter(x => x.p).map(x => ({ id: x.p.id, username: x.p.username, display_name: x.p.display_name, nickname: x.nickname, favorite: x.favorite }));
+  if (!l.error) logs = l.data || [];
+  render();
+}
+
+// ---------- tabs + lists ----------
+const TABS = [['favorites', 'Favorites', 'star'], ['recents', 'Recents', 'clock'], ['contacts', 'Contacts', 'person'], ['dial', 'Dial', 'dial']];
+function drawTabs() {
+  const t = $('#tabs'); t.textContent = '';
+  TABS.forEach(([k, label, ic]) => { const b = el('button', k === tab ? 'on' : ''); b.innerHTML = ICONS[ic]; b.append(el('span', '', label)); b.onclick = () => { tab = k; drawTabs(); render(); }; t.append(b); });
+}
+function personRow(u, sub, right, onTap, callBtn) {
+  const row = el('div', 'row'); row.append(avatar(contactName(u), u.username, 42));
+  const mid = el('div', 'mid'); mid.append(el('div', 'nm', contactName(u)), el('div', 'sm', sub)); row.append(mid);
+  if (right) row.append(el('div', 'tm', right));
+  if (callBtn) { const g = el('button', 'go'); g.innerHTML = ICONS.phone; g.onclick = e => { e.stopPropagation(); startCall(u); }; row.append(g); }
+  row.onclick = onTap; return row;
+}
+function render() {
+  if (!me) return;
+  const body = $('#body'); body.textContent = ''; $('#h1').textContent = TABS.find(t => t[0] === tab)[1];
+  $('#plus').classList.toggle('hidden', tab !== 'contacts');
+  if (tab === 'recents') {
+    if (!logs.length) body.append(el('div', 'empty', 'No recent calls.\nFind someone in Contacts or Dial.'));
+    for (const l of logs) {
+      const out = l.caller_id === me.id, other = out ? l.callee : l.caller; if (!other) continue;
+      const missed = !out && (l.status === 'missed' || l.status === 'cancelled');
+      let sub = out ? 'Outgoing' : 'Incoming';
+      if (l.status === 'answered' && l.duration_seconds) sub += ' \u00b7 ' + mmss(l.duration_seconds);
+      else if (missed) sub = 'Missed'; else if (l.status === 'declined') sub = out ? 'Declined' : 'Declined by you'; else if (out) sub = 'No answer';
+      const r = personRow(other, sub, fmtTime(l.started_at), () => openPerson(other), false);
+      if (missed) r.querySelector('.nm').classList.add('red');
+      body.append(r);
+    }
+  } else if (tab === 'favorites') {
+    const f = contacts.filter(c => c.favorite);
+    if (!f.length) body.append(el('div', 'empty', 'No favorites yet.\nOpen a contact and tap Favorite.'));
+    f.sort((a, b) => contactName(a).localeCompare(contactName(b))).forEach(u => body.append(personRow(u, '@' + u.username, '', () => openPerson(u), true)));
+  } else if (tab === 'contacts') {
+    if (!contacts.length) body.append(el('div', 'empty', 'No contacts yet.\nTap + to add someone by username.'));
+    [...contacts].sort((a, b) => contactName(a).localeCompare(contactName(b))).forEach(u => body.append(personRow(u, '@' + u.username, '', () => openPerson(u), false)));
+  } else renderDial(body);
+}
+function renderDial(body) {
+  const box = el('div', 'dialbox'), inp = el('input', 'field'), res = el('div');
+  inp.placeholder = 'Enter a username'; inp.autocapitalize = 'none'; inp.spellcheck = false; box.append(inp, res); body.append(box);
+  inp.oninput = () => searchUsers(inp.value, list => {
+    res.textContent = ''; list.forEach(u => res.append(resultRow(u, () => openPerson(u))));
+    if (!list.length && inp.value.trim()) res.append(el('div', 'empty', 'No one found'));
+  });
+}
+
+// ---------- user search + sheets ----------
+let sTok = 0, sTimer;
+function searchUsers(q, cb) {
+  q = q.toLowerCase().replace(/[^a-z0-9_]/g, ''); clearTimeout(sTimer); const tok = ++sTok;
+  if (!q) { cb([]); return; }
+  sTimer = setTimeout(async () => {
+    const r = await sb.from('profiles').select('id,username,display_name').ilike('username', q + '%').neq('id', me.id).order('username').limit(8);
+    if (tok === sTok) cb(r.data || []);
+  }, 250);
+}
+function resultRow(u, onPick) {
+  const r = el('div', 'res'); r.append(avatar(nameOf(u), u.username, 38));
+  const t = el('div'); t.append(el('div', 't1', nameOf(u)), el('div', 't2', '@' + u.username)); r.append(t); r.onclick = () => onPick(u); return r;
+}
+function openSheet(ttl, doneLabel) {
+  const wrap = el('div', 'sheet'), pane = el('div', 'pane'), head = el('div', 'shead');
+  const done = el('button', 'link', doneLabel || 'Done'), body = el('div', 'sbody');
+  head.append(el('span', 'dim', '\u00a0'), el('span', '', ttl), done); pane.append(head, body); wrap.append(pane);
+  const close = () => wrap.remove(); done.onclick = close; wrap.onclick = e => { if (e.target === wrap) close(); };
+  $('#sheets').append(wrap); return { body, close };
+}
+function openAdd() {
+  const S = openSheet('Add Contact', 'Cancel'), inp = el('input', 'field'), res = el('div');
+  inp.placeholder = 'Search by username'; inp.autocapitalize = 'none'; inp.spellcheck = false; S.body.append(inp, res);
+  inp.oninput = () => searchUsers(inp.value, list => {
+    res.textContent = ''; list.forEach(u => res.append(resultRow(u, async () => {
+      if (contacts.some(c => c.id === u.id)) { toast('Already in your contacts'); return; }
+      const r = await sb.from('contacts').insert({ owner_id: me.id, contact_id: u.id }); if (r.error) { fail(r.error); return; }
+      S.close(); await refresh(); toast(nameOf(u) + ' added');
+    })));
+    if (!list.length && inp.value.trim()) res.append(el('div', 'empty', 'No one found'));
+  }); inp.focus();
+}
+function openPerson(u) {
+  const S = openSheet('Contact'), b = S.body, c = contacts.find(x => x.id === u.id);
+  const p = el('div', 'person'); p.append(avatar(contactName(u), u.username, 84), el('div', 'n', contactName(u)), el('div', 'dim', '@' + u.username)); b.append(p);
+  const acts = el('div', 'actions'), call1 = el('button', 'act g'); call1.innerHTML = ICONS.phone; call1.append(el('span', '', 'Call')); call1.onclick = () => { S.close(); startCall(u); }; acts.append(call1);
+  if (c) { const f = el('button', 'act'); f.innerHTML = ICONS.star; f.append(el('span', '', c.favorite ? 'Unfavorite' : 'Favorite'));
+    f.onclick = async () => { const r = await sb.from('contacts').update({ favorite: !c.favorite }).eq('owner_id', me.id).eq('contact_id', u.id); if (r.error) { fail(r.error); return; } S.close(); refresh(); }; acts.append(f); }
+  b.append(acts);
+  if (c) {
+    const nn = el('input', 'field'); nn.placeholder = 'Nickname'; nn.maxLength = 40; nn.value = c.nickname || ''; b.append(nn);
+    const sv = el('button', 'bigbtn', 'Save nickname'); sv.onclick = async () => { const r = await sb.from('contacts').update({ nickname: nn.value.trim() || null }).eq('owner_id', me.id).eq('contact_id', u.id); if (r.error) { fail(r.error); return; } S.close(); refresh(); }; b.append(sv);
+    const rm = el('div', 'card'), rb = el('button', 'it red', 'Remove from Contacts');
+    rb.onclick = async () => { if (!confirm('Remove this contact?')) return; const r = await sb.from('contacts').delete().eq('owner_id', me.id).eq('contact_id', u.id); if (r.error) { fail(r.error); return; } S.close(); refresh(); }; rm.append(rb); b.append(rm);
+  } else {
+    const ad = el('button', 'bigbtn', 'Add to Contacts');
+    ad.onclick = async () => { const r = await sb.from('contacts').insert({ owner_id: me.id, contact_id: u.id }); if (r.error) { fail(r.error); return; } S.close(); refresh(); }; b.append(ad);
+  }
+}
+function openAccount() {
+  const S = openSheet('Account'), b = S.body;
+  const who = el('div', 'card'), it = el('div', 'it'); it.append(el('span', '', 'Username'), el('span', 'dim', '@' + me.username)); who.append(it);
+  const dn = el('input', 'field'); dn.value = me.display_name || ''; dn.maxLength = 40; dn.placeholder = 'Display name';
+  const save = el('button', 'bigbtn', 'Save display name');
+  save.onclick = async () => { const v = dn.value.trim(); if (!v) return; const r = await sb.from('profiles').update({ display_name: v }).eq('id', me.id); if (r.error) { fail(r.error); return; } me.display_name = v; $('#acct').textContent = v.charAt(0).toUpperCase(); toast('Saved'); };
+  const out = el('div', 'card'), ob = el('button', 'it red', 'Sign out'); ob.onclick = async () => { S.close(); await sb.auth.signOut(); leave(); }; out.append(ob);
+  b.append(who, dn, save, out);
+}
+
+// ---------- realtime ----------
+function startRealtime() {
+  (async () => {
+    if (ch) { try { sb.removeChannel(ch); } catch (e) {} ch = null; }
+    try { await sb.realtime.setAuth(); } catch (e) {}
+    ch = sb.channel('user:' + me.id, { config: { private: true } })
+      .on('broadcast', { event: 'signal' }, ({ payload }) => onSignal(payload))
+      .subscribe();
+  })();
+}
+function sig(to, kind, data) { sb.rpc('send_signal', { to_user: to, kind, data: data || {} }).then(r => { if (r.error) console.warn('signal failed', r.error.message); }); }
+
+// ---------- calls (WebRTC audio, signaling through Supabase) ----------
+let call = null, actx = null, ringI = null;
+function tone(on, incoming) {
+  clearInterval(ringI); if (!on) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const beep = () => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = incoming ? 880 : 440; g.gain.value = .06; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .35); };
+    beep(); ringI = setInterval(beep, 2000);
+  } catch (e) {}
+}
+async function getMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser cannot use the microphone here.');
+  try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { throw new Error('Microphone blocked. Allow it in the browser, and give this app full access in the phone\u2019s settings (apps are walled off by default).'); }
+}
+function ui() {
+  const c = call, on = !!c; $('#callui').classList.toggle('on', on); if (!on) return;
+  $('#cav').textContent = ''; $('#cav').append(avatar(c.peer.name, c.peer.username, 110));
+  $('#cwho').textContent = c.peer.name;
+  $('#cst').textContent = c.label || ({ calling: 'calling\u2026', ringing: 'VUS Phone audio', connecting: 'connecting\u2026', live: mmss(c.secs || 0) })[c.state] || '';
+  const bt = $('#cbtns'); bt.textContent = '';
+  const mk = (cls, icon, label, fn) => { const d = el('button', 'cb ' + cls), i = el('i'); i.innerHTML = icon; d.append(i, el('span', '', label)); d.onclick = fn; return d; };
+  if (c.state === 'ringing') bt.append(mk('r', ICONS.end, 'Decline', () => hangUp()), mk('g', ICONS.ans, 'Accept', accept));
+  else if (!c.label) {
+    if (c.state === 'live' || c.state === 'connecting') { const m = mk('mute' + (c.muted ? ' on' : ''), ICONS.mic, 'mute', toggleMute); bt.append(m); }
+    bt.append(mk('r', ICONS.end, 'End', () => hangUp()));
+  }
+}
+function toggleMute() { if (!call || !call.stream) return; call.muted = !call.muted; call.stream.getAudioTracks().forEach(t => t.enabled = !call.muted); ui(); }
+
+async function startCall(user) {
+  if (call) { toast('Already on a call'); return; }
+  let stream; try { stream = await getMic(); } catch (e) { fail(e); return; }
+  if (call) { stream.getTracks().forEach(t => t.stop()); return; }
+  call = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()), peer: { id: user.id, username: user.username, name: contactName(user) }, dir: 'out', state: 'calling', stream, pending: [], at: Date.now() };
+  ui(); tone(true, false);
+  sig(user.id, 'call-invite', { callId: call.id, name: nameOf(me) });
+  const cl = call; cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'calling') { sig(cl.peer.id, 'call-cancel', { callId: cl.id }); cl.outcome = 'missed'; finish(cl, 'No answer'); } }, RING_TIMEOUT);
+}
+async function accept() {
+  const cl = call; if (!cl || cl.state !== 'ringing') return;
+  try { cl.stream = await getMic(); } catch (e) { fail(e); hangUp(); return; }
+  if (call !== cl) { cl.stream.getTracks().forEach(t => t.stop()); return; }
+  tone(false); clearTimeout(cl.timeout); cl.state = 'connecting'; ui();
+  makePC(cl); sig(cl.peer.id, 'call-accept', { callId: cl.id });
+}
+function makePC(cl) {
+  const pc = new RTCPeerConnection({ iceServers: ICE }); cl.pc = pc;
+  cl.stream.getTracks().forEach(t => pc.addTrack(t, cl.stream));
+  pc.onicecandidate = e => { if (e.candidate) sig(cl.peer.id, 'ice', { callId: cl.id, c: e.candidate.toJSON() }); };
+  pc.ontrack = e => { const a = $('#remote'); a.srcObject = e.streams[0]; a.play().catch(() => {}); };
+  pc.onconnectionstatechange = () => {
+    if (call !== cl) return; const s = pc.connectionState;
+    if (s === 'connected') { clearTimeout(cl.dcT); if (cl.state !== 'live') { cl.state = 'live'; cl.liveAt = Date.now(); cl.secs = 0; cl.tick = setInterval(() => { cl.secs = Math.floor((Date.now() - cl.liveAt) / 1000); ui(); }, 1000); ui(); } }
+    else if (s === 'failed') { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Connection failed. A TURN server may be needed on this network.'); }
+    else if (s === 'disconnected') { clearTimeout(cl.dcT); cl.dcT = setTimeout(() => { if (call === cl && pc.connectionState === 'disconnected') { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Connection lost'); } }, 8000); }
+  };
+}
+async function flush(cl) { while (cl.pending.length) { try { await cl.pc.addIceCandidate(cl.pending.shift()); } catch (e) {} } }
+
+async function onSignal(p) {
+  if (!me || !p) return; const kind = p.kind, d = p.data || {};
+  if (kind === 'call-invite') {
+    if (call) { sig(p.from, 'call-decline', { callId: d.callId, busy: true }); return; }
+    const known = contacts.find(c => c.id === p.from);
+    const peer = { id: p.from, username: p.from_username, name: (known && known.nickname) || d.name || p.from_username };
+    const cl = call = { id: d.callId, peer, dir: 'in', state: 'ringing', pending: [], at: Date.now() };
+    ui(); tone(true, true); notify('Incoming call', peer.name);
+    cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'ringing') finish(cl, 'Missed call'); }, RING_TIMEOUT + 8000);
+    return;
+  }
+  const cl = call; if (!cl || d.callId !== cl.id || p.from !== cl.peer.id) return;
+  try {
+    if (kind === 'call-accept' && cl.dir === 'out') {
+      clearTimeout(cl.timeout); tone(false); cl.state = 'connecting'; ui(); makePC(cl);
+      const off = await cl.pc.createOffer(); await cl.pc.setLocalDescription(off);
+      sig(cl.peer.id, 'offer', { callId: cl.id, sdp: { type: off.type, sdp: off.sdp } });
+    } else if (kind === 'offer' && cl.dir === 'in' && cl.pc) {
+      await cl.pc.setRemoteDescription(d.sdp); await flush(cl);
+      const ans = await cl.pc.createAnswer(); await cl.pc.setLocalDescription(ans);
+      sig(cl.peer.id, 'answer', { callId: cl.id, sdp: { type: ans.type, sdp: ans.sdp } });
+    } else if (kind === 'answer' && cl.pc) { await cl.pc.setRemoteDescription(d.sdp); await flush(cl); }
+    else if (kind === 'ice') { if (cl.pc && cl.pc.remoteDescription) { try { await cl.pc.addIceCandidate(d.c); } catch (e) {} } else cl.pending.push(d.c); }
+    else if (kind === 'call-decline') { cl.outcome = 'declined'; finish(cl, d.busy ? 'Busy' : 'Declined'); }
+    else if (kind === 'call-cancel') { finish(cl, 'Missed call'); }
+    else if (kind === 'call-end') { finish(cl, 'Call ended'); }
+  } catch (e) { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Call failed'); console.warn(e); }
+}
+function hangUp() {
+  const cl = call; if (!cl) return;
+  if (cl.state === 'live' || cl.state === 'connecting') sig(cl.peer.id, 'call-end', { callId: cl.id });
+  else if (cl.dir === 'out') { sig(cl.peer.id, 'call-cancel', { callId: cl.id }); cl.outcome = 'cancelled'; }
+  else sig(cl.peer.id, 'call-decline', { callId: cl.id });
+  finish(cl, cl.state === 'live' ? 'Call ended' : cl.dir === 'in' ? 'Declined' : 'Cancelled');
+}
+function endLocal(label) { if (call) finish(call, label); }
+function finish(cl, label) {
+  if (call !== cl) return; call = null;
+  tone(false); clearTimeout(cl.timeout); clearTimeout(cl.dcT); clearInterval(cl.tick);
+  if (cl.stream) cl.stream.getTracks().forEach(t => t.stop());
+  if (cl.pc) { try { cl.pc.close(); } catch (e) {} }
+  $('#remote').srcObject = null;
+  if (cl.dir === 'out' && me) {   // the caller writes the history entry for both people
+    const status = cl.liveAt ? 'answered' : (cl.outcome || 'missed');
+    sb.from('call_logs').insert({ caller_id: me.id, callee_id: cl.peer.id, status, duration_seconds: cl.liveAt ? Math.floor((Date.now() - cl.liveAt) / 1000) : 0 }).then(() => refresh());
+  } else if (me) setTimeout(refresh, 1500);
+  // show the final status for a moment
+  const show = Object.assign({}, cl, { label, state: 'done' }); call = show;
+  ui(); setTimeout(() => { if (call === show) { call = null; ui(); } }, 1400);
+}
+
+// ---------- wire up ----------
+$('#go').onclick = doAuth;
+$('#swap').onclick = () => setAuthMode(!signup);
+$('#pw').onkeydown = $('#u').onkeydown = e => { if (e.key === 'Enter') doAuth(); };
+$('#acct').onclick = openAccount;
+$('#plus').onclick = openAdd;
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me && !call) refresh(); });
+
+(async function boot() {
+  try {
+    await loadLib();
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: authStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+    sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && me) setTimeout(leave, 0); });
+    const s = await sb.auth.getSession();
+    if (s.data && s.data.session) await enter(s.data.session.user); else showAuth();
+  } catch (e) { showAuth(); $('#aerr').textContent = e.message || String(e); }
+})();
+})();
+</script>
+</body>
+</html>

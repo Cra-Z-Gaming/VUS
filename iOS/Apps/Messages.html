@@ -203,6 +203,11 @@ function toast(title, sub, onTap) {
   t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3500);
 }
 
+// ---------- talking to the phone (the VUS iOS shell) ----------
+function toShell(m) { try { if (window.parent !== window) parent.postMessage(Object.assign({ vusph: 1 }, m), '*'); } catch (e) {} }
+function notify(title, body, tag) { toShell({ a: 'notify', title, body, tag }); }
+function badge() { let n = 0; for (const c of convs.values()) if (isUnread(c)) n++; toShell({ a: 'badge', n }); }
+
 // ---------- state ----------
 let sb = null, me = null, ch = null, openId = null, savedMap = {}, lastSync = 0;
 const convs = new Map();   // id -> {id,is_group,name,created_at,members:[{id,username,display_name}],last_read_at,msgs:Map(id->msg)}
@@ -298,10 +303,11 @@ async function enter(user) {
   me = r.data; savedMap = readSaved();
   $('#auth').classList.add('hidden'); $('#list').classList.remove('hidden');
   $('#acct').textContent = (me.display_name || me.username).charAt(0).toUpperCase();
-  await loadAll(); startRealtime();
+  await loadAll(); startRealtime(); toShell({ a: 'signedin' });
 }
 function leave() {
   if (ch) { try { sb.removeChannel(ch); } catch (e) {} ch = null; }
+  toShell({ a: 'badge', n: 0 });
   me = null; openId = null; convs.clear(); savedMap = {};
   $('#sheets').textContent = ''; showAuth();
 }
@@ -338,7 +344,7 @@ function startRealtime() {
   (async () => {
     if (ch) { try { sb.removeChannel(ch); } catch (e) {} ch = null; }
     try { await sb.realtime.setAuth(); } catch (e) {}
-    ch = sb.channel('user:' + me.id, { config: { private: true } })
+    ch = sb.channel('msg:' + me.id, { config: { private: true } })
       .on('broadcast', { event: 'message' }, ({ payload }) => onIncoming(payload))
       .on('broadcast', { event: 'new_conversation' }, () => loadAll())
       .subscribe(status => {
@@ -356,7 +362,10 @@ function onIncoming(p) {
   trim(c);
   const mine = p.sender_id === me.id;
   if (openId === c.id) { renderChat(); if (!mine) markRead(c); }
-  else if (!mine) toast(title(c), (c.is_group ? p.sender_name + ': ' : '') + p.body, () => openChat(c.id));
+  else if (!mine) {
+    const line = (c.is_group ? p.sender_name + ': ' : '') + p.body;
+    toast(title(c), line, () => openChat(c.id)); notify(title(c), line, 'c' + c.id);
+  }
   renderList();
 }
 
@@ -390,6 +399,7 @@ function renderList() {
   }
   if (!n) box.append(el('div', 'empty', q ? 'No results' : 'No messages yet.\nTap the pencil to start a chat.'));
   box.lastChild.style.whiteSpace = 'pre-line';
+  badge();
 }
 
 // ---------- chat ----------
@@ -548,6 +558,11 @@ $('#ta').oninput = () => { autosize(); sync(); };
 $('#ta').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
 $('#msgs').onclick = e => { const b = e.target.closest('.b'); if (b) toggleSave(+b.dataset.id); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me && Date.now() - lastSync > 20000) loadAll(); });
+window.addEventListener('message', e => {   // the phone tells the app when it is brought to the front
+  const d = e.data; if (e.source !== parent || !d || d.vusph !== 1 || d.a !== 'shown' || !me) return;
+  if (Date.now() - lastSync > 5000) loadAll();
+  if (openId) { const c = convs.get(openId); if (c) markRead(c); const b = $('#msgs'); b.scrollTop = b.scrollHeight; }
+});
 
 (async function boot() {
   try {
