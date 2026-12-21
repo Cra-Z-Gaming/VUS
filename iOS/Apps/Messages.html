@@ -67,8 +67,7 @@ h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
 .b{max-width:76%;padding:7px 13px;border-radius:18px;font-size:16px;line-height:1.28;margin-top:2px;overflow-wrap:anywhere;white-space:pre-wrap;cursor:pointer;transition:background .2s;user-select:none;-webkit-user-select:none}
 .b.me{align-self:flex-end;background:var(--blue)}
 .b.them{align-self:flex-start;background:#26262a}
-.b.me.saved{background:#5b6879}
-.b.them.saved{background:#4b4b51}
+.b.saved,.b.saved+.sv{box-shadow:0 0 0 100vmax rgba(128,128,128,.22);clip-path:inset(-3px -100vmax)}
 .sv{font-size:10.5px;color:var(--dim);margin:1px 8px 0}
 .sv.me{align-self:flex-end}
 .comp{display:flex;align-items:flex-end;gap:8px;padding:8px 10px 10px;border-top:1px solid #1c1c1e;background:#000}
@@ -330,7 +329,7 @@ function leave() {
 // ---------- data ----------
 async function loadAll() {
   const r = await sb.from('conversation_members')
-    .select('last_read_at, accepted, conversations(id,is_group,name,created_at, members:conversation_members(user_id, profiles(id,username,display_name,number)))')
+    .select('last_read_at, accepted, conversations(id,is_group,name,created_at, members:conversation_members(user_id, seen_at, profiles(id,username,display_name,number)))')
     .eq('user_id', me.id);
   if (r.error) { toast('Could not load chats', r.error.message); return; }
   const bl = await sb.from('blocks').select('blocked'), blocked = new Set((bl.data || []).map(x => x.blocked));
@@ -339,7 +338,7 @@ async function loadAll() {
     const c = row.conversations; if (!c) continue;
     if (!c.is_group && (c.members || []).some(m => blocked.has(m.user_id))) continue;
     seen.add(c.id);
-    const members = (c.members || []).map(m => m.profiles).filter(Boolean);
+    const members = (c.members || []).map(m => m.profiles && Object.assign(m.profiles, { seen_at: m.seen_at })).filter(Boolean);
     const old = convs.get(c.id);
     convs.set(c.id, { pending: !row.accepted, id: c.id, is_group: c.is_group, name: c.name, created_at: c.created_at, members, last_read_at: (old && old.last_read_at > row.last_read_at) ? old.last_read_at : row.last_read_at, msgs: old ? old.msgs : new Map() });
   }
@@ -364,6 +363,7 @@ function startRealtime() {
     try { await sb.realtime.setAuth(); } catch (e) {}
     ch = sb.channel('msg:' + me.id, { config: { private: true } })
       .on('broadcast', { event: 'message' }, ({ payload }) => onIncoming(payload))
+      .on('broadcast', { event: 'chat' }, ({ payload }) => onChat(payload))
       .on('broadcast', { event: 'new_conversation' }, () => loadAll())
       .subscribe(status => {
         $('#conn').classList.toggle('on', status === 'SUBSCRIBED');
@@ -437,7 +437,7 @@ function renderChat(force) {
   const cav = $('#cav'); cav.textContent = ''; cav.append(avatar(title(c), c.is_group ? c.id : title(c), 40, c.is_group));
   const box = $('#msgs'), near = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
   box.textContent = '';
-  box.append(el('div', 'note', 'Only the last ' + KEEP + ' messages are kept. Tap a message to save it on this device.'));
+  box.append(el('div', 'note', 'Only the last ' + KEEP + ' messages are kept. Tap a message to save it. Press and hold your own to unsend it.'));
   const sv = savedMap[c.id] || {}; let prev = null, prevT = 0;
   for (const m of allMsgs(c)) {
     const t = Date.parse(m.created_at), gap = !prev || t - prevT > 3600e3, mine = m.sender_id === me.id;
@@ -498,6 +498,91 @@ renderChat = function (force) {
   if (!bar.firstChild) return;
   if (c.pending) { box.append(bar); box.scrollTop = box.scrollHeight; } else box.prepend(bar);
 };
+
+// ---------- unsend, read receipts, typing ----------
+const shareOn = () => ls.get('msg_share_' + me.id) !== '0';   // one switch: off means you don't send or see either
+const visible = () => !document.hidden && (!window.frameElement || !frameElement.checkVisibility || frameElement.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+const ping = (c, kind) => sb.rpc('chat_ping', { cid: String(c.id), kind }).then(() => {});
+const typers = c => Object.keys(c.typing || {}).filter(u => c.typing[u] > Date.now());
+
+function dropMessage(cid, mid) {
+  const c = convs.get(cid) || [...convs.values()].find(x => String(x.id) === String(cid));
+  if (c) for (const k of [...c.msgs.keys()]) if (String(k) === String(mid)) c.msgs.delete(k);
+  const s = savedMap[cid];
+  if (s) { delete s[mid]; if (!Object.keys(s).length) delete savedMap[cid]; persistSaved(); }
+}
+function onChat(p) {
+  if (p.kind === 'unsend') { dropMessage(p.cid, p.mid); renderChat(); renderList(); return; }
+  const c = [...convs.values()].find(x => String(x.id) === p.cid); if (!c) return;
+  if (p.kind === 'seen') { const m = c.members.find(x => x.id === p.uid); if (m) m.seen_at = p.at; }
+  else { (c.typing || (c.typing = {}))[p.uid] = Date.now() + 4000; setTimeout(() => { if (openId === c.id) renderChat(); }, 4100); }
+  if (openId === c.id) renderChat();
+}
+
+const chatRender = renderChat;
+renderChat = function (force) {
+  chatRender(force);
+  const c = convs.get(openId); if (!c) return;
+  const box = $('#msgs'), all = allMsgs(c), last = all[all.length - 1];
+  box.querySelectorAll('.seen').forEach(x => x.remove());
+  if (!last || c.pending) return;
+  const who = shareOn() ? typers(c).map(u => (c.members.find(m => m.id === u) || {}).username).filter(Boolean) : [];
+  if (who.length) $('#css').textContent = c.is_group ? who.join(', ') + ' typing\u2026' : 'typing\u2026';
+  if (last.sender_id !== me.id) {
+    if (shareOn() && c.pinged !== last.id && visible()) { c.pinged = last.id; ping(c, 'seen'); }
+    return;
+  }
+  const by = shareOn() ? c.members.filter(m => m.id !== me.id && m.seen_at && Date.parse(m.seen_at) >= Date.parse(last.created_at)) : [];
+  {
+    const s = el('div', 'seen', !by.length ? 'Delivered' : c.is_group ? 'Read by ' + by.map(m => m.display_name || m.username).join(', ') : 'Read');
+    s.style.cssText = 'text-align:right;font-size:11px;opacity:.6;padding:2px 6px';
+    box.append(s); if (force) box.scrollTop = box.scrollHeight;
+  }
+};
+
+const baseIncoming = onIncoming;
+onIncoming = function (p) {
+  for (const c of convs.values()) if (c.typing) c.typing = {};
+  return baseIncoming(p);
+};
+const baseLoadAll = loadAll;
+loadAll = async function () {
+  await baseLoadAll();
+  const ids = new Set();
+  for (const c of convs.values()) for (const k of c.msgs.keys()) ids.add(String(k));
+  for (const s of Object.values(savedMap)) for (const k of Object.keys(s)) ids.add(k);
+  if (!ids.size) return;
+  const r = await sb.rpc('unsent_ids', { ids: [...ids] });
+  if (!r.data || !r.data.length) return;
+  for (const mid of r.data) for (const cid of new Set([...Object.keys(savedMap), ...[...convs.keys()].map(String)])) dropMessage(cid, mid);
+  renderChat(); renderList();
+};
+
+let typedAt = 0;
+$('#ta').addEventListener('input', () => {
+  const c = convs.get(openId);
+  if (c && !c.pending && $('#ta').value.trim() && shareOn() && Date.now() - typedAt > 3000) { typedAt = Date.now(); ping(c, 'typing'); }
+});
+
+// press and hold your own message to unsend it
+const holdCss = el('style'); holdCss.textContent = '#msgs .b.me{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}'; document.head.append(holdCss);
+let holdT, heldAt = 0, holdX = 0, holdY = 0;
+const stopHold = () => clearTimeout(holdT);
+$('#msgs').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.b.me'); stopHold(); if (!b) return;
+  holdX = e.clientX; holdY = e.clientY;
+  holdT = setTimeout(async () => {
+    const cid = openId, mid = b.dataset.id, yes = confirm('Unsend this message for everyone?'); heldAt = Date.now();
+    if (!yes) return;
+    const r = await sb.rpc('unsend', { mid });
+    if (r.error) return fail(r.error);
+    dropMessage(cid, mid); renderChat(); renderList();
+  }, 550);
+});
+$('#msgs').addEventListener('pointermove', e => { if (Math.hypot(e.clientX - holdX, e.clientY - holdY) > 10) stopHold(); });
+['pointerup', 'pointercancel', 'scroll'].forEach(n => $('#msgs').addEventListener(n, stopHold));
+$('#msgs').addEventListener('click', e => { if (Date.now() - heldAt < 800) e.stopPropagation(); }, true);
+$('#msgs').addEventListener('contextmenu', e => { if (e.target.closest('.b.me')) e.preventDefault(); });
 
 // ---------- sheets ----------
 function openSheet(ttl, doneLabel) {
@@ -587,9 +672,11 @@ function openAccount() {
   const count = Object.values(savedMap).reduce((n, o) => n + Object.keys(o).length, 0);
   const sv = el('div', 'card'), si = el('div', 'it'); si.append(el('span', '', 'Saved messages on this device'), el('span', 'dim', String(count))); sv.append(si);
   if (count) { const cl = el('button', 'it red', 'Clear saved messages'); cl.onclick = () => { if (!confirm('Remove all saved messages from this device?')) return; savedMap = {}; persistSaved(); S.close(); renderList(); if (openId) renderChat(); }; sv.append(cl); }
+  const rc = el('div', 'card'), rb = el('button', 'it'), drawRc = () => { rb.textContent = 'Read receipts and typing: ' + (shareOn() ? 'On' : 'Off'); };
+  rb.onclick = () => { ls.set('msg_share_' + me.id, shareOn() ? '0' : '1'); drawRc(); renderChat(); }; drawRc(); rc.append(rb);
   const out = el('div', 'card'), ob = el('button', 'it red', 'Sign out');
   ob.onclick = async () => { S.close(); await sb.auth.signOut(); leave(); }; out.append(ob);
-  b.append(who, dn, save, sv, out);
+  b.append(who, dn, save, sv, rc, out);
 }
 
 // ---------- wire up ----------

@@ -1,6 +1,6 @@
 # VUS iOS: handoff notes
 
-Last updated: 20 December 2026. Keep this file current when you change something.
+Last updated: 21 December 2026. Keep this file current when you change something.
 Do not put passwords or keys in it (this folder is inside the `E:\Claude\VUS` git repo).
 
 ## Files
@@ -23,13 +23,19 @@ The shell loads `apps.json` from GitHub `Cra-Z-Gaming/VUS`, branch `main` (jsDel
 ## Backend (Supabase)
 
 * Project `vus-phone` (free tier, US East). URL and public anon key are at the top of both apps. Free projects pause after a week of inactivity.
-* **The schema SQL is not saved in this folder.** It exists only in the Supabase project.
+* **The base schema SQL is not saved in this folder** (only in Supabase). Later changes are: `phone-numbers.sql`, then `requests-and-cleanup.sql`, then the snippet below, which replaces the old number rule. Not confirmed that the last two have been run.
+
+```sql
+alter table public.profiles drop constraint number_format;
+alter table public.profiles add constraint number_format check (number ~ '^[2-9][0-9]{2}[0-9]{7}$');
+```
+
 * Tables: `profiles`, `conversations`, `conversation_members`, `messages`, `contacts`, `call_logs`.
 * Functions: `username_available`, `start_dm`, `create_group`, `add_to_group`, `send_signal`.
 * Private realtime channels: `msg:<user id>` (Messages), `user:<user id>` (call signals).
 * Row level security: users only access their own conversations. The database keeps the newest 25 messages per conversation; groups are capped at 20.
 * Sign-in is username + password. Behind the scenes it is `damnbruhuser+username@gmail.com` (`EMAIL_USER` and `EMAIL_DOMAIN`, must match in both apps; the owner's spare Gmail). `vusphone.app` was rejected as invalid. No email is sent.
-* "Confirm email" must be **off** (Authentication > Providers > Email). Not confirmed whether this has been done.
+* "Confirm email" must be **off**. The owner hit "Email not confirmed" on an early account and later signed in.
 
 ## Calls
 
@@ -42,6 +48,7 @@ The shell loads `apps.json` from GitHub `Cra-Z-Gaming/VUS`, branch `main` (jsDel
 
 * Database rules were tested with fake users (25-message cap, strangers see nothing, forged sender rejected).
 * Both apps were run against a mocked Supabase. The test setup was not saved.
+* 21 Dec: the owner signed in to the live project and uploaded the files. Number search (every username search, plus the chat list) and the any-7-digits rule were added without being run.
 * Sign-up and sign-in against the live project have not been tested by Claude.
 
 ## Known issues and to-do
@@ -102,7 +109,20 @@ Enforce all of this in the database, not only in the apps. Deliver database chan
 
 * Daily new-chat limits for new accounts, and exact-match-only search. The owner wants people to talk as much as they like.
 * Trying to stop alt accounts. Logging out deletes nothing.
-* To check while building: one account on a shared browser must not see another's saved messages.
+* Saved messages are stored per account id, so accounts sharing a browser don't see each other's.
+
+## Unsend, read receipts, typing (built 21 Dec 2026, not run or checked)
+
+* The owner must run `unsend-and-receipts.sql` after `requests-and-cleanup.sql`; the new `Messages.html` will not load chats without it.
+* Press and hold your own message to unsend (newest 25 only). Saved copies are removed, including on devices that were offline (`unsent` table). Unsent messages still count toward the 3-message request limit.
+* One per-device switch in Messages account settings; off means neither sending nor seeing receipts and typing. Nothing is sent from unaccepted requests.
+
+## 21 Dec: after the owner's first phone test (changes not run)
+
+* Owner saw: messages work, incoming call never showed, no read or delivered labels.
+* Now: `index.html` starts Phone and Messages quietly after unlock (`startQuiet`); an incoming call brings Phone to the front; calling someone creates the DM. Calls still ring only for saved contacts or accepted chats.
+* Messages shows Delivered (stored on the server) or Read. Saved messages highlight the row, bubble colour unchanged.
+* Dial tab is now labelled Keypad and sized to fit without scrolling (reference: iOS keypad).
 
 ## Later
 

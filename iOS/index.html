@@ -1757,8 +1757,17 @@ function askUnlock() {
 }
 
 let goneT = 0;   // timer that hides the Lock Screen after it has slid away
+// Phone and Messages start quietly after unlock, so calls and message banners arrive before either is opened.
+function startQuiet() {
+  for (const k of ['b:phone', 'b:messages']) {
+    if (running.has(k)) continue;
+    const r = { key: k, app: appOf(k), el: el('div', 'win'), t: 0 };
+    r.el.dataset.k = k; winsEl.append(r.el); running.set(k, r); NATIVE[k](r);
+  }
+}
 function unlock() {
   if (!locked) return;
+  setTimeout(startQuiet, 900);
   const go = pendingOpen; closeLockPad();   // go: a notification was tapped, its app opens now
   locked = false; setBody();
   lockEl.style.transition = ''; lockEl.style.transform = 'translateY(-100%)';
@@ -5453,7 +5462,7 @@ addEventListener('resize', layout);
 if (qs.has('reset')) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 applyWall(); applyBright(); applyLook(); drawStatus(); layout(); renderHome(); drawBadge(); drawLockNote(); drawLockList(); tick(); setInterval(tick, 2000);
 if (passcode() || (S.lockOnStart && !qs.has('nolock'))) { locked = true; setBody(); }   // a passcode always starts locked
-else { locked = false; lockEl.classList.add('gone'); lockEl.style.transform = 'translateY(-100%)'; setBody(); }
+else { locked = false; lockEl.classList.add('gone'); lockEl.style.transform = 'translateY(-100%)'; setBody(); setTimeout(startQuiet, 900); }
 refreshStore(); dndSync(true);
 setInterval(() => { if (!document.hidden && Date.now() - S.lastCheck > 20 * 60000) checkUpdates(); }, 5 * 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.lastCheck > 10 * 60000) checkUpdates(); });

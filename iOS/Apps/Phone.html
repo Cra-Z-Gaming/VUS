@@ -330,7 +330,7 @@ async function refresh() {
 }
 
 // ---------- tabs + lists ----------
-const TABS = [['favorites', 'Favorites', 'star'], ['recents', 'Recents', 'clock'], ['contacts', 'Contacts', 'person'], ['dial', 'Dial', 'dial'], ['search', 'Search', 'search']];
+const TABS = [['favorites', 'Favorites', 'star'], ['recents', 'Recents', 'clock'], ['contacts', 'Contacts', 'person'], ['dial', 'Keypad', 'dial'], ['search', 'Search', 'search']];
 function drawTabs() {
   const t = $('#tabs'); t.textContent = '';
   TABS.forEach(([k, label, ic]) => { const b = el('button', k === tab ? 'on' : ''); b.innerHTML = ICONS[ic]; b.append(el('span', '', label)); b.onclick = () => { tab = k; drawTabs(); render(); }; t.append(b); });
@@ -345,7 +345,7 @@ function personRow(u, sub, right, onTap, callBtn) {
 function render() {
   if (!me) return;
   const body = $('#body'); body.textContent = ''; $('#h1').textContent = TABS.find(t => t[0] === tab)[1];
-  $('#plus').classList.toggle('hidden', tab !== 'contacts');
+  $('#plus').classList.toggle('hidden', tab !== 'contacts'); $('#h1').classList.toggle('hidden', tab === 'dial');
   if (tab === 'recents') {
     if (!logs.length) body.append(el('div', 'empty', 'No recent calls.\nFind someone in Contacts or Dial.'));
     for (const l of logs) {
@@ -370,17 +370,17 @@ function render() {
 let dialed = '';
 function renderDial(body) {
   const box = el('div', 'dialbox'), num = el('h2'), who = el('div'), pad = el('div');
-  box.style.cssText = 'align-items:center;text-align:center';
-  num.style.cssText = 'margin:0;min-height:34px;font-size:30px;font-weight:400';
-  who.style.cssText = 'align-self:stretch;min-height:56px';
-  pad.style.cssText = 'display:grid;grid-template-columns:repeat(3,72px);gap:12px 22px';
+  box.style.cssText = 'align-items:center;text-align:center;gap:4px;padding-top:4px';
+  num.style.cssText = 'margin:0;height:42px;line-height:42px;font-size:34px;font-weight:300;white-space:nowrap;flex:none';
+  who.style.cssText = 'align-self:stretch;height:58px;overflow:hidden;flex:none;font-size:13px';
+  pad.style.cssText = '--k:min(76px,10vh,22vw);display:grid;grid-template-columns:repeat(3,var(--k));gap:1.4vh 24px;flex:none';
   let found = null, tok = 0;
   const key = (text, fn, bg) => {
     const b = el('button', '', text);
-    b.style.cssText = 'width:72px;height:72px;border:0;border-radius:50%;font-size:28px;color:inherit;display:grid;place-items:center;background:' + (bg || 'rgba(128,128,128,.18)');
+    b.style.cssText = 'width:var(--k);height:var(--k);border:0;padding:0;border-radius:50%;font-size:calc(var(--k)*.46);line-height:1;color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;background:' + (bg || 'rgba(128,128,128,.28)');
     b.onclick = fn; pad.append(b); return b;
   };
-  const note = t => { who.textContent = ''; who.append(el('div', 'empty', t)); };
+  const note = t => { who.textContent = ''; const n = el('div', 'empty', t); n.style.padding = '4px 0'; n.style.fontSize = '13px'; who.append(n); };
   const update = async () => {
     const d = dialed, n = d.replace(/^1/, ''), t = ++tok;
     num.textContent = n.length > 10 || d.length < 4 ? d : n.length > 6 ? fmtNum(n) : n.slice(0, 3) + '-' + n.slice(3);
@@ -392,12 +392,16 @@ function renderDial(body) {
     found = (r.data || [])[0] || null;
     if (found) who.append(resultRow(found, () => openPerson(found))); else note('No account has that number.');
   };
-  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].forEach(k => key(k, () => { if (dialed.length < 11) { dialed += k; update(); } }));
+  const ABC = { 2: 'ABC', 3: 'DEF', 4: 'GHI', 5: 'JKL', 6: 'MNO', 7: 'PQRS', 8: 'TUV', 9: 'WXYZ', 0: '+' };
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].forEach(k => {
+    const b = key(k, () => { if (dialed.length < 11) { dialed += k; update(); } }), s = el('span', '', ABC[k] || (k === '1' ? '\u00a0' : ''));
+    s.style.cssText = 'font-size:calc(var(--k)*.13);font-weight:700;letter-spacing:2px'; if (s.textContent) b.append(s);
+  });
   pad.append(el('span'));
   const call = key('', () => { if (found) startCall(found); else if (EMERGENCY.test(dialed)) toast(NOT_REAL); else toast(dialed ? 'No account at that number' : 'Enter a number'); }, '#30c14e');
   call.innerHTML = ICONS.phone; call.style.color = '#fff';
   key('\u232b', () => { dialed = dialed.slice(0, -1); update(); }, 'transparent');
-  box.append(el('div', 'empty', 'Your number: ' + fmtNum(me.number)), num, who, pad); body.append(box); update();
+  box.append(num, who, pad, el('div', 'dim', 'Your number: ' + fmtNum(me.number))); body.append(box); update();
 }
 function renderSearch(body) {
   const box = el('div', 'dialbox'), inp = el('input', 'field'), res = el('div');
@@ -537,6 +541,7 @@ async function startCall(user) {
   if (call) { stream.getTracks().forEach(t => t.stop()); return; }
   call = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()), peer: { id: user.id, username: user.username, name: contactName(user) }, dir: 'out', state: 'calling', stream, pending: [], at: Date.now() };
   ui(); tone(true, false);
+  sb.rpc('start_dm', { other_username: user.username }).then(() => {});   // the call also creates a chat in Messages
   sig(user.id, 'call-invite', { callId: call.id, name: nameOf(me) });
   const cl = call; cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'calling') { sig(cl.peer.id, 'call-cancel', { callId: cl.id }); cl.outcome = 'missed'; finish(cl, 'No answer'); } }, RING_TIMEOUT);
 }
@@ -569,6 +574,7 @@ async function onSignal(p) {
     const peer = { id: p.from, username: p.from_username, name: (known && known.nickname) || d.name || p.from_username };
     const cl = call = { id: d.callId, peer, dir: 'in', state: 'ringing', pending: [], at: Date.now() };
     ui(); tone(true, true); notify('Incoming call', peer.name);
+    try { if (window.parent !== window && parent.openApp) parent.openApp('b:phone'); } catch (e) {}   // bring Phone to the front
     cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'ringing') finish(cl, 'Missed call'); }, RING_TIMEOUT + 8000);
     return;
   }
