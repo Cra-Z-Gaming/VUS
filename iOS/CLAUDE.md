@@ -48,13 +48,12 @@ The shell loads `apps.json` from GitHub `Cra-Z-Gaming/VUS`, branch `main` (jsDel
 * Messages and Phone are **built into `index.html`** (`BUILTIN`, `BUNDLED`, `bundledApp`), added 20 Dec 2026, not yet run. The owner does **not** want them in `apps.json`. They always have full access, so no Settings step is needed. They load from `Apps/` next to `index.html`, else from GitHub `iOS/Apps/`.
 * The owner reported that `phone-numbers.sql` ran successfully.
 * Later, owner's job: pick a free incoming-call ringtone.
-* From reading the code: Messages sends banners and badges with `postMessage({vusph:1,...})`, which `index.html` does not listen for. It should use `Notification` (with `requestPermission`) and `navigator.setAppBadge`.
 
 ## In-app phone numbers (built 20 Dec 2026, syntax-checked only)
 
 * Run `phone-numbers.sql` in Supabase first, or profile loading in Phone fails.
 * The picker and area code list are in `Phone.html` only. Messages accepts sign-in by number and sends new users to Phone to sign up.
-* Messages notifications now use `Notification` and `setAppBadge`, so the Messages item under Known issues is fixed (untested).
+* Messages notifications now use `Notification` and `setAppBadge` (untested).
 
 Original plan, for reference:
 
@@ -69,6 +68,47 @@ Owner's wishes: fake numbers with real area codes, no emails, no real phone veri
 * Implementation note: enforce uniqueness and rules in the database. Signing in by number needs a number-to-username lookup callable before sign-in.
 * Database changes can go to the owner as an SQL script for Supabase's SQL Editor if no Supabase connection is available.
 
+## Built 20 Dec 2026, NOT run or checked: cleanup, requests, block
+
+* The owner must run `requests-and-cleanup.sql` once, before using the updated apps. It assumes `send_signal(uuid, text, jsonb)`.
+* It wraps `send_signal` (old one renamed `send_signal_raw`), adds triggers, a `blocks` table and a daily `pg_cron` job.
+* Existing accounts start their cleanup clock when the script runs.
+* Unblock is on the contact card in Phone.
+
+Agreed spec:
+
+Enforce all of this in the database, not only in the apps. Deliver database changes as an SQL script.
+
+### Number cleanup (daily scheduled job in Supabase)
+
+* Activity = opening Messages or Phone while signed in, sending a message, making or answering a call. Receiving does not count. Being signed out does not count.
+* Day 1 = sign-up day. Coming back on any day from 2 to 8 makes a **returning** user (one return day is enough).
+* Returning user: number freed after 90 days with no activity. Account kept.
+* No return by end of day 8: number freed. If they never sent a message or made a call, delete the whole account.
+* A user without a number picks a new one at next sign-in (Phone already does this). Chats and contacts follow the account, not the number.
+* Explain the rule on the sign-up screen.
+* Suggestion, not discussed: start the clock for existing accounts when the script is first run.
+
+### Message requests and block
+
+* A stranger's new DM goes to **Requests**: no banner, no ringing, no calls. Sender can send **3 messages**, then sees "Waiting for a reply."
+* A reply or Accept removes the limit permanently and allows calls. Ignoring keeps the sender stuck at 3.
+* Senders the recipient has saved as contacts skip Requests. Chats that already exist count as accepted.
+* Group adds from strangers go to Requests too.
+* **Block** stops messages, calls and group adds. The blocked person is not told.
+
+### Decided against
+
+* Daily new-chat limits for new accounts, and exact-match-only search. The owner wants people to talk as much as they like.
+* Trying to stop alt accounts. Logging out deletes nothing.
+* To check while building: one account on a shared browser must not see another's saved messages.
+
+## Later
+
+* Ring incoming calls when Phone has not been opened (idea: `index.html` starts Phone quietly after unlock).
+* Ringtone file from the owner.
+* Save the database schema SQL into this folder.
+
 ## Ideas raised, not agreed
 
-* Bot protection: Cloudflare Turnstile on sign-up and database rate limits. Check Turnstile loads inside the phone first.
+* Bot protection: Cloudflare Turnstile on sign-up. Check it loads inside the phone first.

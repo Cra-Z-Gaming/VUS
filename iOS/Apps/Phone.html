@@ -239,7 +239,7 @@ function pickNumber(canCancel) {
       if (r.error) msg.textContent = r.error.message; else if (r.data) msg.textContent = 'That number is taken.'; else close(n);
     });
     sel.onchange = own.oninput = draw;
-    o.append(el('b', '', 'Choose your number'), sel, loc, show, own, msg, btn('link', 'New random number', roll),
+    o.append(el('b', '', 'Choose your number'), el('div', 'empty', 'Don\u2019t come back within 8 days and your number is freed (unused accounts are deleted). After that, 90 days away frees your number.'), sel, loc, show, own, msg, btn('link', 'New random number', roll),
       btn('link', 'Use custom number', () => { own.classList.remove('hidden'); own.focus(); draw(); }), ok);
     if (canCancel) o.append(btn('link', 'Cancel', () => close(null)));
     document.body.append(o); roll();
@@ -305,6 +305,7 @@ async function enter(user) {
   }
   $('#auth').classList.add('hidden'); $('#main').classList.remove('hidden');
   $('#acct').textContent = nameOf(me).charAt(0).toUpperCase();
+  sb.rpc('touch').then(() => {});
   drawTabs(); await refresh(); startRealtime();
 }
 function leave() {
@@ -418,6 +419,16 @@ function openAdd() {
 function openPerson(u) {
   const S = openSheet('Contact'), b = S.body, c = contacts.find(x => x.id === u.id);
   const p = el('div', 'person'); p.append(avatar(contactName(u), u.username, 84), el('div', 'n', contactName(u)), el('div', 'dim', '@' + u.username)); b.append(p);
+  const blk = el('button', 'link', '\u2026'); b.append(blk);
+  const drawBlk = async () => {
+    const r = await sb.from('blocks').select('blocked').eq('blocked', u.id), on = !!(r.data && r.data.length);
+    blk.textContent = on ? 'Unblock' : 'Block';
+    blk.onclick = async () => {
+      const x = on ? await sb.from('blocks').delete().eq('blocker', me.id).eq('blocked', u.id) : await sb.from('blocks').upsert({ blocker: me.id, blocked: u.id });
+      if (x.error) fail(x.error); else drawBlk();
+    };
+  };
+  drawBlk();
   const acts = el('div', 'actions'), call1 = el('button', 'act g'); call1.innerHTML = ICONS.phone; call1.append(el('span', '', 'Call')); call1.onclick = () => { S.close(); startCall(u); }; acts.append(call1);
   if (c) { const f = el('button', 'act'); f.innerHTML = ICONS.star; f.append(el('span', '', c.favorite ? 'Unfavorite' : 'Favorite'));
     f.onclick = async () => { const r = await sb.from('contacts').update({ favorite: !c.favorite }).eq('owner_id', me.id).eq('contact_id', u.id); if (r.error) { fail(r.error); return; } S.close(); refresh(); }; acts.append(f); }

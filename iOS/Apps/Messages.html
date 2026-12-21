@@ -211,7 +211,7 @@ function toShell(m) {
   } catch (e) {}
 }
 function notify(title, body, tag) { toShell({ a: 'notify', title, body, tag }); }
-function badge() { let n = 0; for (const c of convs.values()) if (isUnread(c)) n++; toShell({ a: 'badge', n }); }
+function badge() { let n = 0; for (const c of convs.values()) if (!c.pending && isUnread(c)) n++; toShell({ a: 'badge', n }); }
 
 // ---------- state ----------
 let sb = null, me = null, ch = null, openId = null, savedMap = {}, lastSync = 0;
@@ -317,6 +317,7 @@ async function enter(user) {
   try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   $('#auth').classList.add('hidden'); $('#list').classList.remove('hidden');
   $('#acct').textContent = (me.display_name || me.username).charAt(0).toUpperCase();
+  sb.rpc('touch').then(() => {});
   await loadAll(); startRealtime(); toShell({ a: 'signedin' });
 }
 function leave() {
@@ -329,15 +330,18 @@ function leave() {
 // ---------- data ----------
 async function loadAll() {
   const r = await sb.from('conversation_members')
-    .select('last_read_at, conversations(id,is_group,name,created_at, members:conversation_members(user_id, profiles(id,username,display_name)))')
+    .select('last_read_at, accepted, conversations(id,is_group,name,created_at, members:conversation_members(user_id, profiles(id,username,display_name)))')
     .eq('user_id', me.id);
   if (r.error) { toast('Could not load chats', r.error.message); return; }
+  const bl = await sb.from('blocks').select('blocked'), blocked = new Set((bl.data || []).map(x => x.blocked));
   const seen = new Set();
   for (const row of r.data || []) {
-    const c = row.conversations; if (!c) continue; seen.add(c.id);
+    const c = row.conversations; if (!c) continue;
+    if (!c.is_group && (c.members || []).some(m => blocked.has(m.user_id))) continue;
+    seen.add(c.id);
     const members = (c.members || []).map(m => m.profiles).filter(Boolean);
     const old = convs.get(c.id);
-    convs.set(c.id, { id: c.id, is_group: c.is_group, name: c.name, created_at: c.created_at, members, last_read_at: (old && old.last_read_at > row.last_read_at) ? old.last_read_at : row.last_read_at, msgs: old ? old.msgs : new Map() });
+    convs.set(c.id, { pending: !row.accepted, id: c.id, is_group: c.is_group, name: c.name, created_at: c.created_at, members, last_read_at: (old && old.last_read_at > row.last_read_at) ? old.last_read_at : row.last_read_at, msgs: old ? old.msgs : new Map() });
   }
   for (const id of [...convs.keys()]) if (!seen.has(id)) convs.delete(id);
   const ids = [...convs.keys()];
@@ -376,7 +380,7 @@ function onIncoming(p) {
   trim(c);
   const mine = p.sender_id === me.id;
   if (openId === c.id) { renderChat(); if (!mine) markRead(c); }
-  else if (!mine) {
+  else if (!mine && !c.pending) {
     const line = (c.is_group ? p.sender_name + ': ' : '') + p.body;
     toast(title(c), line, () => openChat(c.id)); notify(title(c), line, 'c' + c.id);
   }
@@ -393,7 +397,7 @@ function markRead(c) {
 // ---------- list ----------
 function renderList() {
   const q = $('#q').value.trim().toLowerCase(), box = $('#rows'); box.textContent = '';
-  const rows = [...convs.values()].map(c => { const l = allMsgs(c).pop(); return { c, l, t: Date.parse(l ? l.created_at : c.created_at) }; }).sort((a, b) => b.t - a.t);
+  const rows = [...convs.values()].map(c => { const l = allMsgs(c).pop(); return { c, l, t: Date.parse(l ? l.created_at : c.created_at) }; }).sort((a, b) => (!!b.c.pending - !!a.c.pending) || b.t - a.t);
   let n = 0;
   for (const { c, l } of rows) {
     const nm = title(c);
@@ -406,6 +410,7 @@ function renderList() {
     l1.append(el('div', 'nm', nm), el('div', 'tm', l ? fmtTime(l.created_at) : ''));
     let pv = l ? l.body : 'No messages yet';
     if (l && c.is_group) pv = (l.sender_id === me.id ? 'You' : senderName(c, l)) + ': ' + pv;
+    if (c.pending) pv = 'Message request \u00b7 ' + pv;
     const pe = el('div', 'pv', pv); if (unread) pe.style.color = '#fff';
     mid.append(l1, pe); row.append(mid);
     row.onclick = () => openChat(c.id);
@@ -465,6 +470,32 @@ async function send() {
   c.last_read_at = new Date().toISOString();
   if (openId === id) renderChat(true); renderList();
 }
+
+// ---------- message requests + block ----------
+const baseRenderChat = renderChat;
+renderChat = function (force) {
+  baseRenderChat(force);
+  const box = $('#msgs'), c = convs.get(openId);
+  box.querySelectorAll('.reqbar').forEach(x => x.remove());
+  if (!c) return;
+  if ([...c.msgs.values()].some(m => m.sender_id === me.id)) c.pending = false;
+  const other = !c.is_group && c.members.find(m => m.id !== me.id);
+  const bar = el('div', 'reqbar'); bar.style.cssText = 'text-align:center;padding:10px;flex:none';
+  const btn = (text, fn) => { const b = el('button', 'link', text); b.onclick = fn; bar.append(b); };
+  if (c.pending) btn('Accept', async () => {
+    const r = await sb.rpc('accept_chat', { cid: String(c.id) });
+    if (r.error) return fail(r.error);
+    c.pending = false; renderChat(); renderList();
+  });
+  if (other) btn('Block', async () => {
+    if (!confirm('Block this person? You can unblock them from their contact card in Phone.')) return;
+    const r = await sb.from('blocks').upsert({ blocker: me.id, blocked: other.id });
+    if (r.error) return fail(r.error);
+    closeChat(); loadAll();
+  });
+  if (!bar.firstChild) return;
+  if (c.pending) { box.append(bar); box.scrollTop = box.scrollHeight; } else box.prepend(bar);
+};
 
 // ---------- sheets ----------
 function openSheet(ttl, doneLabel) {
