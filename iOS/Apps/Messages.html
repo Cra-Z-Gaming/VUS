@@ -153,7 +153,7 @@ h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
 // ---------- settings ----------
 const SUPABASE_URL = 'https://xeuznpwcyogobhwqfymv.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhldXpucHdjeW9nb2Jod3FmeW12Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTM4NTksImV4cCI6MjExMzM2OTg1OX0.I3PZEk7LfPHt2Bnp_GdaNcr0FLsdPiqp2hBLZnDvGsI'; // public "anon" key, safe in the browser (row level security protects the data)
-const EMAIL_DOMAIN = 'vusphone.app';   // usernames become username@this-domain behind the scenes (no email is ever sent)
+const EMAIL_USER = 'damnbruhuser', EMAIL_DOMAIN = 'gmail.com';   // usernames become username@this-domain behind the scenes (no email is ever sent)
 const KEEP = 25;                        // messages kept per conversation (the database enforces this too)
 const LIB_URLS = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js',
@@ -292,7 +292,7 @@ async function doAuth() {
   if (pw.length < 6) { err.textContent = 'Password must be at least 6 characters.'; return; }
   btn.disabled = true;
   try {
-    const email = uname + '@' + EMAIL_DOMAIN;
+    const email = EMAIL_USER + '+' + uname + '@' + EMAIL_DOMAIN;
     let r;
     if (signup) {
       const av = await sb.rpc('username_available', { uname });

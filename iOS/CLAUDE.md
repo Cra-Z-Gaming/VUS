@@ -28,7 +28,7 @@ The shell loads `apps.json` from GitHub `Cra-Z-Gaming/VUS`, branch `main` (jsDel
 * Functions: `username_available`, `start_dm`, `create_group`, `add_to_group`, `send_signal`.
 * Private realtime channels: `msg:<user id>` (Messages), `user:<user id>` (call signals).
 * Row level security: users only access their own conversations. The database keeps the newest 25 messages per conversation; groups are capped at 20.
-* Sign-in is username + password. Behind the scenes it is `username@vusphone.app` (`EMAIL_DOMAIN`, must match in both apps). No email is sent.
+* Sign-in is username + password. Behind the scenes it is `damnbruhuser+username@gmail.com` (`EMAIL_USER` and `EMAIL_DOMAIN`, must match in both apps; the owner's spare Gmail). `vusphone.app` was rejected as invalid. No email is sent.
 * "Confirm email" must be **off** (Authentication > Providers > Email). Not confirmed whether this has been done.
 
 ## Calls
