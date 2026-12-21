@@ -112,3 +112,4 @@ Enforce all of this in the database, not only in the apps. Deliver database chan
 ## Ideas raised, not agreed
 
 * Bot protection: Cloudflare Turnstile on sign-up. Check it loads inside the phone first.
+
