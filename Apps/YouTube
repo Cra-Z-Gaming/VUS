@@ -154,6 +154,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .dd-menu.on{display:block;animation:fadeIn .1s ease}
 .dd-item{padding:8px 14px;font-size:12px;cursor:pointer;color:var(--text);white-space:nowrap;transition:background .1s}
 .dd-item:hover{background:var(--hover)}
+.dd-item.bk-keys{display:flex;align-items:center;gap:8px;border-top:1px solid var(--border);margin-top:4px;padding-top:9px}
 .abtn{padding:6px 13px;border:none;border-radius:16px;cursor:pointer;font-size:12px;font-weight:500;font-family:inherit;transition:background .15s,transform .1s;white-space:nowrap}
 .abtn:active{transform:scale(.97)}
 .a-sec{background:var(--card);color:var(--text);border:1px solid var(--border)}.a-sec:hover{background:var(--hover)}
@@ -602,6 +603,7 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
                         <div class="dd-item" onclick="downloadBackupTxt();closeDropdowns()">⬇ Download .txt (Full Backup)</div>
                         <div class="dd-item" onclick="downloadBackupJson();closeDropdowns()">⬇ Download .json (keeps titles &amp; dates)</div>
                         <div class="dd-item" onclick="showExportLine('WL');closeDropdowns()">📄 Copy 1-line text</div>
+                        <div class="dd-item bk-keys" onclick="toggleBackupKeys()" title="Off: the .txt and .json downloads leave your own API keys out, so the file is safe to store or send. On: they are included (use this to move your keys to another browser)."><span class="atp-check"></span>Include my API keys</div>
                     </div>
                 </div>
                 <button class="abtn a-ok" onclick="showPanel('importOnlyPanel')">📥 Import</button>
@@ -669,6 +671,7 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
                         <div class="dd-item" onclick="downloadBackupTxt();closeDropdowns()">⬇ Download .txt (Full Backup)</div>
                         <div class="dd-item" onclick="downloadBackupJson();closeDropdowns()">⬇ Download .json (keeps titles &amp; dates)</div>
                         <div class="dd-item" onclick="showExportLine('ALL');closeDropdowns()">📄 Copy 1-line text</div>
+                        <div class="dd-item bk-keys" onclick="toggleBackupKeys()" title="Off: the .txt and .json downloads leave your own API keys out, so the file is safe to store or send. On: they are included (use this to move your keys to another browser)."><span class="atp-check"></span>Include my API keys</div>
                     </div>
                 </div>
                 <button class="abtn a-ok" onclick="showPanel('importOnlyPanelLib')">📥 Import</button>
@@ -703,7 +706,7 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
         <div class="panel" id="exportPanelLib">
             <div class="panel-title">📋 Export — one-line text</div>
             <textarea id="exportAreaLib" readonly onclick="this.select()"></textarea>
-            <div class="panel-hint">Copy this whole line and paste it anywhere — a doc, a note, a message. Re-importing it recreates your playlists and recent history. It never contains your API keys — use ⬇ Download .txt or .json for a full backup that does.</div>
+            <div class="panel-hint">Copy this whole line and paste it anywhere — a doc, a note, a message. Re-importing it recreates your playlists and recent history. It never contains your API keys. ⬇ Download .txt or .json make a full backup; they leave your keys out unless “Include my API keys” is ticked in the Export menu.</div>
             <div class="panel-btns">
                 <button class="pbtn pbtn-p" onclick="copyExportLib()">Copy to clipboard</button>
                 <button class="pbtn pbtn-s" onclick="closePanel('exportPanelLib')">Close</button>
@@ -1232,6 +1235,7 @@ document.addEventListener('DOMContentLoaded', function() {
     bindCustomInputs();
     bindContextMenu();
     bindKeyboard();
+    syncBackupKeysUI();
     initHideBlocked();
     initTrend();
     initDrag();
@@ -3018,9 +3022,16 @@ function copyExportLib() {
    EXPORT DROPDOWNS
 ═══════════════════════════════════════════ */
 function toggleDropdown(id) {
-    const isOpen = document.getElementById(id).classList.contains('on');
+    const menu = document.getElementById(id), isOpen = menu.classList.contains('on');
     closeDropdowns();
-    if (!isOpen) document.getElementById(id).classList.add('on');
+    if (!isOpen) { menu.classList.add('on'); keepMenuOnScreen(menu); }
+}
+/* On a phone the Export button can sit right of centre, and the menu (210 px or more, opening to the right) ran off the screen
+   and was cut off. If it would, slide it left just enough to fit. */
+function keepMenuOnScreen(menu) {
+    menu.style.left = '';
+    const shift = Math.min(0, document.documentElement.clientWidth - 8 - menu.getBoundingClientRect().right);
+    if (shift) menu.style.left = shift + 'px';
 }
 function closeDropdowns() {
     document.querySelectorAll('.dd-menu').forEach(m => m.classList.remove('on'));
@@ -3258,15 +3269,38 @@ async function importPlainIds(raw) {
 /* ═══════════════════════════════════════════
    FULL BACKUP .TXT
 ═══════════════════════════════════════════ */
+/* The .txt and .json backups leave your own API keys out unless "Include my API keys" in the Export menu is ticked.
+   Off by default, and the choice is remembered. (The one-line text never has keys.) Restoring a file without keys
+   adds no keys and removes none: the keys already in this browser stay as they are. */
+let backupKeys = false;
+try { backupKeys = localStorage.getItem('backupIncludeKeys') === '1'; } catch {}
+function toggleBackupKeys() {
+    backupKeys = !backupKeys;
+    try { localStorage.setItem('backupIncludeKeys', backupKeys ? '1' : '0'); } catch {}
+    syncBackupKeysUI();
+}
+function syncBackupKeysUI() {
+    document.querySelectorAll('.bk-keys').forEach(row => {
+        row.setAttribute('aria-pressed', String(backupKeys));
+        const c = row.querySelector('.atp-check'); c.classList.toggle('on', backupKeys); c.textContent = backupKeys ? '✓' : '';
+    });
+}
+function backupKeysNote(withKeys) {
+    if (!apiKeys.length) return '';
+    return withKeys ? ' — it contains your API keys' : ' — your API keys are not in it';
+}
+
 function downloadBackupJson() {
-    const data = { format:'yt-premium-backup', version:2, savedAt:new Date().toISOString(), playlists, history:hist, watched, keys:apiKeys.map(k => ({ name:k.name, key:k.key })) };
+    const withKeys = backupKeys && apiKeys.length > 0;
+    const data = { format:'yt-premium-backup', version:2, savedAt:new Date().toISOString(), playlists, history:hist, watched };
+    if (withKeys) data.keys = apiKeys.map(k => ({ name:k.name, key:k.key }));
     const blob = new Blob([JSON.stringify(data, null, 1)], {type:'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = `yt-premium-backup-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.json`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast('Full backup (.json) downloaded ⬇ — it contains your API keys', 'ok');
+    showToast('Full backup (.json) downloaded ⬇' + backupKeysNote(withKeys), 'ok');
 }
 
 /* Restores a .json backup: adds what is missing, never deletes. Returns true when the text was one. */
@@ -3297,17 +3331,18 @@ function importBackupJson(raw) {
 }
 
 function downloadBackupTxt() {
+    const withKeys = backupKeys && apiKeys.length > 0;
     const parts = [buildPlaylistsLine()];
-    if (apiKeys.length) parts.push(`KEYS=(${apiKeys.map(k => `${escName(k.name)}:${escName(k.key)}`).join(',')})`);
+    if (withKeys) parts.push(`KEYS=(${apiKeys.map(k => `${escName(k.name)}:${escName(k.key)}`).join(',')})`);
     if (hist.length) parts.push(`HIST=(${hist.map(h=>h.id).join(',')})`);
     const dataLine = parts.join(';');
 
     const lines = [];
     lines.push(BACKUP_MARKER);
     lines.push('# Full backup of your YouTube Premium data.');
-    lines.push('# Includes: all playlists (video IDs only), full watch history, and API keys.');
+    lines.push('# Includes: all playlists (video IDs only), full watch history' + (withKeys ? ', and API keys.' : '. Your API keys are not in this file.'));
     lines.push('# To restore: Library → Export ▾ → or just use the Import button and paste/upload this file.');
-    lines.push('# ⚠️  This file contains your API keys in plain text — store it somewhere private.');
+    if (withKeys) lines.push('# ⚠️  This file contains your API keys in plain text — store it somewhere private.');
     lines.push('');
     lines.push(dataLine);
 
@@ -3318,7 +3353,7 @@ function downloadBackupTxt() {
     a.href = url; a.download = `yt-premium-backup-${stamp}.txt`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast('Full backup downloaded ⬇', 'ok');
+    showToast('Full backup downloaded ⬇' + backupKeysNote(withKeys), 'ok');
 }
 
 function handleUploadFile(evt, targetTextareaId) {
