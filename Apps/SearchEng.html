@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi Search</title>
+<style>
+  :root {
+    --bg: #fafaf8; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66;
+    --line: #e2e1dc; --accent: #2f5fd0; --accent-text: #ffffff; --on: #eaf0ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514; --card: #1f1f1d; --text: #ecebe6; --muted: #9a9993;
+      --line: #33332f; --accent: #6f93f0; --accent-text: #101010; --on: #232c44;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; font-weight: 650; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  form { display: flex; gap: 8px; }
+  input[type=search] {
+    flex: 1; min-width: 0; padding: 14px 16px; font-size: 17px; color: var(--text);
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px; outline: none;
+  }
+  input[type=search]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  button.go {
+    padding: 0 22px; font-size: 16px; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: var(--accent-text); border: 0; border-radius: 10px;
+  }
+  .msg { min-height: 22px; margin: 10px 2px 0; color: var(--muted); font-size: 14px; }
+  .msg.warn { color: #b4540a; }
+  .tabs { display: flex; gap: 4px; margin-top: 22px; border-bottom: 1px solid var(--line); }
+  .tab {
+    background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    padding: 10px 14px; font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer;
+  }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected=true] { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab .n { font-weight: 500; font-size: 13px; margin-left: 4px; opacity: .8; }
+  .note { color: var(--muted); font-size: 14px; margin: 14px 2px 0; }
+  section { margin-top: 24px; }
+  .head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; font-weight: 600; }
+  .head button { background: none; border: 0; color: var(--accent); font-size: 13px; cursor: pointer; padding: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .tile {
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer;
+    background: var(--card); border: 1px solid var(--line); border-radius: 9px; user-select: none;
+  }
+  .tile.on { background: var(--on); border-color: var(--accent); }
+  .tile input { accent-color: var(--accent); margin: 0; }
+  .tile .name { flex: 1; font-size: 15px; }
+  .tile a { color: var(--muted); text-decoration: none; font-size: 15px; padding: 2px 4px; border-radius: 4px; }
+  .tile a:hover { color: var(--accent); background: var(--line); }
+  footer { margin-top: 36px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Multi Search</h1>
+  <p class="sub">Type once, search many engines. Tick the ones you want, then open them all at once.</p>
+
+  <form id="f">
+    <input id="q" type="search" placeholder="Search for anything…" autocomplete="off" autofocus>
+    <button class="go" type="submit" id="go">Search</button>
+  </form>
+  <div class="msg" id="msg"></div>
+
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div id="note" class="note"></div>
+  <div id="cats"></div>
+
+  <footer>
+    Each box opens that engine's own results page in a new tab. Nothing you type is sent to any server except the engines you open.
+    Engines ticked on either tab are all opened together. If only one tab opens, allow pop-ups for this site.
+  </footer>
+</main>
+
+<script>
+// {q} is replaced with the URL-encoded search text.
+const TABS = [
+  {
+    name: "Web",
+    note: "",
+    cats: {
+      "Major": [
+        ["Google", "https://www.google.com/search?q={q}"],
+        ["Bing", "https://www.bing.com/search?q={q}"],
+        ["Yahoo", "https://search.yahoo.com/search?p={q}"],
+        ["AOL", "https://search.aol.com/aol/search?q={q}"],
+        ["Ask", "https://www.ask.com/web?q={q}"],
+        ["Dogpile", "https://www.dogpile.com/serp?q={q}"],
+        ["Lycos", "https://search.lycos.com/web/?q={q}"],
+        ["Excite", "https://results.excite.com/serp?q={q}"],
+        ["Info.com", "https://www.info.com/serp?q={q}"],
+        ["WebCrawler", "https://www.webcrawler.com/serp?q={q}"]
+      ],
+      "Privacy-focused": [
+        ["DuckDuckGo", "https://duckduckgo.com/?q={q}"],
+        ["DuckDuckGo Lite", "https://lite.duckduckgo.com/lite/?q={q}"],
+        ["Brave", "https://search.brave.com/search?q={q}"],
+        ["Startpage", "https://www.startpage.com/do/search?q={q}"],
+        ["Qwant", "https://www.qwant.com/?q={q}"],
+        ["Qwant Lite", "https://lite.qwant.com/?q={q}"],
+        ["Swisscows", "https://swisscows.com/en/web?query={q}"],
+        ["Search Encrypt", "https://www.searchencrypt.com/search?q={q}"],
+        ["Oceanhero", "https://oceanhero.today/web?q={q}"],
+        ["SearXNG (searx.be)", "https://searx.be/search?q={q}"],
+        ["SearXNG (Disroot)", "https://search.disroot.org/search?q={q}"]
+      ],
+      "Independent & unusual": [
+        ["Mojeek", "https://www.mojeek.com/search?q={q}"],
+        ["Yep", "https://yep.com/web?q={q}"],
+        ["Ecosia", "https://www.ecosia.org/search?q={q}"],
+        ["Stract", "https://stract.com/search?q={q}"],
+        ["Right Dao", "https://rightdao.com/search?q={q}"],
+        ["Marginalia", "https://search.marginalia.nu/search?query={q}"],
+        ["Mwmbl", "https://mwmbl.org/?q={q}"],
+        ["Wiby", "https://wiby.me/?q={q}"],
+        ["Million Short", "https://millionshort.com/search?keywords={q}"],
+        ["Exalead", "https://www.exalead.com/search/web/results/?q={q}"]
+      ],
+      "International": [
+        ["Yandex", "https://yandex.com/search/?text={q}"],
+        ["Baidu", "https://www.baidu.com/s?wd={q}"],
+        ["Sogou", "https://www.sogou.com/web?query={q}"],
+        ["Naver", "https://search.naver.com/search.naver?query={q}"],
+        ["Daum", "https://search.daum.net/search?q={q}"],
+        ["Seznam", "https://search.seznam.cz/?q={q}"],
+        ["Yahoo Japan", "https://search.yahoo.co.jp/search?p={q}"],
+        ["Goo (Japan)", "https://search.goo.ne.jp/web.jsp?MT={q}"],
+        ["Rambler", "https://nova.rambler.ru/search?query={q}"],
+        ["Mail.ru", "https://go.mail.ru/search?q={q}"]
+      ]
+    }
+  },
+  {
+    name: "AI summaries",
+    note: "Search engines and answer engines that write a summary with sources. None are ticked by default.",
+    cats: {
+      "Built into a search engine": [
+        ["Google AI Mode", "https://www.google.com/search?udm=50&q={q}"],
+        ["Bing Copilot Search", "https://www.bing.com/copilotsearch?q={q}"],
+        ["Ask Brave", "https://search.brave.com/ask?q={q}"],
+        ["Brave (AI summary)", "https://search.brave.com/search?q={q}&summary=1"]
+      ],
+      "Answer engines": [
+        ["Perplexity", "https://www.perplexity.ai/search?q={q}"],
+        ["You.com", "https://you.com/search?q={q}"],
+        ["Komo", "https://komo.ai/search?q={q}"],
+        ["Felo", "https://felo.ai/search?q={q}"],
+        ["Consensus (research papers)", "https://consensus.app/results/?q={q}"]
+      ]
+    }
+  }
+];
+
+const DEFAULTS = ["Google", "Bing", "DuckDuckGo", "Brave"];
+const KEY = "multisearch-selected-v1";
+const $ = (id) => document.getElementById(id);
+
+// Every engine across all tabs, so unknown saved names can be ignored.
+const ALL = TABS.flatMap((t) => Object.values(t.cats).flat());
+const KNOWN = new Set(ALL.map(([name]) => name));
+
+function loadSelected() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return new Set(JSON.parse(raw).filter((n) => KNOWN.has(n)));
+  } catch (e) {}
+  return new Set(DEFAULTS);
+}
+function saveSelected() {
+  try { localStorage.setItem(KEY, JSON.stringify([...selected])); } catch (e) {}
+}
+
+const selected = loadSelected();
+let activeTab = 0;
+const urlFor = (tpl, q) => tpl.replace("{q}", encodeURIComponent(q));
+const query = () => $("q").value.trim();
+const tabCount = (tab) => Object.values(tab.cats).flat().filter(([n]) => selected.has(n)).length;
+
+function renderTabs() {
+  const bar = $("tabs");
+  bar.innerHTML = "";
+  TABS.forEach((tab, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "tab"; b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", i === activeTab ? "true" : "false");
+    const n = tabCount(tab);
+    b.innerHTML = "";
+    b.append(tab.name);
+    const badge = document.createElement("span");
+    badge.className = "n"; badge.textContent = n ? `(${n})` : "";
+    b.appendChild(badge);
+    b.addEventListener("click", () => { activeTab = i; render(); });
+    bar.appendChild(b);
+  });
+}
+
+function render() {
+  renderTabs();
+  const tab = TABS[activeTab];
+  $("note").textContent = tab.note;
+  const root = $("cats");
+  root.innerHTML = "";
+  for (const [cat, engines] of Object.entries(tab.cats)) {
+    const sec = document.createElement("section");
+    const head = document.createElement("div");
+    head.className = "head";
+    head.innerHTML = `<h2></h2><button type="button" data-act="all">All</button><button type="button" data-act="none">None</button>`;
+    head.querySelector("h2").textContent = cat;
+    head.addEventListener("click", (e) => {
+      const act = e.target.dataset && e.target.dataset.act;
+      if (!act) return;
+      for (const [name] of engines) act === "all" ? selected.add(name) : selected.delete(name);
+      saveSelected(); render();
+    });
+    sec.appendChild(head);
+
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    for (const [name, tpl] of engines) {
+      const tile = document.createElement("label");
+      tile.className = "tile" + (selected.has(name) ? " on" : "");
+      const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.checked = selected.has(name);
+      cb.addEventListener("change", () => {
+        cb.checked ? selected.add(name) : selected.delete(name);
+        tile.classList.toggle("on", cb.checked);
+        saveSelected(); renderTabs(); updateButton();
+      });
+      const label = document.createElement("span");
+      label.className = "name"; label.textContent = name;
+      // Opens just this one engine.
+      const solo = document.createElement("a");
+      solo.textContent = "↗"; solo.title = "Open only " + name; solo.target = "_blank"; solo.rel = "noopener";
+      solo.href = "#";
+      solo.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const q = query();
+        if (!q) { e.preventDefault(); say("Type something to search first.", true); $("q").focus(); return; }
+        solo.href = urlFor(tpl, q);
+      });
+      tile.append(cb, label, solo);
+      grid.appendChild(tile);
+    }
+    sec.appendChild(grid);
+    root.appendChild(sec);
+  }
+  updateButton();
+}
+
+function updateButton() {
+  const n = ALL.filter(([name]) => selected.has(name)).length;
+  $("go").textContent = n > 1 ? `Search ${n} engines` : "Search";
+}
+
+function say(text, warn) {
+  const m = $("msg");
+  m.textContent = text || "";
+  m.className = "msg" + (warn ? " warn" : "");
+}
+
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = query();
+  if (!q) return say("Type something to search first.", true);
+  const picks = ALL.filter(([name]) => selected.has(name));
+  if (!picks.length) return say("Tick at least one engine below.", true);
+
+  // Keep the query in the address bar so the page can be bookmarked or shared.
+  history.replaceState(null, "", "?q=" + encodeURIComponent(q));
+
+  let blocked = 0;
+  for (const [, tpl] of picks) {
+    const w = window.open(urlFor(tpl, q), "_blank");
+    if (!w) blocked++;
+  }
+  if (blocked) say(`Your browser blocked ${blocked} of ${picks.length} tabs. Allow pop-ups for this site and search again.`, true);
+  else say(`Opened ${picks.length} tab${picks.length > 1 ? "s" : ""}.`);
+});
+
+// Support ?q=term links.
+const preset = new URLSearchParams(location.search).get("q");
+if (preset) $("q").value = preset;
+
+render();
+</script>
+</body>
+</html>
