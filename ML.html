@@ -279,15 +279,40 @@ async function fetchText(url) {
     }
 }
 
-function showError(win, lines) {
-    if (win.closed) return;
+// Writes a simple message page into the new tab. The real app replaces it once loaded.
+function writeMessage(win, body) {
     win.document.open();
     win.document.write(
-        '<body style="background:#000;color:#f87171;font-family:Arial,sans-serif;padding:24px">' +
-        '<h2>Could not load</h2><pre id="e" style="color:#aaa"></pre>' +
-        '<p style="color:#777">Try flipping the Raw / CDN switch on the launcher.</p></body>'
+        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<title>VUS</title>' +
+        '<body style="margin:0;padding:32px;background:#000;color:#ccc;font:18px/1.5 Arial,sans-serif;text-align:center">' +
+        body + '</body>'
     );
     win.document.close();
+}
+
+// Tells the user to pick whichever source they are NOT currently using.
+function switchHelp(source) {
+    const other = source === "raw" ? "jsDelivr CDN" : "Raw GitHub";
+    return '<p>Go back to the launcher tab, flip the switch under the buttons to ' +
+        '<b style="color:#4ade80">' + other + '</b>, then click the button again.</p>';
+}
+
+function showLoading(win, source) {
+    writeMessage(win,
+        '<h2 style="color:#fff">Loading...</h2>' +
+        '<p>Still seeing this after 20 seconds, or seeing an error?</p>' +
+        switchHelp(source)
+    );
+}
+
+function showError(win, lines, source) {
+    if (win.closed) return;
+    writeMessage(win,
+        '<h2 style="color:#f87171">Could not load</h2>' +
+        switchHelp(source) +
+        '<pre id="e" style="color:#777;font-size:13px;white-space:pre-wrap"></pre>'
+    );
     win.document.getElementById("e").textContent = lines.join("\n");
 }
 
@@ -302,6 +327,7 @@ async function launch(appKey) {
 
     // Chosen source first, the other one only as a fallback.
     const first = getSource();
+    showLoading(win, first);   // visible until the app overwrites it
     const order = first === "raw" ? ["raw", "cdn"] : ["cdn", "raw"];
     const app = APPS[appKey];
     const errors = [];
@@ -318,7 +344,7 @@ async function launch(appKey) {
 
     if (win.closed) return;   // tab was closed while loading
     if (code === null) {
-        showError(win, errors);
+        showError(win, errors, first);
         return;
     }
     win.document.open();
