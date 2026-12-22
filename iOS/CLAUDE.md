@@ -7,7 +7,7 @@ Do not put passwords or keys in it (this folder is inside the `E:\Claude\VUS` gi
 
 | File | What it is |
 |---|---|
-| `index.html` | The phone shell (about 5,400 lines, `VERSION` constant near "Settings you may want to change") |
+| `index.html` | The phone shell (about 5,800 lines, version 3.5, `VERSION` constant near "Settings you may want to change") |
 | `Apps/Messages.html` | Single-file messaging app |
 | `Apps/Phone.html` | Single-file voice calling app |
 | `..\apps.json` | App list for the phone's App Store |
@@ -53,6 +53,9 @@ alter table public.profiles add constraint number_format check (number ~ '^[2-9]
 
 ## Known issues and to-do
 
+* 22 Dec 2026: `index.html` is now version **3.5**. It is the Phone and Messages work in this file merged with the phone's other work from a separate working copy (Control Center tiles you choose, Flashlight, Timer, volume slider, status bar without cellular bars, Spotlight, Do Not Disturb, notification grouping). Nothing from this file was dropped. Edit this `index.html` from now on, not an older copy. The earlier label "3.2" in this file is replaced by 3.5.
+* Two small changes made in the merge: `bundledApp` looks for the marker written in two pieces (`'SUPABASE' + '_URL'`), so keep it split (a server that answers every address with `index.html` would otherwise make the phone load itself over and over); and `permOf` reports notification permission as granted for Phone and Messages from the start (they are on until turned off in Settings), so `new Notification(...)` works without asking first.
+* Tested in headless Chromium with stand-in pages for `Apps/Phone.html` and `Apps/Messages.html`; the real pages and the Supabase backend were not run in that test.
 * Messages and Phone are **built into `index.html`** (`BUILTIN`, `BUNDLED`, `bundledApp`), added 20 Dec 2026, not yet run. The owner does **not** want them in `apps.json`. They always have full access, so no Settings step is needed. They load from `Apps/` next to `index.html`, else from GitHub `iOS/Apps/`.
 * The owner reported that `phone-numbers.sql` ran successfully.
 * Later, owner's job: pick a free incoming-call ringtone.
