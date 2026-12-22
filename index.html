@@ -25,7 +25,9 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 .sticky{position:sticky;top:0;z-index:20;padding-top:8px;background:linear-gradient(var(--bg) 85%,transparent)}
 .search{width:100%;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;font:15px var(--font);color:var(--fg);outline:none;backdrop-filter:blur(12px);margin-bottom:14px}
 .search:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(34,197,94,.15)}
-.tabs{display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:20px;backdrop-filter:blur(12px);position:relative}
+.tabs{display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:8px;backdrop-filter:blur(12px);position:relative}
+.src-hint{margin-bottom:12px;text-align:center;font-size:12px;color:var(--mut)}
+.src-hint button{margin-left:4px;padding:4px;background:none;border:none;color:var(--accent);font:600 12px var(--font);text-decoration:underline;cursor:pointer}
 .tab{flex:1;padding:10px 12px;border-radius:9px;cursor:pointer;font:500 14px var(--font);color:var(--mut);background:transparent;border:none;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px}
 .tab:hover{color:var(--fg)}.tab.active{color:#000}
 .ind{position:absolute;top:4px;bottom:4px;background:var(--accent);border-radius:9px;transition:left .35s cubic-bezier(.4,0,.2,1),width .35s cubic-bezier(.4,0,.2,1);z-index:0}
@@ -34,7 +36,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;min-height:200px}
 @media(max-width:768px){.grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:480px){.grid{grid-template-columns:1fr}.tab .cnt{display:none}}
-.home-frame{display:none;width:100%;height:calc(100vh - 300px);min-height:300px;border:none}
+.home-frame{display:none;width:100%;height:calc(100vh - 324px);min-height:300px;border:none}
 .home-frame.on{display:block}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:20px 18px;cursor:pointer;backdrop-filter:blur(12px);transition:border-color .25s,background .25s,transform .25s;position:relative;opacity:0;animation:cardIn .4s ease forwards}
 .card:hover{border-color:var(--bh);background:var(--hover);transform:translateY(-3px)}
@@ -102,6 +104,7 @@ body.rm .card,body.rm .tabs,body.rm .search,body.rm .clock,body.rm .ibtn{backgro
   <div class="sec"><label class="lbl">Background</label><div class="og" id="sBg"></div><div id="sColorWrap" style="margin-top:10px" hidden><input class="inp" id="sColor" type="color" style="height:44px;padding:4px"></div></div>
   <div class="sec"><label class="lbl">Animations</label><div class="sub">Off removes motion, blur and shadows for smoother performance.</div><div class="og" id="sAnim"></div></div>
   <div class="sec"><label class="lbl">Card Size</label><div class="sub">Compact hides descriptions and shrinks cards.</div><div class="og" id="sSize"></div></div>
+  <div class="sec"><label class="lbl">App Source</label><div class="sub">Pick CDN if apps won't load. CDN updates can take up to 12 hours to show.</div><div class="og" id="sSrc"></div></div>
   <div class="sec"><button class="btn" id="devBtn" style="width:100%">📊 Dev Info</button></div>
   <div class="foot"><button class="btn" id="sReset">Reset to Defaults</button><button class="btn pri" id="sSave">Save Changes</button></div>
   <div class="sec" style="margin-top:20px"><label class="lbl" style="color:#f87171">Danger Zone</label><div class="sub">Erases Favorites, Recently Used, Settings and any data apps saved in this browser. Cannot be undone.</div><button class="btn" id="clearBtn" style="width:100%;border-color:#7f1d1d;color:#f87171">🗑️ Clear All Data</button></div>
@@ -126,6 +129,7 @@ body.rm .card,body.rm .tabs,body.rm .search,body.rm .clock,body.rm .ibtn{backgro
     <input class="search" id="searchInput" type="text" placeholder="Search apps and tools..." autocomplete="off" aria-label="Search">
     <nav class="tabs" id="tabs" role="tablist"><div class="ind" id="ind"></div></nav>
   </div>
+  <div class="src-hint"><span id="srcHintText">Not loading?</span><button type="button" id="srcHintBtn">Try CDN</button></div>
 
   <main class="grid" id="grid"></main>
   <iframe class="home-frame" id="homeFrame" title="Home"></iframe>
@@ -140,6 +144,7 @@ body.rm .card,body.rm .tabs,body.rm .search,body.rm .clock,body.rm .ibtn{backgro
 const BASE = "https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/";
 const HUB_URL = BASE + "index.html";   // confirm this is your hub's filename
 const APPS_URL = BASE + "apps.json", HOME_URL = BASE + "home.html", ANALYTICS_URL = BASE + "analytics.html";
+const CDN_APPS_URL = "https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS/apps.json";   // app list when "CDN" is picked
 const REFRESH_GAP_MS = 5 * 60 * 1000;
 const FAV_KEY = "vus_favorites", RECENT_KEY = "vus_recent_apps", SKEY = "vus_settings", CACHE_KEY = "vus_apps_cache";
 const tabLabels = { home: "Home", apps: "Apps", hubs: "Hubs", tools: "Tools", links: "Links" };
@@ -152,6 +157,14 @@ const bust = u => u + (u.includes("?") ? "&" : "?") + "v=" + Date.now();
 const CDN_RE = /^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/(?:refs\/heads\/)?([^\/]+)\/(.+)$/;
 const cdnOf = u => { const m = CDN_RE.exec(u); return m ? "https://cdn.jsdelivr.net/gh/" + m[1] + "/" + m[2] + "@" + m[3] + "/" + m[4] : null; };
 const fetchB = (u, o) => { const alt = cdnOf(u); if (!alt) return fetch(u, o); return fetch(u, o).then(r => r.ok ? r : fetch(alt, o), () => fetch(alt, o)); };
+// App list and app files: raw first by default, jsDelivr first when "CDN" is picked. The other one is always the backup.
+function fetchApp(rawUrl, cdnUrl) {
+  const urls = (cur.appSource === "cdn" ? [cdnUrl, rawUrl] : [rawUrl, cdnUrl]).filter(Boolean);
+  const get = u => fetch(bust(u), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r; });
+  return get(urls[0]).catch(e => urls[1] ? get(urls[1]) : Promise.reject(e));
+}
+const fetchList = () => fetchApp(APPS_URL, CDN_APPS_URL);
+const fromCdn = r => r.url.includes("cdn.jsdelivr.net");
 
 let apps = null, qaEntries = [], currentTab = "home", searchQuery = "";
 let appsLoaded = false, appsReady = false, loadedVersion = "", lastCheck = Date.now();
@@ -173,7 +186,7 @@ const clockTimer = setInterval(updateClock, 15000);
 
 // ---------- Settings ----------
 const DEF = {
-  siteName: "VUS Hub", defaultTab: "home", backgroundMode: "default", backgroundColor: "#0a0e1a", compactView: false,
+  siteName: "VUS Hub", defaultTab: "home", backgroundMode: "default", backgroundColor: "#0a0e1a", compactView: false, appSource: "raw",
   animationsEnabled: !(matchMedia("(prefers-reduced-motion: reduce)").matches ||
     (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2))
 };
@@ -187,6 +200,9 @@ function applySettings(s) {
   const rm = s.animationsEnabled === false;
   document.body.classList.toggle("rm", rm);
   document.body.classList.toggle("compact", s.compactView === true);
+  const cdn = s.appSource === "cdn";
+  $("srcHintText").textContent = cdn ? "Using CDN." : "Not loading?";
+  $("srcHintBtn").textContent = cdn ? "Switch back to Raw" : "Try CDN";
   try { $("homeFrame").contentDocument.body.classList.toggle("rm", rm); } catch (e) {}
 }
 
@@ -224,7 +240,7 @@ function findLatest(name) {
   return null;
 }
 function syncList(key) {
-  if (!appsLoaded) return; // only prune off fresh network data, never cached
+  if (!appsLoaded) return; // only prune off fresh raw data, never cached or CDN (which can lag behind)
   try {
     const fresh = [];
     JSON.parse(localStorage.getItem(key) || "[]").forEach(i => {
@@ -247,8 +263,8 @@ function openApp(requested) {
   const win = window.open("about:blank", "_blank"); // open first to keep the click gesture
   if (!win) { toast("Popup blocked. Allow popups for this site", "err"); return; }
   toast("Loading " + app.name + "...", "load");
-  fetchB(bust(app.url), { cache: "no-store" })
-    .then(r => { if (!r.ok) throw 0; return r.text(); })
+  fetchApp(app.url, cdnOf(app.url))
+    .then(r => r.text())
     .then(t => { win.document.open(); win.document.write(t); win.document.close(); toast(app.name + " opened successfully"); })
     .catch(() => { win.close(); toast("Failed to load " + app.name, "err"); });
 }
@@ -267,14 +283,22 @@ function setAppsData(d) {
   showMessage(d.message);
   appsReady = true;
 }
+let loadSeq = 0; // switching source starts a new load, so a slower older one is ignored
 function loadApps() {
-  return fetchB(bust(APPS_URL), { cache: "no-store" })
-    .then(r => { if (!r.ok) throw 0; return r.json(); })
-    .then(d => { setAppsData(d); appsLoaded = true; try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {} })
+  const seq = ++loadSeq;
+  return fetchList()
+    .then(r => r.json().then(d => {
+      if (seq !== loadSeq) return;
+      setAppsData(d); appsLoaded = !fromCdn(r);
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
+    }))
     .catch(() => {
+      if (seq !== loadSeq) return;
+      appsLoaded = false;
       try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); if (c) { setAppsData(c); toast("Offline: showing your last saved app list", "err"); return; } } catch (e) {}
       toast("Failed to load app list", "err"); setAppsData({}); appsReady = false;
-    });
+    })
+    .then(() => { if (seq === loadSeq) showApps(); });
 }
 
 // ---------- Auto-refresh (same tab, never a reload) ----------
@@ -297,28 +321,35 @@ function reloadHubInPlace() {
 function refreshHub() {
   lastCheck = Date.now();
   if ($("setOv").classList.contains("open")) return;
-  fetchB(bust(APPS_URL), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+  const seq = loadSeq;
+  fetchList().then(r => r.json().then(d => {
+    if (seq !== loadSeq) return;
     if (loadedVersion && d.updated && d.updated !== loadedVersion) { reloadHubInPlace(); return; }
-    setAppsData(d); appsLoaded = true;
+    setAppsData(d); appsLoaded = !fromCdn(r);
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
     syncAll(); render();
-  }).catch(() => {});
+  })).catch(() => {});
 }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && Date.now() - lastCheck > REFRESH_GAP_MS) refreshHub();
 });
 
 // ---------- Tabs ----------
+const countOf = key => apps[key].filter(a => a.name && a.name.trim()).length;
 function buildTabs() {
   Object.keys(apps).forEach(key => {
     const b = document.createElement("button");
     b.className = "tab" + (key === currentTab ? " active" : "");
     b.setAttribute("role", "tab");
-    const n = key === "home" ? "" : '<span class="cnt">' + apps[key].filter(a => a.name && a.name.trim()).length + "</span>";
+    const n = key === "home" ? "" : '<span class="cnt">' + countOf(key) + "</span>";
     b.innerHTML = tabLabels[key] + n;
     b.onclick = () => switchTab(key);
     $("tabs").appendChild(b); tabButtons.push({ key, el: b });
   });
+}
+function updateCounts() {
+  tabButtons.forEach(t => { const c = t.el.querySelector(".cnt"); if (c) c.textContent = countOf(t.key); });
+  updateIndicator();
 }
 function switchTab(key) {
   currentTab = key;
@@ -417,6 +448,7 @@ function buildSettingsUI() {
   group($("sBg"), [["default", "Default"], ["block", "Solid Color"]], () => draft.backgroundMode, v => { draft.backgroundMode = v; $("sColorWrap").hidden = v !== "block"; });
   group($("sAnim"), [[true, "On"], [false, "Off"]], () => draft.animationsEnabled !== false, v => draft.animationsEnabled = v);
   group($("sSize"), [[false, "Normal"], [true, "Compact"]], () => draft.compactView === true, v => draft.compactView = v);
+  group($("sSrc"), [["raw", "Raw"], ["cdn", "CDN"]], () => draft.appSource, v => draft.appSource = v);
 }
 function openSettings() { draft = { ...cur }; buildSettingsUI(); $("setOv").classList.add("open"); $("setX").focus(); }
 function closeSettings() { disarmClear(); $("setOv").classList.remove("open"); $("settingsBtn").focus(); }
@@ -426,7 +458,16 @@ $("sReset").onclick = () => { draft = { ...DEF }; buildSettingsUI(); };
 $("sSave").onclick = () => {
   draft.siteName = $("sName").value.trim() || DEF.siteName;
   try { localStorage.setItem(SKEY, JSON.stringify(draft)); } catch (e) { toast("Failed to save settings", "err"); return; }
+  const switched = draft.appSource !== cur.appSource;
   cur = { ...draft }; applySettings(cur); toast("Settings saved"); closeSettings();
+  if (switched) loadApps();
+};
+
+// "Not loading? Try CDN" under the tabs: switches and remembers right away
+$("srcHintBtn").onclick = () => {
+  cur = { ...cur, appSource: cur.appSource === "cdn" ? "raw" : "cdn" };
+  try { localStorage.setItem(SKEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(SKEY) || "{}"), appSource: cur.appSource })); } catch (e) {}
+  applySettings(cur); toast(cur.appSource === "cdn" ? "Switched to CDN" : "Switched to Raw"); loadApps();
 };
 
 // Dev info
@@ -473,15 +514,19 @@ document.addEventListener("keydown", e => {
 });
 
 // ---------- Start ----------
-$("grid").innerHTML = '<div class="skel"></div>'.repeat(6);
-loadApps().then(() => {
+let shown = false;
+function showApps() {
   syncAll();
+  if (shown) { updateCounts(); render(); return; }
+  shown = true;
   buildTabs();
   requestAnimationFrame(updateIndicator);
   if (resume && resume.q) { searchInput.value = resume.q; searchQuery = resume.q.toLowerCase().trim(); }
   render();
   if (resume) scrollTo(0, resume.y || 0);
-});
+}
+$("grid").innerHTML = '<div class="skel"></div>'.repeat(6);
+loadApps();
 
 // Firebase presence/analytics (Blob module, since raw GitHub serves text/plain)
 fetchB(bust(BASE + "firebase.js"), { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.text(); })

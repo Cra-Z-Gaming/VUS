@@ -443,11 +443,65 @@ body.land .dndl.pair{margin-bottom:-35px;transform:translateY(2px)}   /* sideway
 @keyframes nudge{40%{transform:translateY(-34px)}}
 
 /* ----- Control Center ----- */
-.cc-in{position:absolute;left:18px;right:18px;top:70px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.cc-in{position:absolute;left:18px;right:18px;top:70px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .cc-t{aspect-ratio:1;border-radius:22px;background:rgba(255,255,255,.16);display:grid;place-items:center;text-align:center;font-size:11px;font-weight:600;padding:6px;line-height:1.15}
 .cc-t svg{width:26px;height:26px;margin:0 auto 4px}
-.cc-t.wide{grid-column:span 4;aspect-ratio:auto;height:64px;display:flex;align-items:center;gap:14px;padding:0 18px;font-size:13px}
-.cc-t.wide input{flex:1}
+.cc-sl{aspect-ratio:auto;grid-row:1 / span 2;position:relative;display:block;padding:0;overflow:hidden;touch-action:none;cursor:ns-resize;outline:none;-webkit-user-select:none;user-select:none;min-height:0}
+.cc-sl.br{grid-column:3}.cc-sl.vo{grid-column:4}
+.cc-sl .fl{position:absolute;left:0;right:0;bottom:0;background:#fff;overflow:hidden;transition:height .15s var(--ease)}
+.cc-sl.drag .fl{transition:none}
+.cc-sl .slic{position:absolute;left:0;right:0;bottom:14px;height:26px;display:grid;place-items:center;pointer-events:none}
+.cc-sl .slic svg{width:26px;height:26px;margin:0}
+.cc-sl > .slic{opacity:.8}
+.cc-sl:focus-visible{box-shadow:0 0 0 3px rgba(255,255,255,.75)}
+.cc-t.lpm.on{background:#ffd60a;color:#1b1d26}
+#light{position:absolute;inset:0;z-index:58;display:none;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:104px;background:radial-gradient(circle at 50% 36%,#fffefb 0%,#fff9e6 52%,#ffefc2 100%);color:#4a3d12;opacity:0;transition:opacity .25s;touch-action:none}
+#light.open{display:flex}#light.vis{opacity:1}
+#light button{width:78px;height:78px;border:0;border-radius:50%;padding:0;display:grid;place-items:center;background:rgba(18,20,26,.9);color:#ffd60a;cursor:pointer;box-shadow:0 4px 18px rgba(80,60,0,.28)}
+#light button svg{width:34px;height:34px}
+#light button:active{transform:scale(.94)}
+#light span{margin-top:12px;font-size:13px;font-weight:600;opacity:.75}
+body.land #light{padding-bottom:54px}
+.ccb{width:26px;height:26px;border:0;border-radius:50%;padding:0;display:grid;place-items:center;flex:none;font:600 18px/1 system-ui,sans-serif;color:#fff;cursor:pointer}
+.ccb.rm{background:#ff453a}.ccb.add{background:#30d158}
+.ccb.mv{width:32px;height:30px;border-radius:8px;background:rgba(255,255,255,.14);font-size:16px}
+.ccb:disabled{opacity:.28;cursor:default}
+.ccb:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.tmwrap{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:rgba(6,8,14,.5)}
+.tmcard{width:min(332px,calc(100% - 36px));border-radius:30px;padding:14px 18px 18px;background:rgba(44,46,56,.94);box-shadow:0 14px 44px rgba(0,0,0,.5);color:#fff;text-align:center}
+body.solid .tmcard{background:#2a2d37}
+.tmhd{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}.tmhd b{font-size:17px;padding-left:4px}
+.tmx{width:30px;height:30px;border:0;border-radius:50%;padding:0;background:rgba(255,255,255,.14);color:#fff;font-size:21px;line-height:1;cursor:pointer}
+.tmpick{display:flex;justify-content:center;gap:10px;margin:4px 0 10px}
+.tmcol{display:flex;flex-direction:column;align-items:center;gap:2px;width:74px}
+.tmstep{width:46px;height:30px;border:0;border-radius:10px;padding:0;background:rgba(255,255,255,.1);color:#fff;font-size:12px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}
+.tmstep:active{background:rgba(255,255,255,.24)}
+.tmv{font:300 46px/1.15 ui-rounded,system-ui,sans-serif;font-variant-numeric:tabular-nums;outline:none;border-radius:12px;padding:0 6px;cursor:ns-resize}
+.tmv:focus-visible,.tmstep:focus-visible,.tmx:focus-visible,.tmchip:focus-visible,.tmgo:focus-visible,.tmrb:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tmu{font-size:12px;opacity:.6;margin-top:-2px}
+.tmpre{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-bottom:14px}
+.tmchip{border:0;border-radius:999px;padding:7px 12px;background:rgba(255,255,255,.12);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer}
+.tmgo{width:100%;border:0;border-radius:16px;padding:13px;background:#30d158;color:#04210d;font:700 17px system-ui,sans-serif;cursor:pointer}
+.tmgo:disabled{opacity:.35;cursor:default}
+.tmrun{position:relative;width:176px;height:176px;margin:6px auto 14px}
+.tmrun svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.tmrun circle{fill:none;stroke-width:6}.tmrun .bg{stroke:rgba(255,255,255,.14)}.tmrun .fg{stroke:#ff9f0a;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.tmmid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tmbig{font:300 40px/1.1 ui-rounded,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.tmend{font-size:13px;opacity:.65;margin-top:4px}
+.tmbtns{display:flex;gap:12px}
+.tmrb{flex:1;border:0;border-radius:16px;padding:13px 0;font:700 16px system-ui,sans-serif;cursor:pointer}
+.tmrb.cx{background:rgba(255,255,255,.16);color:#fff}.tmrb.pp{background:rgba(255,159,10,.28);color:#ff9f0a}.tmrb.pp.go{background:rgba(48,209,88,.28);color:#30d158}
+body.land .tmcard{padding:8px 16px 12px}body.land .tmv{font-size:34px}body.land .tmpre{margin-bottom:8px}body.land .tmpick{margin-bottom:6px}body.land .tmgo,body.land .tmrb{padding:9px}
+body.land .tmrun{width:128px;height:128px;margin:0 auto 8px}body.land .tmbig{font-size:28px}
+.tmalert{position:absolute;top:10px;left:12px;right:12px;max-width:430px;margin:0 auto;z-index:85;display:flex;align-items:center;gap:10px;padding:11px 12px 11px 14px;border-radius:26px;background:rgba(40,42,50,.94);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 10px 30px rgba(0,0,0,.4);color:#fff;transform:translateY(-140%);transition:transform .4s var(--ease)}
+.tmalert.in{transform:none}
+body.solid .tmalert{background:#272a33}
+.tmai{width:38px;height:38px;border-radius:10px;background:#ff9f0a;display:grid;place-items:center;flex:none}.tmai svg{width:24px;height:24px;color:#fff}
+.tmat{flex:1;min-width:0}.tmat b{display:block;font-size:15px}.tmat span{font-size:13px;opacity:.8}
+.tmalert button{border:0;border-radius:999px;padding:8px 14px;font:600 14px system-ui,sans-serif;cursor:pointer;flex:none}
+.tmalert .ag{background:rgba(255,255,255,.16);color:#fff}.tmalert .st{background:#ff9f0a;color:#1b1d26}
+.tmalert button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .cc-hint{position:absolute;left:0;right:0;bottom:50px;text-align:center;font-size:12.5px;opacity:.55}
 
 /* ----- Readable on any wallpaper (see paintInk): light background = dark lettering, mixed = white on a dark backing ----- */
@@ -484,7 +538,7 @@ body.locked.m-home #home{transform:scale(.95)}   /* the Home Screen sinks back b
 #cc.vis .cc-in{opacity:1;transform:none}
 #cc .cc-hint{transition:opacity .3s .15s}#cc:not(.vis) .cc-hint{opacity:0}
 .cc-t{transition:transform .14s var(--ease),background .2s}
-.cc-t:active{transform:scale(.93)}.cc-t.wide:active{transform:none}
+.cc-t:active{transform:scale(.93)}.cc-sl:active{transform:none}
 #cc.pop.vis .cc-t{animation:ccpop .5s cubic-bezier(.34,1.5,.64,1) backwards;animation-delay:calc(var(--i,0) * 45ms + 60ms)}
 @keyframes ccpop{from{transform:scale(.6);opacity:0}}
 body.still .spin{animation:sp .8s linear infinite!important}   /* a loading spinner that stands still looks frozen */
@@ -529,7 +583,7 @@ body.land #lib{flex-basis:calc(100% - 100px);margin:0 50px}
 body.land .lgroups{grid-template-columns:repeat(4,1fr)}body.land .lopen{grid-template-columns:repeat(8,1fr)}
 body.land #lockin{padding-top:34px}body.land #lockin .lt{font-size:72px}body.land #lnl{margin-bottom:46px;max-width:420px;max-height:calc(100% - 150px)}
 body.land .lnote.nc{padding:8px 12px}body.land .nclr{padding:6px 11px}
-body.land .cc-in{left:auto;right:50px;top:44px;width:300px;gap:10px}body.land .cc-hint{bottom:16px}
+body.land .cc-in{left:auto;right:50px;top:44px;width:300px;gap:10px}body.land .cc-hint{bottom:16px}body.land .cc-t:not(.cc-sl){font-size:10px;padding:3px}
 body.land .napp{padding-top:36px}
 body.land .ckeys{width:200px;margin:0 auto;gap:6px}body.land .ckeys button{font-size:20px}body.land .ckeys .zero{padding-left:16px}body.land .cdisp{font-size:36px!important}
 body.land .ckeys{width:min(200px,calc((var(--sh) - 116px) * .78))}   /* short screens: smaller keys, so the number stays visible */
@@ -905,6 +959,7 @@ body.coding #lockin,body.coding .lhint{visibility:hidden}
         <div id="locktoday"></div>
       </div>
     </div>
+    <div id="light" role="region" aria-label="Flashlight"><button type="button" aria-label="Turn off the flashlight"></button><span>Flashlight</span></div>
     <div id="status"><span class="clk"></span><span class="rt" id="statusR" title="Control Center"></span></div>
     <div id="island"></div>
     <div id="cc"></div>
@@ -926,7 +981,7 @@ if (window !== window.parent && window.name === APP_FRAME && !window.vusApp && l
 }
 
 // ===================== Settings you may want to change =====================
-const VERSION = '3.2 (20.12.2026)';
+const VERSION = '3.5 (21.12.2026)';
 // Where the App Store gets its apps. jsDelivr first (what the user asked for), GitHub as backup.
 const SRC = {
   cdn: 'https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/apps.json',
@@ -968,7 +1023,9 @@ if (qs.has('reset') && confirm('Erase everything on VUS Phone, including photos 
 
 // Saved phone state
 const S = Object.assign({ installed: [], apps: {}, wall: 'aurora', lockOnStart: true, frame: true, bright: 100, ver: {}, upd: {}, lastCheck: 0, dragScroll: true, pos: {}, hidden: [], src: 'cdn',
-  island: true, homeBar: true, batPct: false, lowPower: false, bold: false, solid: false, still: false, h24: null, lockNote: true, badge: true, trust: {}, hinted: {}, nf: [], nfApp: {}, abadge: {}, nfBanner: true, nfLock: true, nfText: true, nfGroup: true, dnd: { on: false, sched: false, from: '22:00', to: '07:00', allow: [], skip: '' } }, LS.get(K.state, {}));
+  island: true, homeBar: true, batPct: false, lowPower: false, bold: false, solid: false, still: false, h24: null, lockNote: true, badge: true, trust: {}, hinted: {}, nf: [], nfApp: {}, abadge: {}, nfBanner: true, nfLock: true, nfText: true, nfGroup: true, vol: 100, cc: null, timer: null, tmLast: 300, dnd: { on: false, sched: false, from: '22:00', to: '07:00', allow: [], skip: '' } }, LS.get(K.state, {}));
+if (typeof S.vol !== 'number' || !(S.vol >= 0 && S.vol <= 100)) S.vol = 100;   // the Control Center volume
+if (S.cc != null && !Array.isArray(S.cc)) S.cc = null;   // the Control Center tiles you chose (null = the standard ones)
 if (!S.trust || typeof S.trust !== 'object') S.trust = {};     // app key -> true: the user gave it full access (see "The wall")
 if (!S.hinted || typeof S.hinted !== 'object') S.hinted = {};  // app key -> its "walled off" banner was closed
 if (!Array.isArray(S.installed)) S.installed = [];
@@ -987,6 +1044,12 @@ const SVG = {
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.6"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
   moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>',
+  vol0: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.6l4.4 3.7V5.8L7.6 9.5z" fill="#fff"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+  vol1: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.6l4.4 3.7V5.8L7.6 9.5z" fill="#fff"/><path d="M15.8 9.2a4.2 4.2 0 0 1 0 5.6"/></svg>',
+  vol2: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.6l4.4 3.7V5.8L7.6 9.5z" fill="#fff"/><path d="M15.8 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.4 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>',
+  torch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v3.2l-2.4 3V19a2 2 0 0 1-2 2h-1.2a2 2 0 0 1-2-2V9.2L7 6.2z"/><path d="M12 12.4v2.8"/></svg>',
+  timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5M12 3v3"/></svg>',
+  pwr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="16" height="9" rx="2.5"/><path d="M21 11v3M6.5 12.5h6"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
   image: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4.5 3.5"/></svg>',
@@ -1333,6 +1396,7 @@ function sepIcon(ic) {
   else if (L > .65 && !ic.querySelector('svg')) ic.dataset.sep = 'black';
   else ic.dataset.sep = t === 'light' ? 'ring-dark' : 'ring-light';
 }
+const LIGHT = { on: false, wl: null };   // the Flashlight: a bright screen (a browser cannot switch on the real torch)
 function paintInk() {
   inkQueued = false; if (!SAMPLE.lum) return;
   const set = (e, on = true) => {
@@ -1342,12 +1406,16 @@ function paintInk() {
   };
   const onWall = locked || mode !== 'app';   // inside an app the status bar and home bar sit on black
   ['#status .clk', '#statusR', '#homebar i'].forEach(s => set($(s), onWall));
+  if (LIGHT.on) ['#status .clk', '#statusR', '#homebar i'].forEach(s => { const e = $(s); if (e) e.dataset.tone = 'light'; });   // dark ink on the bright screen
   $$('.widget,#dock,#dots,#done,.hint,.hicon .lb,#lockin .ld,#lockin .lt,.lnote,.lhint').forEach(e => set(e));
   $$('.hicon .ic').forEach(sepIcon);
   document.body.classList.toggle('wall-bright', toneOf(behind({ x: 0, y: swM().top - 40, w: W, h: 32 })) !== 'dark');
 }
 function repaint() { if (!inkQueued) { inkQueued = true; requestAnimationFrame(paintInk); } }
 
+const volOf = () => clamp(S.vol, 0, 100) / 100;
+function applyVol() { $$('video').forEach(m => { m.volume = volOf(); }); }
+document.addEventListener('play', e => { if (e.target && e.target.tagName === 'VIDEO') e.target.volume = volOf(); }, true);
 function applyBright() { $('#dim').style.opacity = String((100 - clamp(S.bright, 20, 100)) / 100 * .85); }
 function applyLook() {   // Settings > Display & Brightness / Accessibility
   const b = document.body.classList;
@@ -1370,9 +1438,18 @@ function batterySvg() {
     : `<rect x=".5" y=".5" width="23" height="12" rx="3.6" fill="none" stroke="#fff" stroke-opacity=".45"/><rect class="bf ${kind}" x="2" y="2" width="${Math.round(lv * 20)}" height="9" rx="2.2" fill="#fff"/>`;
   return `<svg width="27" height="13" viewBox="0 0 27 13">${body}${nub}</svg>`;
 }
+// The phone only runs on Wi-Fi, so the status bar shows the Wi-Fi symbol. A browser can rarely tell more (only Chrome and Edge on Android say
+// "cellular", and then the bars show instead), but it knows when it is offline: then no symbol shows.
+const NET = { kind: navigator.onLine === false ? 'none' : navigator.connection && navigator.connection.type === 'cellular' ? 'cell' : 'wifi' };
+function netCheck() {
+  const c = navigator.connection, k = navigator.onLine === false ? 'none' : c && c.type === 'cellular' ? 'cell' : 'wifi';
+  if (k !== NET.kind) { NET.kind = k; drawStatus(); }
+}
+addEventListener('online', netCheck); addEventListener('offline', netCheck);
+try { navigator.connection && navigator.connection.addEventListener('change', netCheck); } catch (e) {}
 function drawStatus() {
-  $('#statusR').innerHTML = (dndAct() ? '<svg class="dndm" width="11" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>' : '') + '<svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>' +
-    '<svg width="16" height="12" viewBox="0 0 16 12" fill="#fff"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.3-1.4A10.6 10.6 0 0 0 8 .3 10.6 10.6 0 0 0 .7 3.2L2 4.6a8.6 8.6 0 0 1 6-2.4zm0 3.7c1.3 0 2.5.5 3.4 1.3l1.3-1.4A6.7 6.7 0 0 0 8 4a6.7 6.7 0 0 0-4.7 1.8l1.3 1.4C5.5 6.4 6.7 5.9 8 5.9zm0 3.7c.5 0 .9.2 1.2.5L8 11.6 6.8 10.1c.3-.3.7-.5 1.2-.5z"/></svg>' +
+  $('#statusR').innerHTML = (dndAct() ? '<svg class="dndm" width="11" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>' : '') + (NET.kind === 'cell' ? '<svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>' : '') +
+    (NET.kind === 'wifi' ? '<svg width="16" height="12" viewBox="0 0 16 12" fill="#fff"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.3-1.4A10.6 10.6 0 0 0 8 .3 10.6 10.6 0 0 0 .7 3.2L2 4.6a8.6 8.6 0 0 1 6-2.4zm0 3.7c1.3 0 2.5.5 3.4 1.3l1.3-1.4A6.7 6.7 0 0 0 8 4a6.7 6.7 0 0 0-4.7 1.8l1.3 1.4C5.5 6.4 6.7 5.9 8 5.9zm0 3.7c.5 0 .9.2 1.2.5L8 11.6 6.8 10.1c.3-.3.7-.5 1.2-.5z"/></svg>' : '') +
     batterySvg();
 }
 try { navigator.getBattery && navigator.getBattery().then(b => {
@@ -1460,7 +1537,7 @@ const NF_MAX = 60, NF_APP = 12, nfRate = {};
 let pendingOpen = null;   // a notification was tapped on the Lock Screen: this app opens after unlocking
 const nfCan = k => { const a = appOf(k); return !!a && (BUILTIN[k] ? ['b:store', 'b:settings', 'b:phone', 'b:messages'].includes(k) : kindOf(a) === 'repo'); };
 const nfAllowed = k => nfCan(k) && (BUILTIN[k] ? S.nfApp[k] !== false : S.nfApp[k] === true);
-const permOf = k => S.nfApp && S.nfApp[k] === true ? 'granted' : S.nfApp && S.nfApp[k] === false ? 'denied' : 'default';
+const permOf = k => S.nfApp && S.nfApp[k] === true ? 'granted' : S.nfApp && S.nfApp[k] === false ? 'denied' : BUILTIN[k] && nfCan(k) ? 'granted' : 'default';   // Phone and Messages are on until turned off, so they never get the question
 function nfClean() {   // saved data is checked every time: a note of an app that is gone goes, texts are cut, numbers are numbers
   if (!S.nfApp || typeof S.nfApp !== 'object' || Array.isArray(S.nfApp)) S.nfApp = {};
   if (!S.abadge || typeof S.abadge !== 'object' || Array.isArray(S.abadge)) S.abadge = {};
@@ -1776,7 +1853,7 @@ function unlock() {
 }
 // resume = true when a pull-down swipe already has the Lock Screen part of the way down
 function lockPhone(resume) {
-  closeCC(); closeFolder(true); closeSpot(true); nfOpenG.clear(); if (edit) setEdit(false);
+  lightSet(false); closeCC(); closeFolder(true); closeSpot(true); nfOpenG.clear(); if (edit) setEdit(false);
   closeLockPad(); lockToday(false, true); $$('.ask,.wsheet', scr).forEach(x => x.remove());   // a "Delete App" question would sit above the Lock Screen
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   const mid = resume === true, shown = locked && !lockEl.classList.contains('gone');
@@ -2493,7 +2570,7 @@ spX.type = 'button'; spX.setAttribute('aria-label', 'Clear text'); spCancel.type
 spBox.append(spIn, spX); spBar.append(spBox, spCancel); spotEl.append(spBar, spBody); homeEl.append(spotEl);
 let spotOn = false, spRows = [], spSel = -1, spT = 0;
 // Settings pages that can be found: [title as written on the page, path of pages, more words]
-const SP_PAGE = { battery: 'Battery', general: 'General', about: 'About', storage: 'Storage', photos: 'Photos', access: 'Accessibility', display: 'Display & Brightness', wall: 'Wallpaper', notif: 'Notifications', dnd: 'Do Not Disturb', lock: 'Lock Screen', privacy: 'Privacy & Security', store: 'App Store' };
+const SP_PAGE = { battery: 'Battery', general: 'General', about: 'About', storage: 'Storage', photos: 'Photos', access: 'Accessibility', display: 'Display & Brightness', wall: 'Wallpaper', notif: 'Notifications', dnd: 'Do Not Disturb', cc: 'Control Center', lock: 'Lock Screen', privacy: 'Privacy & Security', store: 'App Store' };
 const SP_SET = [
   ['Battery', ['battery'], 'power charge'], ['Low Power Mode', ['battery'], 'power saving'], ['Battery Percentage', ['battery'], 'status bar'],
   ['General', ['general'], ''], ['About', ['general', 'about'], 'version tips app list'], ['Storage', ['general', 'storage'], 'usage space'], ['Remove all apps from Home Screen', ['general', 'storage'], 'close'],
@@ -2501,6 +2578,7 @@ const SP_SET = [
   ['Accessibility', ['access'], ''], ['Bold Text', ['access'], 'font'], ['Reduce Transparency', ['access'], 'solid glass'], ['Reduce Motion', ['access'], 'animations still'], ['Mouse drag scrolls', ['access'], 'pointer'],
   ['Display & Brightness', ['display'], 'screen'], ['Brightness', ['display'], 'dim'], ['Camera cutout', ['display'], 'island notch pill'], ['Home bar', ['display'], ''], ['Phone frame on computers', ['display'], 'window'],
   ['Wallpaper', ['wall'], 'background picture'], ['Do Not Disturb', ['dnd'], 'focus quiet silent schedule night moon'], ['Notifications', ['notif'], 'alerts'], ['Group by App', ['notif'], 'stack grouping'], ['Banners', ['notif'], ''], ['App badges', ['notif'], 'red numbers'],
+  ['Control Center', ['cc'], 'tiles shortcuts add remove order swipe'], ['Flashlight', ['cc'], 'torch light'],
   ['Lock Screen', ['lock'], ''], ['Passcode', ['lock'], 'pin code'], ['Privacy & Security', ['privacy'], 'apps access'], ['App Store', ['store'], 'updates refresh source list'], ['Photos', ['photos'], 'album']
 ];
 const spTitle = (p, t) => { const n = p.map(k => SP_PAGE[k] || k), own = n[n.length - 1] === t; return 'Settings' + (own ? n.slice(0, -1) : n).map(x => ' \u203a ' + x).join(''); };
@@ -3085,9 +3163,10 @@ async function bundledApp(r) {
   ifr.addEventListener('load', () => dragScroll(ifr.contentWindow));
   const L = loadingPanel(r), done = () => L.classList.add('done'), path = BUNDLED[r.key];
   // the copy next to index.html first, then GitHub (for a phone opened as a file)
+  // (the marker is written in two pieces so this page never matches itself when a server answers every address with index.html)
   let html = null;
   for (const u of [path, BUNDLED_REPO + path]) {
-    try { const t = await getText(u); if (t.includes('SUPABASE_URL')) { html = t; break; } } catch (e) {}
+    try { const t = await getText(u); if (t.includes('SUPABASE' + '_URL')) { html = t; break; } } catch (e) {}
   }
   if (running.get(r.key) !== r || r.ifr !== ifr) return;
   if (html != null) { showHtml(r, html, done, html); return; }
@@ -3244,6 +3323,7 @@ function prepHtml(html, base, extra = '') {
   const hb = $('#homebar'); let g = null;
   hb.addEventListener('pointerdown', e => {
     if (locked || e.button > 0 || !e.isPrimary) return;
+    if (LIGHT.on) lightSet(false);
     if (edit) { setEdit(false); return; }
     closeCC();
     const p = pt(e); g = { sx: p.x, sy: p.y, from: mode, tr: tracker() }; g.tr.add(p);
@@ -3341,20 +3421,237 @@ function layoutSw(anim) {
 
 // ===================== Control Center (swipe down from the top right, or click the battery) =====================
 const ccEl = $('#cc');
+// the thick vertical sliders (brightness, volume), like the iPhone's: drag up or down, a tap sets it where you tap, arrow keys and the mouse wheel work too
+function ccSlider(label, cls, min, get, set, icon) {
+  const b = el('div', 'cc-t cc-sl ' + cls), fl = el('div', 'fl'), i1 = el('div', 'slic'), i2 = el('div', 'slic');
+  b.tabIndex = 0; b.setAttribute('role', 'slider'); b.setAttribute('aria-label', label); b.setAttribute('aria-orientation', 'vertical');
+  b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100'); fl.append(i2); b.append(i1, fl);
+  const frac = () => clamp((get() - min) / (100 - min), 0, 1);
+  const show = () => {
+    const f = frac(), ic = icon(get());
+    fl.style.height = f * 100 + '%'; i1.innerHTML = ic; i2.innerHTML = ic.replace(/#fff/g, '#1b1d26');
+    b.setAttribute('aria-valuenow', String(Math.round(f * 100))); b.dataset.v = String(get());
+  };
+  const put = f => { set(Math.round(min + clamp(f, 0, 1) * (100 - min))); show(); };
+  let d = null;
+  b.addEventListener('pointerdown', e => {
+    e.stopPropagation(); if (e.button > 0 || !e.isPrimary) return;
+    d = { y: e.clientY, f: frac(), moved: false, id: e.pointerId }; try { b.setPointerCapture(e.pointerId); } catch (x) {} b.classList.add('drag');
+  });
+  b.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    const dy = e.clientY - d.y; if (!d.moved && Math.abs(dy) < 5) return; d.moved = true;
+    put(d.f - dy / (b.getBoundingClientRect().height || 1));
+  });
+  const end = e => {
+    if (!d || e.pointerId !== d.id) return; const was = d; d = null; b.classList.remove('drag');
+    if (e.type === 'pointerup' && !was.moved) { const r = b.getBoundingClientRect(); put(1 - (e.clientY - r.top) / (r.height || 1)); }
+    save();
+  };
+  b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+  b.addEventListener('click', e => e.stopPropagation());
+  b.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); put(frac() - Math.sign(e.deltaY) * .05); save(); }, { passive: false });
+  b.addEventListener('keydown', e => {
+    const k = e.key, s = k === 'ArrowUp' || k === 'ArrowRight' ? .05 : k === 'ArrowDown' || k === 'ArrowLeft' ? -.05 : k === 'PageUp' ? .2 : k === 'PageDown' ? -.2 : 0;
+    if (!s && k !== 'Home' && k !== 'End') return; e.preventDefault(); e.stopPropagation();
+    put(k === 'Home' ? 0 : k === 'End' ? 1 : frac() + s); save();
+  });
+  show(); return b;
+}
+// The tiles. Settings > Control Center chooses which ones show and in which order (S.cc, null = the standard ones); the sliders are always there.
+const CCT = {
+  lock:     { name: 'Lock', svg: SVG.lock, bg: '#30b0c7', run() { closeCC(); lockPhone(); } },
+  refresh:  { name: 'Refresh apps', svg: SVG.refresh.replace('currentColor', '#fff'), bg: '#0a64e6', run() { closeCC(); loadStore(true); toast(BUILTIN['b:store'], 'App Store', 'Checking for new apps\u2026'); } },
+  wall:     { name: 'Wallpaper', svg: SVG.image, bg: '#32ade6', run() { const ks = Object.keys(WALLS); S.wall = ks[(ks.indexOf(S.wall) + 1) % ks.length]; save(); applyWall(); } },
+  settings: { name: 'Settings', svg: SVG.gear, bg: '#8e8e93', run() { closeCC(); openApp('b:settings'); } },
+  dnd:      { name: 'Do Not Disturb', svg: SVG.moon, bg: '#5e5ce6', cls: 'dnd', on: () => dndAct(), run() { dndSet(!dndAct()); } },
+  light:    { name: 'Flashlight', svg: SVG.torch, bg: '#ff9f0a', cls: 'torch', on: () => LIGHT.on, run() { lightSet(!LIGHT.on); } },
+  timer:    { name: 'Timer', svg: SVG.timer, bg: '#ff9f0a', cls: 'timer', on: () => !!S.timer, label: () => S.timer ? tmFmt(tmLeft()) : 'Timer', run() { tmSheet(true); } },
+  lpm:      { name: 'Low Power Mode', svg: SVG.pwr, bg: '#e5a600', cls: 'lpm', on: () => lowPower(),
+    run() { const was = lowPower(); S.lowPower = !was; save(); drawStatus(); if (lowPower() === was) toast(BUILTIN['b:settings'], 'Low Power Mode', 'This device reports Low Power Mode, so the phone follows it'); } },
+  calc:     { name: 'Calculator', svg: SVG.calc, bg: '#4a4a50', run() { closeCC(); openApp('b:calc'); } },
+  camera:   { name: 'Camera', svg: BUILTIN['b:camera'].svg, bg: '#6b6e78', run() { closeCC(); openApp('b:camera'); } },
+  notes:    { name: 'Notes', svg: SVG.notes, bg: '#f5b301', run() { closeCC(); openApp('b:notes'); } },
+  photos:   { name: 'Photos', svg: BUILTIN['b:photos'].svg, bg: '#fff', run() { closeCC(); openApp('b:photos'); } }
+};
+const CC_DEFAULT = ['lock', 'refresh', 'wall', 'settings', 'dnd', 'light', 'timer', 'calc', 'camera', 'lpm', 'notes'];
+const ccList = () => (Array.isArray(S.cc) ? S.cc : CC_DEFAULT).filter((k, i, a) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(CCT, k) && a.indexOf(k) === i);
+function ccSync() {   // the lit tiles follow their switches
+  $$('.cc-t[data-id]', ccEl).forEach(b => { const c = CCT[b.dataset.id]; if (!c) return; if (c.on) { const a = !!c.on(); b.classList.toggle('on', a); b.setAttribute('aria-pressed', String(a)); }
+    if (c.label) { const l = b.firstChild.lastChild, t = c.label(); if (l.textContent !== t) l.textContent = t; } });
+}
+// the Flashlight: the whole screen turns bright (below the status bar, so the clock and battery stay; the brightness slider still dims it)
+const lightEl = $('#light'); $('button', lightEl).innerHTML = SVG.torch; $('button', lightEl).onclick = () => lightSet(false);
+function lightSet(on) {
+  on = !!on; if (on === LIGHT.on) return;
+  LIGHT.on = on; document.body.classList.toggle('torch', on);
+  if (on) { lightEl.classList.add('open'); void lightEl.offsetWidth; lightEl.classList.add('vis'); closeCC(); }
+  else { lightEl.classList.remove('vis'); setTimeout(() => { if (!LIGHT.on) lightEl.classList.remove('open'); }, 280); }
+  try {   // keep the screen awake while it is the light
+    if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { if (LIGHT.on) LIGHT.wl = w; else w.release(); }).catch(() => {});
+    else if (!on && LIGHT.wl) { LIGHT.wl.release(); LIGHT.wl = null; }
+  } catch (e) {}
+  ccSync(); repaint();
+}
+// ===================== Timer (3.4) =====================
+// S.timer = null, or { total: seconds, end: ms } while it counts, or { total, left: seconds } while it is paused; S.tmLast = the length the sheet starts with.
+// It lives in Control Center: the Timer tile (it shows the time left) opens a sheet. When it ends, an alert drops from the top (also over the Lock Screen and
+// apps) with a beep made by the browser's audio at the volume slider's level, until you press Stop. Not Do Not Disturb: a timer is always allowed to ring.
+// A page cannot run while the browser is closed: a timer that ended meanwhile shows "Finished at ..." when the phone opens again.
+const TM = { t: 0, ctx: null, ring: 0, ringEnd: 0, alert: null, sheet: null, pick: { h: 0, m: 5, s: 0 } };
+const TM_MAX = 86399;
+const tmNum = v => typeof v === 'number' && isFinite(v);
+function tmFix() {
+  const t = S.timer;
+  if (!t || typeof t !== 'object' || !tmNum(t.total) || t.total < 1 || t.total > TM_MAX || !(tmNum(t.end) || (tmNum(t.left) && t.left > 0 && t.left <= TM_MAX))) S.timer = null;
+  else { t.total = Math.round(t.total); if (tmNum(t.end)) delete t.left; else t.left = Math.ceil(t.left); }
+  if (!tmNum(S.tmLast) || S.tmLast < 1 || S.tmLast > TM_MAX) S.tmLast = 300; else S.tmLast = Math.round(S.tmLast);
+}
+const tmLeft = () => { const t = S.timer; return !t ? 0 : t.end != null ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : t.left; };
+const tmFmt = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = v => String(v).padStart(2, '0'); return h ? h + ':' + p(m) + ':' + p(x) : m + ':' + p(x); };
+function tmAudio() {
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; if (!TM.ctx) TM.ctx = new AC(); if (TM.ctx.state === 'suspended') TM.ctx.resume(); return TM.ctx; } catch (e) { return null; }
+}
+function tmBeep() {   // one round: three short beeps, as loud as the volume slider says (nothing at 0)
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  const c = tmAudio(), v = clamp(+S.vol / 100 || 0, 0, 1); if (!c || v <= 0) return;
+  try {
+    const t0 = c.currentTime + .02;
+    for (let i = 0; i < 3; i++) {
+      const o = c.createOscillator(), g = c.createGain(), at = t0 + i * .22; o.type = 'sine'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.45 * v, at + .01); g.gain.exponentialRampToValueAtTime(.001, at + .18);
+      o.connect(g); g.connect(c.destination); o.start(at); o.stop(at + .2);
+    }
+  } catch (e) {}
+}
+function tmSchedule() {
+  clearTimeout(TM.t); const t = S.timer;
+  if (t && t.end != null) TM.t = setTimeout(tmCheck, clamp(t.end - Date.now(), 0, 2000000000));
+}
+function tmCheck() { const t = S.timer; if (t && t.end != null && t.end - Date.now() <= 0) tmDone(false); else tmSchedule(); }
+function tmStart(sec) {
+  sec = clamp(Math.round(+sec) || 0, 1, TM_MAX); S.tmLast = sec; S.timer = { total: sec, end: Date.now() + sec * 1000 };
+  save(); tmAudio(); tmSchedule(); tmDraw();
+}
+function tmPause() { const t = S.timer; if (!t || t.end == null) return; t.left = Math.max(1, tmLeft()); delete t.end; save(); tmSchedule(); tmDraw(); }
+function tmResume() { const t = S.timer; if (!t || t.end != null) return; t.end = Date.now() + t.left * 1000; delete t.left; save(); tmAudio(); tmSchedule(); tmDraw(); }
+function tmCancel() { S.timer = null; save(); tmSchedule(); tmDraw(); }
+function tmDone(late) {
+  const t = S.timer; if (!t) return;
+  S.timer = null; save(); clearTimeout(TM.t); tmDraw(); tmAlert(t.total, late ? t.end : 0);
+}
+function tmAlert(total, lateAt) {
+  tmStop();
+  const a = el('div', 'tmalert'); a.setAttribute('role', 'alertdialog'); a.setAttribute('aria-label', 'Timer finished');
+  const i = el('div', 'tmai'); i.innerHTML = SVG.timer;
+  const d = el('div', 'tmat'); d.append(el('b', '', 'Timer'), el('span', '', lateAt ? 'Finished at ' + phTime(lateAt) : 'Time\u2019s up'));
+  const again = el('button', 'ag', 'Repeat'), stop = el('button', 'st', 'Stop'); again.type = stop.type = 'button';
+  stop.onclick = () => tmStop(); again.onclick = () => { tmStop(); tmStart(total); };
+  a.append(i, d, again, stop); scr.append(a); TM.alert = a; void a.offsetWidth; a.classList.add('in');
+  if (!lateAt) { tmBeep(); TM.ring = setInterval(tmBeep, 1500); TM.ringEnd = setTimeout(() => { clearInterval(TM.ring); TM.ring = 0; }, 60000); }
+}
+function tmStop() {   // the alert and its beeps go
+  clearInterval(TM.ring); TM.ring = 0; clearTimeout(TM.ringEnd);
+  if (TM.alert) { const a = TM.alert; TM.alert = null; a.classList.remove('in'); setTimeout(() => a.remove(), 420); }
+}
+function tmDraw() {   // after every change of the timer: the tile and the sheet
+  if (ccEl.classList.contains('open')) ccSync();
+  if (TM.sheet) tmBuildSheet();
+}
+function tmTick() {   // four times a second while it counts: the numbers
+  const t = S.timer; if (!t) return;
+  if (t.end != null) { if (t.end - Date.now() <= 0) { tmDone(false); return; } if (ccEl.classList.contains('open')) ccSync(); }
+  if (TM.sheet) { const big = $('.tmbig', TM.sheet), fg = $('.tmrun .fg', TM.sheet); if (big) big.textContent = tmFmt(tmLeft()); if (fg) fg.style.strokeDashoffset = (2 * Math.PI * 54) * (1 - tmLeft() / t.total); }
+}
+function tmSheet(open) {
+  if (!open) { if (TM.sheet) { TM.sheet.remove(); TM.sheet = null; } return; }
+  if (TM.sheet) return;
+  const sec = S.tmLast; TM.pick = { h: Math.floor(sec / 3600), m: Math.floor(sec % 3600 / 60), s: sec % 60 };
+  const wrap = el('div', 'tmwrap'); wrap.addEventListener('click', e => { e.stopPropagation(); tmSheet(false); });
+  TM.sheet = wrap; ccEl.append(wrap); tmBuildSheet(true);
+}
+function tmBuildSheet(focus) {
+  const wrap = TM.sheet; if (!wrap) return;
+  focus = focus || wrap.contains(document.activeElement); wrap.textContent = '';
+  const card = el('div', 'tmcard'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', 'Timer');
+  card.addEventListener('click', e => e.stopPropagation());
+  card.addEventListener('keydown', e => {   // the phone's own keys (arrows, /) stay out of the sheet; Esc closes it; Tab goes around inside it
+    if (e.key === 'Escape') return;
+    e.stopPropagation();
+    if (e.key === 'Tab') {
+      const f = $$('button:not(:disabled), [tabindex="0"]', card), a = f[0], z = f[f.length - 1];
+      if (!f.length) e.preventDefault();
+      else if (e.shiftKey && (document.activeElement === a || !card.contains(document.activeElement))) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && (document.activeElement === z || !card.contains(document.activeElement))) { e.preventDefault(); a.focus(); }
+    }
+  });
+  const hd = el('div', 'tmhd'), x = el('button', 'tmx', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = () => tmSheet(false);
+  hd.append(el('b', '', 'Timer'), x); card.append(hd);
+  const t = S.timer, p2 = v => String(v).padStart(2, '0'); let main;
+  if (!t) {
+    const pk = el('div', 'tmpick'), go = main = el('button', 'tmgo', 'Start'), vals = {}; go.type = 'button';
+    const total = () => TM.pick.h * 3600 + TM.pick.m * 60 + TM.pick.s;
+    const show = () => { for (const u in vals) { vals[u].textContent = p2(TM.pick[u]); vals[u].setAttribute('aria-valuenow', TM.pick[u]); } go.disabled = total() < 1; };
+    for (const [u, lab, max] of [['h', 'hours', 23], ['m', 'min', 59], ['s', 'sec', 59]]) {
+      const col = el('div', 'tmcol'), v = vals[u] = el('div', 'tmv');
+      v.tabIndex = 0; v.setAttribute('role', 'spinbutton'); v.setAttribute('aria-label', lab); v.setAttribute('aria-valuemin', '0'); v.setAttribute('aria-valuemax', String(max));
+      const set = d => { TM.pick[u] = (TM.pick[u] + d + max + 1) % (max + 1); show(); };
+      const step = (d, txt, name) => {
+        const b = el('button', 'tmstep', txt); b.type = 'button'; b.setAttribute('aria-label', name + ' ' + lab); let h1 = 0, h2 = 0;
+        const end = () => { clearTimeout(h1); clearInterval(h2); h1 = h2 = 0; };
+        b.addEventListener('pointerdown', e => { if (e.button > 0) return; end(); set(d); h1 = setTimeout(() => { h2 = setInterval(() => set(d), 80); }, 450); });   // held down: it runs on
+        ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(n => b.addEventListener(n, end));
+        b.addEventListener('click', e => { if (e.detail === 0) set(d); });   // the keyboard (Enter, Space); a mouse or a finger was counted on pointerdown
+        return b;
+      };
+      v.addEventListener('keydown', e => {
+        const k = e.key; let d = 0;
+        if (k === 'ArrowUp') d = 1; else if (k === 'ArrowDown') d = -1; else if (k === 'PageUp') d = 5; else if (k === 'PageDown') d = -5;
+        else if (k === 'Home' || k === 'End') { TM.pick[u] = k === 'Home' ? 0 : max; show(); e.preventDefault(); return; }
+        else if (k === 'Enter') { if (!go.disabled) go.click(); e.preventDefault(); return; } else return;
+        e.preventDefault(); set(d);
+      });
+      v.addEventListener('wheel', e => { e.preventDefault(); set(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+      col.append(step(1, '\u25b2', 'More'), v, step(-1, '\u25bc', 'Less'), el('div', 'tmu', lab)); pk.append(col);
+    }
+    const pre = el('div', 'tmpre');
+    for (const [txt, sec] of [['1 min', 60], ['5 min', 300], ['10 min', 600], ['15 min', 900], ['30 min', 1800], ['1 hour', 3600]]) {
+      const c = el('button', 'tmchip', txt); c.type = 'button'; c.setAttribute('aria-label', 'Set ' + (sec < 3600 ? sec / 60 + ' minutes' : '1 hour'));
+      c.onclick = () => { TM.pick = { h: Math.floor(sec / 3600), m: Math.floor(sec % 3600 / 60), s: sec % 60 }; show(); }; pre.append(c);
+    }
+    go.onclick = () => { if (total() >= 1) tmStart(total()); };
+    show(); card.append(pk, pre, go);
+  } else {
+    const left = tmLeft(), run = el('div', 'tmrun'), L = 2 * Math.PI * 54;
+    run.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54"/></svg>';
+    const fg = $('.fg', run); fg.style.strokeDasharray = L; fg.style.strokeDashoffset = L * (1 - left / t.total);
+    const mid = el('div', 'tmmid'), big = el('div', 'tmbig', tmFmt(left)); big.setAttribute('role', 'timer');
+    mid.append(big, el('div', 'tmend', t.end != null ? 'Ends ' + phTime(t.end) : 'Paused')); run.append(mid);
+    const bt = el('div', 'tmbtns'), cx = el('button', 'tmrb cx', 'Cancel'), pp = main = el('button', 'tmrb pp' + (t.end != null ? '' : ' go'), t.end != null ? 'Pause' : 'Resume');
+    cx.type = pp.type = 'button'; cx.onclick = () => tmCancel(); pp.onclick = () => t.end != null ? tmPause() : tmResume();
+    bt.append(cx, pp); card.append(run, bt);
+  }
+  wrap.append(card); if (focus && main) main.focus({ preventScroll: true });
+}
+function tmBoot() {
+  tmFix();
+  if (S.timer && S.timer.end != null && S.timer.end <= Date.now()) tmDone(true); else tmSchedule();
+  setInterval(tmTick, 250);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tmCheck(); tmTick(); } });
+}
 function buildCC() {
   ccEl.textContent = '';
   const inn = el('div', 'cc-in'); let n = 0;
-  const tile = (svg, label, fn) => { const b = el('button', 'cc-t'); b.style.setProperty('--i', n++); const d = el('div'); d.innerHTML = svg; d.append(el('div', '', label)); b.append(d); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };
-  inn.append(
-    tile(SVG.lock, 'Lock', () => { closeCC(); lockPhone(); }),
-    tile(SVG.refresh.replace('currentColor', '#fff'), 'Refresh apps', () => { closeCC(); loadStore(true); toast(BUILTIN['b:store'], 'App Store', 'Checking for new apps…'); }),
-    tile(SVG.image, 'Wallpaper', () => { const ks = Object.keys(WALLS); S.wall = ks[(ks.indexOf(S.wall) + 1) % ks.length]; save(); applyWall(); }),
-    tile(SVG.gear, 'Settings', () => { closeCC(); openApp('b:settings'); }),
-    (() => { const t = tile(SVG.moon, 'Do Not Disturb', () => { dndSet(!dndAct()); }); t.classList.add('dnd'); t.classList.toggle('on', dndAct()); t.setAttribute('aria-pressed', String(dndAct())); return t; })()
-  );
-  const br = el('div', 'cc-t wide'); br.style.setProperty('--i', n++); const bi = el('div'); bi.innerHTML = SVG.sun; const rg = el('input'); rg.type = 'range'; rg.min = 20; rg.max = 100; rg.value = S.bright;
-  rg.oninput = () => { S.bright = +rg.value; applyBright(); }; rg.onchange = save; rg.addEventListener('pointerdown', e => e.stopPropagation());
-  br.append(bi, rg); br.onclick = e => e.stopPropagation(); inn.append(br);
+  for (const id of ccList()) {
+    const c = CCT[id], b = el('button', 'cc-t' + (c.cls ? ' ' + c.cls : '')); b.dataset.id = id; b.style.setProperty('--i', n++);
+    const d = el('div'); d.innerHTML = c.svg; d.append(el('div', '', c.label ? c.label() : c.name)); b.append(d);
+    if (c.on) { const a = !!c.on(); b.classList.toggle('on', a); b.setAttribute('aria-pressed', String(a)); }
+    b.onclick = e => { e.stopPropagation(); c.run(); ccSync(); };
+    inn.append(b);
+  }
+  const br = ccSlider('Brightness', 'br', 20, () => S.bright, v => { S.bright = v; applyBright(); }, () => SVG.sun); br.style.setProperty('--i', n++);
+  const vo = ccSlider('Volume', 'vo', 0, () => S.vol, v => { S.vol = v; applyVol(); }, v => v <= 0 ? SVG.vol0 : v < 50 ? SVG.vol1 : SVG.vol2); vo.style.setProperty('--i', n++);
+  inn.append(br, vo);
   ccEl.append(inn, el('div', 'cc-hint', 'Tap anywhere to close'));
 }
 function openCC() {
@@ -3366,6 +3663,7 @@ function openCC() {
 }
 function closeCC() {
   if (!ccEl.classList.contains('open')) return;
+  tmSheet(false);
   ccEl.classList.remove('vis');
   setTimeout(() => { if (!ccEl.classList.contains('vis')) ccEl.classList.remove('open', 'pop'); }, 330);
 }
@@ -3752,6 +4050,7 @@ const SICON = {
   access: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.7"/><path d="M5 8.5c4.5 1.3 9.5 1.3 14 0M12 9v4.5M8.5 20l3.5-6.5 3.5 6.5"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
   moon: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>',
+  cc: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="6" rx="3"/><circle cx="8" cy="7.5" r="1.4" fill="#fff"/><rect x="3.5" y="13.5" width="17" height="6" rx="3"/><circle cx="16" cy="16.5" r="1.4" fill="#fff"/></svg>',
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z"/></svg>'
 };
 const deviceH24 = () => { try { const c = new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions().hourCycle; return c === 'h23' || c === 'h24'; } catch (e) { return false; } };
@@ -3800,7 +4099,7 @@ function settingsApp(r) {
       return [
         grp('', c),
         grp('', nav('Battery', 'battery', { svg: SICON.bat, bg: '#34c759', val: pct() })),
-        grp('', nav('General', 'general', { svg: SVG.gear, bg: '#8e8e93' }), nav('Accessibility', 'access', { svg: SICON.access, bg: '#0a84ff' }),
+        grp('', nav('General', 'general', { svg: SVG.gear, bg: '#8e8e93' }), nav('Accessibility', 'access', { svg: SICON.access, bg: '#0a84ff' }), nav('Control Center', 'cc', { svg: SICON.cc, bg: '#636366' }),
           nav('Display & Brightness', 'display', { svg: SVG.sun, bg: '#0a84ff' }), nav('Wallpaper', 'wall', { svg: SVG.image, bg: '#32ade6' })),
         grp('', nav('Do Not Disturb', 'dnd', { svg: SICON.moon, bg: '#5e5ce6', val: dndAct() ? 'On' : '' }), nav('Notifications', 'notif', { svg: SICON.bell, bg: '#ff3b30' }), nav('Lock Screen', 'lock', { svg: SVG.lock, bg: '#30b0c7' }),
           nav('Privacy & Security', 'privacy', { svg: SICON.shield, bg: '#0a84ff' })),
@@ -3857,6 +4156,22 @@ function settingsApp(r) {
       ];
     } },
     wall: { title: 'Wallpaper', build() { return [grp('', wallRow())]; } },
+    cc: { title: 'Control Center', build() {
+      const on = ccList(), off = Object.keys(CCT).filter(k => !on.includes(k));
+      const chip = id => { const i = el('span', 'sic'); i.innerHTML = CCT[id].svg; i.style.background = CCT[id].bg; i.style.color = '#fff'; return i; };
+      const btn = (cls, txt, label, fn, off) => { const b = el('button', 'ccb ' + cls, txt); b.type = 'button'; b.setAttribute('aria-label', label); if (off) b.disabled = true; else b.onclick = fn; return b; };
+      const put = list => { S.cc = list; save(); draw(); };
+      const mv = (i, d) => { const l = on.slice(); [l[i], l[i + d]] = [l[i + d], l[i]]; put(l); };
+      const rowOn = (id, i) => { const d = el('div', 'si'); d.dataset.id = id;
+        d.append(btn('rm', '\u2212', 'Remove ' + CCT[id].name, () => put(on.filter(k => k !== id))), chip(id), el('div', 'gr', CCT[id].name),
+          btn('mv', '\u2191', 'Move ' + CCT[id].name + ' up', () => mv(i, -1), i === 0), btn('mv', '\u2193', 'Move ' + CCT[id].name + ' down', () => mv(i, 1), i === on.length - 1)); return d; };
+      const rowOff = id => { const d = el('div', 'si'); d.dataset.id = id; d.append(btn('add', '+', 'Add ' + CCT[id].name, () => put([...on, id])), chip(id), el('div', 'gr', CCT[id].name)); return d; };
+      return [
+        foot(grp('Included controls', ...(on.length ? on.map(rowOn) : [item('No controls', 'Add some below')])), 'Brightness and volume are always there. The first four controls sit beside them, the others follow in rows below.'),
+        ...(off.length ? [grp('More controls', ...off.map(rowOff))] : []),
+        grp('', act('Reset to the standard controls', () => { put(null); toast(BUILTIN['b:settings'], 'Control Center', 'Back to the standard controls'); }, true))
+      ];
+    } },
     dnd: { title: 'Do Not Disturb', build() {
       const d = dndFix(), apps = ['b:phone', 'b:messages', 'b:store', 'b:settings', ...S.installed.filter(k => S.apps[k] && nfCan(k))];
       const time = (label, key) => {
@@ -5418,6 +5733,9 @@ const NATIVE = { 'b:phone': bundledApp, 'b:messages': bundledApp, 'b:store': sto
 // ===================== Keyboard (computer) =====================
 addEventListener('keydown', e => {
   const t = e.target, typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'), k = e.key;
+  if (k === 'Escape' && TM.alert) { tmStop(); return; }
+  if (k === 'Escape' && TM.sheet) { tmSheet(false); return; }
+  if (k === 'Escape' && LIGHT.on && !ccEl.classList.contains('open')) { lightSet(false); return; }
   if (locked) {
     if (lockPad) { if (lockPad.key(e)) e.preventDefault(); }
     else if (!typing && (k === 'ArrowUp' || k === 'Enter' || k === ' ')) { e.preventDefault(); askUnlock(); }
@@ -5460,14 +5778,14 @@ swEl.addEventListener('wheel', e => {
 document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#home,#switcher,#lock,#status')) e.preventDefault(); });
 addEventListener('resize', layout);
 if (qs.has('reset')) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
-applyWall(); applyBright(); applyLook(); drawStatus(); layout(); renderHome(); drawBadge(); drawLockNote(); drawLockList(); tick(); setInterval(tick, 2000);
+applyWall(); applyBright(); applyVol(); applyLook(); drawStatus(); layout(); renderHome(); drawBadge(); drawLockNote(); drawLockList(); tick(); setInterval(tick, 2000);
 if (passcode() || (S.lockOnStart && !qs.has('nolock'))) { locked = true; setBody(); }   // a passcode always starts locked
 else { locked = false; lockEl.classList.add('gone'); lockEl.style.transform = 'translateY(-100%)'; setBody(); setTimeout(startQuiet, 900); }
-refreshStore(); dndSync(true);
+refreshStore(); dndSync(true); tmBoot();
 setInterval(() => { if (!document.hidden && Date.now() - S.lastCheck > 20 * 60000) checkUpdates(); }, 5 * 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.lastCheck > 10 * 60000) checkUpdates(); });
 // read-only peek at the phone's state (handy for testing)
-window.vusPhone = { version: VERSION, get state() { return { mode, cur, locked, edit, page, running: [...running.keys()], installed: [...S.installed], pos: S.pos, hw: S.hw, noTop: !!S.noTop, folders: S.folders, fopen: fOpen, spot: spotOn, dnd: dndAct(), dndS: S.dnd, grp: S.nfGroup !== false, spq: spIn.value, nf: S.nf, nfApp: S.nfApp, abadge: S.abadge, banner: nbCur ? nbCur.id : null, store: STORE.state, storeCount: STORE.apps.length, storeFrom: STORE.from, wall: S.wall, upd: Object.keys(S.upd), ver: S.ver }; } };
+window.vusPhone = { version: VERSION, get state() { return { mode, cur, locked, edit, page, running: [...running.keys()], installed: [...S.installed], pos: S.pos, hw: S.hw, noTop: !!S.noTop, folders: S.folders, fopen: fOpen, spot: spotOn, dnd: dndAct(), dndS: S.dnd, grp: S.nfGroup !== false, net: NET.kind, vol: S.vol, bright: S.bright, cc: ccList(), light: LIGHT.on, timer: S.timer ? Object.assign({}, S.timer) : null, tmLast: S.tmLast, tmAlert: !!TM.alert, tmSheet: !!TM.sheet, spq: spIn.value, nf: S.nf, nfApp: S.nfApp, abadge: S.abadge, banner: nbCur ? nbCur.id : null, store: STORE.state, storeCount: STORE.apps.length, storeFrom: STORE.from, wall: S.wall, upd: Object.keys(S.upd), ver: S.ver }; } };
 })();
 </script>
 </body>
