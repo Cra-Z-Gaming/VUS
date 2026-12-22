@@ -1,6 +1,6 @@
 # VUS iOS: handoff notes
 
-Last updated: 21 December 2026. Keep this file current when you change something.
+Last updated: 22 December 2026. Keep this file current when you change something.
 Do not put passwords or keys in it (this folder is inside the `E:\Claude\VUS` git repo).
 
 ## Files
@@ -23,16 +23,16 @@ The shell loads `apps.json` from GitHub `Cra-Z-Gaming/VUS`, branch `main` (jsDel
 ## Backend (Supabase)
 
 * Project `vus-phone` (free tier, US East). URL and public anon key are at the top of both apps. Free projects pause after a week of inactivity.
-* **The base schema SQL is not saved in this folder** (only in Supabase). Later changes are: `phone-numbers.sql`, then `requests-and-cleanup.sql`, then the snippet below, which replaces the old number rule. Not confirmed that the last two have been run.
+* **The base schema SQL is not saved in this folder** (only in Supabase). Later changes are: `phone-numbers.sql`, then `requests-and-cleanup.sql`, then `unsend-and-receipts.sql`, then the snippet below, which replaces the old number rule. **Checked against the live database on 22 Dec 2026:** all of these have been run (the `blocks` and `unsent` tables, `accept_chat`, `unsend`, `can_call`, the `vus-cleanup` daily job at 09:00 UTC, and the any-7-digits `number_format` rule are all there).
 
 ```sql
 alter table public.profiles drop constraint number_format;
 alter table public.profiles add constraint number_format check (number ~ '^[2-9][0-9]{2}[0-9]{7}$');
 ```
 
-* Tables: `profiles`, `conversations`, `conversation_members`, `messages`, `contacts`, `call_logs`.
-* Functions: `username_available`, `start_dm`, `create_group`, `add_to_group`, `send_signal`.
-* Private realtime channels: `msg:<user id>` (Messages), `user:<user id>` (call signals).
+* Tables: `profiles`, `conversations`, `conversation_members`, `messages`, `contacts`, `call_logs`, `blocks`, `unsent`.
+* Functions the apps call: `username_available`, `username_for_number`, `set_number`, `touch`, `start_dm`, `create_group`, `add_to_group`, `accept_chat`, `chat_send`, `chat_ping`, `unsend`, `unsent_ids`, `send_signal` (wrapper; checks `can_call`, then calls `send_signal_raw`). Internal: `is_member`, `can_call`, `mark`, `cleanup`, triggers `on_message_insert` (keeps newest 25 and pushes to members), `on_message`, `on_member`, `on_call`, `handle_new_user`.
+* Private realtime channels: `msg:<user id>` (Messages) and `call:<user id>` (call signals, Phone). **Call signals used to go to `user:<user id>`; they were moved to `call:` on 22 Dec and `Phone.html` now listens there.** The realtime policy `listen to own channels` allows only `msg:` and `call:` for your own id, so a new channel name needs that policy updated too.
 * Row level security: users only access their own conversations. The database keeps the newest 25 messages per conversation; groups are capped at 20.
 * Sign-in is username + password. Behind the scenes it is `damnbruhuser+username@gmail.com` (`EMAIL_USER` and `EMAIL_DOMAIN`, must match in both apps; the owner's spare Gmail). `vusphone.app` was rejected as invalid. No email is sent.
 * "Confirm email" must be **off**. The owner hit "Email not confirmed" on an early account and later signed in.
@@ -42,7 +42,8 @@ alter table public.profiles add constraint number_format check (number ~ '^[2-9]
 * Phone tabs: **Dial** is a number-only keypad; **Search** finds people by username or number (added 21 Dec 2026, not run).
 * WebRTC audio, Google STUN plus a Metered TURN relay. The login is in the `TURN` constant in `Phone.html`. It is visible to anyone who views the code; the owner accepts the quota risk.
 * Relay **not yet confirmed working**. To test: find `new RTCPeerConnection`, add `iceTransportPolicy: 'relay'`, call between two accounts, then remove it.
-* Incoming calls only ring while Phone is running.
+* Phone starts quietly after unlock (`startQuiet` in `index.html`), so it can ring without being opened first. If the user closes Phone in the app switcher, it stops listening until opened again. An incoming call brings Phone to the front through `window.vusPhone.open('b:phone')` (added to `index.html` 22 Dec; the old `parent.openApp` did not exist because the shell is wrapped in a function).
+* **Who can ring whom:** the database drops a `call-invite` silently unless the person being called has saved the caller as a contact, or has accepted a DM with them (`can_call`). The caller just sees "No answer". When testing, make both accounts save each other as contacts first.
 
 ## Testing so far
 
@@ -127,9 +128,16 @@ Enforce all of this in the database, not only in the apps. Deliver database chan
 * Messages shows Delivered (stored on the server) or Read. Saved messages highlight the row, bubble colour unchanged.
 * Dial tab is now labelled Keypad and sized to fit without scrolling (reference: iOS keypad).
 
+## 22 Dec: calling did not work (found and fixed, not yet re-tested live)
+
+* Cause 1, a bug: call signals had been moved to the `call:` channel in the database, but `Phone.html` still listened on `user:`, so no signal ever arrived. Fixed in `Phone.html` (`startRealtime`).
+* Cause 2, by design but confusing: invites to someone who has not saved you as a contact (or accepted your chat) are dropped, and the caller sees "No answer" (see `can_call` above).
+* Cause 3, bring-to-front: `parent.openApp` did not exist, so Phone did not come to the front on a ring. Now uses `parent.vusPhone.open`.
+* To test: two accounts on two devices or browsers, each saved as a contact of the other, both signed in to Phone with microphone allowed. Call from one. If it rings but never connects, try the relay test above (`iceTransportPolicy: 'relay'`) to check the Metered login.
+
 ## Later
 
-* Ring incoming calls when Phone has not been opened (idea: `index.html` starts Phone quietly after unlock).
+* Check on a real phone that `startQuiet` makes a call ring when Phone was never opened (the Dec 21 test was before this existed).
 * Ringtone file from the owner.
 * Save the database schema SQL into this folder.
 

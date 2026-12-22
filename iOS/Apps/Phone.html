@@ -498,7 +498,7 @@ function startRealtime() {
   (async () => {
     if (ch) { try { sb.removeChannel(ch); } catch (e) {} ch = null; }
     try { await sb.realtime.setAuth(); } catch (e) {}
-    ch = sb.channel('user:' + me.id, { config: { private: true } })
+    ch = sb.channel('call:' + me.id, { config: { private: true } })
       .on('broadcast', { event: 'signal' }, ({ payload }) => onSignal(payload))
       .subscribe();
   })();
@@ -574,7 +574,7 @@ async function onSignal(p) {
     const peer = { id: p.from, username: p.from_username, name: (known && known.nickname) || d.name || p.from_username };
     const cl = call = { id: d.callId, peer, dir: 'in', state: 'ringing', pending: [], at: Date.now() };
     ui(); tone(true, true); notify('Incoming call', peer.name);
-    try { if (window.parent !== window && parent.openApp) parent.openApp('b:phone'); } catch (e) {}   // bring Phone to the front
+    try { if (window.parent !== window && parent.vusPhone && parent.vusPhone.open) parent.vusPhone.open('b:phone'); } catch (e) {}   // bring Phone to the front
     cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'ringing') finish(cl, 'Missed call'); }, RING_TIMEOUT + 8000);
     return;
   }
