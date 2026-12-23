@@ -74,6 +74,10 @@ textarea:focus{height:96px}
 .open.rep:hover,.open.rep.on{color:var(--down);border-color:var(--down)}
 dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:14px;width:min(340px,92vw)}dialog[open]{display:flex;flex-direction:column;gap:10px}dialog::backdrop{background:#0009}dialog small{color:var(--mut)}
 #chips{display:flex;gap:6px;flex-wrap:wrap}.row{display:flex;gap:8px}#ti{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 10px}
+#tagf{position:relative;align-self:stretch}#tagf summary{list-style:none;cursor:pointer;height:100%;display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+#tbox{position:absolute;right:0;top:100%;margin-top:4px;z-index:5;width:220px;max-height:50vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+#tbox label{display:flex;gap:8px;align-items:center;cursor:pointer}#tbox .sub{padding-left:22px}
+@media(max-width:520px){#tbox{right:auto;left:0}}
 </style>
 </head>
 <body>
@@ -83,14 +87,14 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
   <div class="bar">
     <div class="field"><span id="ics"></span><input id="search" placeholder="Search links" autocomplete="off"></div>
     <div class="field sm"><span id="icso"></span><select id="sort"><option value="top">Highest first</option><option value="low">Lowest first</option><option value="new">Newest</option><option value="old">Oldest</option><option value="most">Most clicked</option><option value="least">Least clicked</option></select></div>
-    <div class="field sm"><select id="tagf" aria-label="Filter by tag"><option value="">All tags</option></select></div>
+    <details id="tagf"><summary id="tsum">Tags</summary><div id="tbox"></div></details>
   </div>
   <div class="tabs"><button class="tab on" data-t="today">Today<b id="tc">0</b></button><button class="tab" data-t="week">Week<b id="wc">0</b></button><button class="tab" data-t="all">All<b id="nc">0</b></button><button class="tab" data-t="approved">Approved<b id="ac">0</b></button></div>
   <button id="pill"></button>
   <div id="list"></div>
 </div>
 <div id="toast"></div>
-<dialog id="dlg"><b>Tag this link</b><small>Tap a tag to agree, or add your own. One per person.</small><div id="chips"></div><div class="row"><input id="ti" maxlength="19" placeholder="New tag"><button class="btn" id="tadd">Save</button></div><button class="more" id="tx">Close</button></dialog>
+<dialog id="dlg"><b>Tag this link</b><small>Tap a tag to agree, or add your own. One per person.</small><div id="chips"></div><div class="row"><input id="ti" maxlength="19" list="tl" placeholder="tag or parent/child"><datalist id="tl"></datalist><button class="btn" id="tadd">Save</button></div><button class="more" id="tx">Close</button></dialog>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -121,12 +125,40 @@ const $=id=>document.getElementById(id);
 $("logo").innerHTML=ic("link",20);$("ics").innerHTML=ic("search");$("icso").innerHTML=ic("sort");
 $("add").innerHTML=ic("plus")+"Add";
 
-let uid=null,links={},bl={},tab="today",shown=CFG.pageSize,toastT,view={key:"",ids:[],rk:{}},resort=true,tagF="",dlgId;
-const norm=t=>String(t).toLowerCase().replace(/\s+/g," ").trim().slice(0,19);
+let uid=null,links={},bl={},tab="today",shown=CFG.pageSize,toastT,view={key:"",ids:[],rk:{}},resort=true,tagF=new Set(),dlgId;
+// Tags are "name" or "parent/child", under 20 characters in total.
+const norm=t=>String(t).toLowerCase().split("/").map(s=>s.replace(/\s+/g," ").trim()).filter(Boolean).slice(0,2).join("/").slice(0,19).replace(/[\/ ]+$/,"");
+const par=t=>t.split("/")[0];
+const tagMatch=t=>!tagF.size||(!!t&&(tagF.has(t)||tagF.has(par(t))));
+function toggleTag(t,on){
+  if(on){if(!t.includes("/"))tagF.forEach(x=>{if(par(x)===t)tagF.delete(x)});tagF.add(t)}else tagF.delete(t);
+  shown=CFG.pageSize;render();
+}
+function drawFilter(){
+  const names=new Set(Object.values(links).filter(l=>!l.deleted&&!blocked(l.url)).map(l=>tagsOf(l)[0]?.[0]).filter(Boolean));
+  tagF.forEach(t=>names.add(t));
+  const tree=new Map();
+  [...names].sort().forEach(n=>{const [p,c]=n.split("/");if(!tree.has(p))tree.set(p,[]);if(c)tree.get(p).push(n)});
+  $("tsum").textContent=tagF.size?`Tags (${tagF.size})`:"Tags";
+  const box=$("tbox"),k=JSON.stringify([[...tree],[...tagF]]);
+  if(box.dataset.k===k)return;
+  box.dataset.k=k;
+  const row=(t,text,sub)=>{
+    const l=document.createElement("label"),c=document.createElement("input"),inherited=sub&&tagF.has(par(t));
+    if(sub)l.className="sub";
+    c.type="checkbox";c.checked=tagF.has(t)||inherited;c.disabled=inherited;c.onchange=()=>toggleTag(t,c.checked);
+    l.append(c,text);return l;
+  };
+  const els=[];
+  for(const [p,kids] of tree)els.push(row(p,p),...kids.map(n=>row(n,n.slice(p.length+1),true)));
+  if(tagF.size){const b=document.createElement("button");b.className="more";b.textContent="Clear filters";b.onclick=()=>{tagF.clear();render()};els.push(b)}
+  box.replaceChildren(...(els.length?els:["No tags yet"]));
+  $("tl").replaceChildren(...[...names].map(n=>new Option("",n)));
+}
 // Community tags: one per person per link; the most common one is shown.
 function tagsOf(l){const c=new Map();for(const v of Object.values(l.tags||{})){const t=norm(v);if(t)c.set(t,(c.get(t)||0)+1)}return [...c].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
 function tagBtn(text,fn){const b=document.createElement("button");b.className="tg";b.textContent=text;b.onclick=e=>{e.stopPropagation();fn()};return b}
-function setFilter(t){tagF=t;shown=CFG.pageSize;render()}
+function setFilter(t){tagF=new Set(tagF.size===1&&tagF.has(t)?[]:[t]);shown=CFG.pageSize;render()}
 function openTags(id){dlgId=id;$("ti").value="";drawTags();$("dlg").showModal()}
 function drawTags(){
   const l=links[dlgId];if(!l)return $("dlg").close();
@@ -206,12 +238,8 @@ function card(l){
 function render(){
   const q=$("search").value.toLowerCase().trim(),today=dayKey(new Date()),sort=$("sort").value;
   const all=Object.entries(links).map(([id,l])=>({id,...l,s:stats(l),tg:tagsOf(l)}))
-    .filter(l=>!l.deleted&&typeof l.url==="string"&&/^https?:\/\//i.test(l.url)&&!blocked(l.url)&&(!q||l.url.toLowerCase().includes(q))&&(!tagF||l.tg[0]?.[0]===tagF));
-  const names=[...new Set(Object.values(links).filter(l=>!l.deleted&&!blocked(l.url)).map(l=>tagsOf(l)[0]?.[0]).filter(Boolean))].sort();
-  if(tagF&&!names.includes(tagF))names.push(tagF);
-  const tf=$("tagf"),nk=JSON.stringify(names);
-  if(tf.dataset.k!==nk){tf.replaceChildren(new Option("All tags",""),...names.map(n=>new Option(n,n)));tf.dataset.k=nk}
-  tf.value=tagF;
+    .filter(l=>!l.deleted&&typeof l.url==="string"&&/^https?:\/\//i.test(l.url)&&!blocked(l.url)&&(!q||l.url.toLowerCase().includes(q))&&tagMatch(l.tg[0]?.[0]));
+  drawFilter();
   const wk=dayKey(new Date(Date.now()-6*864e5));
   const lists={today:all.filter(l=>!l.s.approved&&l.day===today),week:all.filter(l=>!l.s.approved&&l.day>=wk),all,approved:all.filter(l=>l.s.approved)};
   $("tc").textContent=lists.today.length;$("wc").textContent=lists.week.length;$("nc").textContent=lists.all.length;$("ac").textContent=lists.approved.length;
@@ -220,7 +248,7 @@ function render(){
   const sorted=lists[tab].sort(cmp),box=$("list"),keep=box.scrollTop;
   // Order is frozen between refreshes so rows never move under someone's finger.
   const byId={};all.forEach(l=>byId[l.id]=l);
-  const newIds=sorted.map(l=>l.id),key=tab+"|"+sort+"|"+q+"|"+tagF;
+  const newIds=sorted.map(l=>l.id),key=tab+"|"+sort+"|"+q+"|"+[...tagF].sort();
   if(resort||view.key!==key||!view.ids.length){view={key,ids:newIds,rk:{}};sorted.forEach(l=>view.rk[l.id]=rank(l.s.up));resort=false}
   else{
     view.ids=view.ids.filter(id=>byId[id]);
@@ -252,7 +280,7 @@ function render(){
     els.push(...g.items.slice(0,shown).map(card));
     if(g.items.length>shown){const b=document.createElement("button");b.className="more";b.textContent=`Show more (${g.items.length-shown} left)`;b.onclick=()=>{shown+=CFG.pageSize;render()};els.push(b)}
   }
-  if(!items.length){const e=document.createElement("div");e.className="empty";e.innerHTML=ic("link",40);e.append(q||tagF?"No links match":tab==="week"?"Nothing new this week":tab==="today"?"Nothing new today. Add some links!":tab==="all"?"No links yet. Add some!":"No approved links yet");els.push(e)}
+  if(!items.length){const e=document.createElement("div");e.className="empty";e.innerHTML=ic("link",40);e.append(q||tagF.size?"No links match":tab==="week"?"Nothing new this week":tab==="today"?"Nothing new today. Add some links!":tab==="all"?"No links yet. Add some!":"No approved links yet");els.push(e)}
   box.replaceChildren(...els);box.scrollTop=keep;
   $("sub").textContent=`${Object.values(links).filter(l=>!l.deleted&&!blocked(l.url)).length} links shared`;
   if($("dlg").open)drawTags();
@@ -285,7 +313,7 @@ async function submit(){
 }
 
 $("add").onclick=submit;
-$("tagf").onchange=()=>setFilter($("tagf").value);
+document.addEventListener("click",e=>{if(!e.composedPath().includes($("tagf")))$("tagf").open=false});
 const saveTag=()=>{const t=norm($("ti").value);if(t)setMyTag(t)};
 $("tadd").onclick=saveTag;$("ti").onkeydown=e=>{if(e.key==="Enter")saveTag()};
 $("tx").onclick=()=>$("dlg").close();
