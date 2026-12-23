@@ -155,6 +155,56 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .dd-item{padding:8px 14px;font-size:12px;cursor:pointer;color:var(--text);white-space:nowrap;transition:background .1s}
 .dd-item:hover{background:var(--hover)}
 .dd-item.bk-keys{display:flex;align-items:center;gap:8px;border-top:1px solid var(--border);margin-top:4px;padding-top:9px}
+/* SHORTS (session 20) */
+.sh-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.sh-top .pg-title{margin:0}
+.sh-tools{display:flex;gap:8px;flex-wrap:wrap}
+.sh-tools .ebtn{padding:7px 14px;font-size:12px}
+.sh-tools [hidden],.sh-panel[hidden],.sh-wrap[hidden],.sh-src[hidden],.sh-cover[hidden],.sh-msg[hidden],#shEmpty[hidden]{display:none}
+.sh-panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:0 auto 12px;max-width:560px}
+.sh-add{display:flex;gap:8px}
+.sh-add input{flex:1;min-width:0;padding:8px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:16px;color:var(--text);font-size:13px;font-family:inherit}
+.sh-add input:focus{outline:none;border-color:var(--accent)}
+.sh-add .ebtn{padding:7px 16px}
+.sh-hint{font-size:12px;color:var(--text2);margin:8px 0 0;line-height:1.5}
+.sh-list{list-style:none;margin:10px 0 0;padding:0;max-height:220px;overflow:auto}
+.sh-list li{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--border);font-size:13px}
+.sh-list li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-list button{background:none;border:none;color:var(--text2);cursor:pointer;font-size:15px;padding:4px 10px;min-width:40px;min-height:38px;border-radius:8px;font-family:inherit}
+.sh-list button:hover{background:var(--hover);color:var(--text)}
+.sh-src{margin:0 0 12px}
+.sh-src .ebtn{padding:6px 14px;font-size:12px;min-height:36px}
+.sh-wrap{--h:calc(100vh - 210px);display:flex;justify-content:center}
+@supports(height:100dvh){.sh-wrap{--h:calc(100dvh - 210px)}}
+.sh-stage{position:relative;width:min(100%,calc(var(--h) * 9 / 16));min-width:200px;aspect-ratio:9/16;background:#000;border-radius:14px;overflow:hidden;color:#fff;user-select:none;-webkit-user-select:none}
+.sh-stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sh-stage>*{position:absolute}
+#shPlayerBox{inset:0;background:#000}
+#shPlayerBox iframe{width:100%;height:100%;border:0;display:block}
+.sh-poster{inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1;pointer-events:none}
+.sh-poster.off{display:none}
+.sh-gest{left:0;right:0;bottom:0;top:48px;z-index:2;touch-action:none;cursor:pointer}
+.sh-pause{inset:0;z-index:2;display:none;align-items:center;justify-content:center;font-size:56px;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.sh-pause.on{display:flex}
+.sh-count{right:12px;top:10px;z-index:4;font-size:11px;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:10px}
+.sh-info{left:0;right:0;bottom:0;z-index:3;padding:44px 66px 12px 12px;background:linear-gradient(transparent,rgba(0,0,0,.78));pointer-events:none}
+.sh-chn{pointer-events:auto;display:block;max-width:100%;background:none;border:none;color:#fff;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;padding:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-chn:hover{text-decoration:underline}
+.sh-ttl{font-size:13px;line-height:1.35;margin:4px 0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.sh-meta{font-size:11px;opacity:.8}
+.sh-side{right:8px;bottom:70px;z-index:4;display:flex;flex-direction:column;gap:10px}
+.sh-side button,.sh-side a{width:44px;height:44px;border-radius:50%;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none;font-family:inherit;padding:0}
+.sh-side button:hover,.sh-side a:hover{background:rgba(255,255,255,.28)}
+.sh-side button.on{background:var(--accent)}
+.sh-msg{left:12px;right:12px;top:56px;z-index:5;background:rgba(0,0,0,.82);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.45}
+.sh-cover{inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:rgba(0,0,0,.74);cursor:pointer}
+.sh-cover .sh-hint{color:#ddd;max-width:260px}
+.sh-big{width:84px;height:84px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:34px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 0 6px}
+.sh-big[hidden],#shRetry[hidden]{display:none}
+#shCoverTxt{font-size:15px;font-weight:600}
+@media(max-width:768px){.sh-wrap{--h:calc(100vh - 175px)}.sh-panel{max-width:none}}
+@supports(height:100dvh){@media(max-width:768px){.sh-wrap{--h:calc(100dvh - 175px)}}}
+@media(max-width:480px){.sh-tools{gap:6px}.sh-lbl{display:none}.sh-tools #shChBtn .sh-lbl{display:inline}.sh-tools .ebtn{padding:7px 12px}}
 .abtn{padding:6px 13px;border:none;border-radius:16px;cursor:pointer;font-size:12px;font-weight:500;font-family:inherit;transition:background .15s,transform .1s;white-space:nowrap}
 .abtn:active{transform:scale(.97)}
 .a-sec{background:var(--card);color:var(--text);border:1px solid var(--border)}.a-sec:hover{background:var(--hover)}
@@ -494,6 +544,7 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
 <div class="sb-back" id="sbBack" onclick="closeSidebar()"></div>
 <aside class="sidebar" id="sidebar">
     <button class="nav-item on" id="navHome" onclick="goHome()"><span>🏠</span><span>Home</span></button>
+    <button class="nav-item" id="navShorts" onclick="nav('shorts')"><span>🎬</span><span>Shorts</span></button>
     <div class="nav-lbl" style="display:flex;align-items:center;gap:6px">Filters<span class="nav-dot" id="filtersDot" style="margin-left:0"></span></div>
     <div id="filterBar">
         <div class="fg" data-g="duration">
@@ -566,9 +617,58 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
             <button type="button" class="trend-alt" id="trendAlt" hidden></button>
         </div>
         <div class="ftags" id="ftags"></div>
+        <div class="sh-src" id="shSrc" hidden><button type="button" class="ebtn sec" id="shSrcBtn" onclick="shAddFromResults()" title="Adds the channels of the videos shown here to your Shorts feed, then opens Shorts. Uses no search.">🎬 Shorts from these channels (<span id="shSrcN">0</span>)</button></div>
         <div class="vgrid" id="homeGrid"></div>
         <div class="lm-wrap" id="lmWrap" style="display:none">
             <button class="lm-btn" id="lmBtn" onclick="loadMore()">Load more videos</button>
+        </div>
+    </div>
+
+    <!-- SHORTS -->
+    <div id="pg-shorts" class="pg">
+        <div class="sh-top">
+            <h1 class="pg-title">Shorts</h1>
+            <div class="sh-tools">
+                <button type="button" class="ebtn sec" id="shOrderBtn" onclick="shToggleOrder()">🔀 <span class="sh-lbl">Shuffled</span></button>
+                <button type="button" class="ebtn sec" id="shChBtn" onclick="shTogglePanel()" aria-expanded="false" aria-controls="shPanel">📺 Your channels (<span id="shChCt">0</span>)</button>
+                <button type="button" class="ebtn sec" id="shRefresh" onclick="shLoad(true)" aria-label="Refresh">↻ <span class="sh-lbl">Refresh</span></button>
+            </div>
+        </div>
+        <div class="sh-panel" id="shPanel" hidden>
+            <form class="sh-add" onsubmit="shAddFromBox();return false">
+                <input type="text" id="shAdd" placeholder="@handle, channel link or channel ID" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Add a channel to Shorts">
+                <button type="submit" class="ebtn" id="shAddBtn">Add</button>
+            </form>
+            <p class="sh-hint">You can also press <b>＋ Shorts</b> on any channel page, or <b>🎬 Shorts from these channels</b> above the videos on Home and in search results. Up to 40 channels. None of this uses a search.</p>
+            <ul class="sh-list" id="shList"></ul>
+        </div>
+        <div class="nores-hint" id="shEmpty" hidden>
+            <h3>No Shorts channels yet</h3>
+            <p>Pick the channels you want Shorts from. Paste an @handle above, press <b>＋ Shorts</b> on a channel page, or press <b>🎬 Shorts from these channels</b> above search results.</p>
+        </div>
+        <div class="sh-wrap" id="shWrap">
+            <div class="sh-stage" id="shStage" tabindex="0" role="group" aria-label="Shorts player">
+                <div id="shPlayerBox"><div id="shPlayer"></div></div>
+                <img class="sh-poster" id="shPoster" alt="">
+                <div class="sh-gest" id="shGest"></div>
+                <div class="sh-pause" id="shPauseMark" aria-hidden="true">⏸</div>
+                <div class="sh-count" id="shCount"></div>
+                <div class="sh-info"><button type="button" class="sh-chn" id="shChn"></button><div class="sh-ttl" id="shTtl"></div><div class="sh-meta" id="shMeta"></div></div>
+                <div class="sh-side">
+                    <button type="button" id="shPrev" aria-label="Previous Short" title="Previous Short (↑)">⏶</button>
+                    <button type="button" id="shNext" aria-label="Next Short" title="Next Short (↓)">⏷</button>
+                    <button type="button" id="shMute" aria-label="Sound" aria-pressed="false" title="Sound on / off (M)">🔊</button>
+                    <button type="button" id="shWL" aria-label="Watch Later" aria-pressed="false" title="Watch Later">⏰</button>
+                    <a id="shYT" target="_blank" rel="noopener noreferrer" aria-label="Open on YouTube" title="Open on YouTube">↗</a>
+                </div>
+                <div class="sh-msg" id="shMsg" role="status" hidden></div>
+                <div class="sh-cover" id="shCover">
+                    <button type="button" class="sh-big" id="shGo" aria-label="Tap to start">▶</button>
+                    <div id="shCoverTxt">Loading Shorts…</div>
+                    <button type="button" class="ebtn" id="shRetry" hidden>Try again</button>
+                    <div class="sh-hint" id="shCoverHint">Sound is on. Swipe, scroll or use ↑ ↓ for the next Short. Tap the video to pause.</div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -905,6 +1005,13 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
             <div class="sc-row"><span>Shuffle on / off</span><span class="kbd">S</span></div>
         </div>
         <div class="sc-sec">
+            <div class="sc-lbl">Shorts</div>
+            <div class="sc-row"><span>Next Short</span><span class="kbd">↓ or J</span></div>
+            <div class="sc-row"><span>Previous Short</span><span class="kbd">↑ or K</span></div>
+            <div class="sc-row"><span>Pause / play</span><span class="kbd">Space</span></div>
+            <div class="sc-row"><span>Sound on / off</span><span class="kbd">M</span></div>
+        </div>
+        <div class="sc-sec">
             <div class="sc-lbl">Help</div>
             <div class="sc-row"><span>Show this dialog</span><span class="kbd">?</span></div>
         </div>
@@ -1236,6 +1343,7 @@ document.addEventListener('DOMContentLoaded', function() {
     bindContextMenu();
     bindKeyboard();
     syncBackupKeysUI();
+    bindShorts();
     initHideBlocked();
     initTrend();
     initDrag();
@@ -1354,7 +1462,7 @@ function restoreRoute(st) {
         const lab = S.CATEGORIES.find(c => c.replace(/^\S+\s/, '') === r.tc) || r.tc;
         showTrendCategory(r.tc, lab);
     } else if (r.pg === 'channel' && CH_ID.test(r.ch || '')) openChannel(r.ch, r.name || '', null, { tab: r.tab, page: r.page, pl: r.pl ? { id: r.pl, title: r.plt || '' } : null });
-    else if (r.pg === 'history' || r.pg === 'watch-later' || r.pg === 'library' || r.pg === 'settings') nav(r.pg);
+    else if (r.pg === 'history' || r.pg === 'watch-later' || r.pg === 'library' || r.pg === 'settings' || r.pg === 'shorts') nav(r.pg);
     else goHome();
 }
 function onPopRoute(e) {
@@ -1406,6 +1514,7 @@ function nav(pg) {
     if (pg === 'history') renderHistory();
     if (pg === 'library') renderLibrary();
     if (pg === 'settings') { renderKeyList(); renderBlockedList(); }
+    if (pg === 'shorts') shOpen();
 }
 function _nav(pg) {
     NAVH.leaveY = window.scrollY || 0;   // where the screen we are leaving is scrolled to (read before the page switch can shorten the page)
@@ -1421,8 +1530,11 @@ function _nav(pg) {
     if (navW) navW.classList.toggle('on', pg === 'watch-later');
     if (navL) navL.classList.toggle('on', pg === 'library');
     if (navS) navS.classList.toggle('on', pg === 'settings');
+    const navSh = document.getElementById('navShorts'); if (navSh) navSh.classList.toggle('on', pg === 'shorts');
+    if (curPage === 'shorts' && pg !== 'shorts') shLeave();   // the Short stops and the player is put away
     curPage = pg;
     syncTrendBar();
+    shSyncSrc();
     recordRoute();
 }
 
@@ -3019,6 +3131,338 @@ function copyExportLib() {
 }
 
 /* ═══════════════════════════════════════════
+   SHORTS (session 20, HANDOFF 3.34)
+   A full-screen, one-at-a-time Shorts screen. The videos come from the channels the person picked: each channel's Shorts list (its
+   ID with UC changed to UUSH, the same list the channel page's Shorts tab uses), so no search is used. One YouTube player (the
+   IFrame API) plays them in a tall frame; a layer on top catches taps and swipes. The page never touches the address bar.
+═══════════════════════════════════════════ */
+const SH_MAX_CH = 40, SH_PER_CH = 15, SH_MAX_SEC = 180, SH_TTL = 30 * 60 * 1000;
+const SH = { ch: [], list: [], i: 0, state: 'empty', err: '', key: '', at: 0, seq: 0, started: false, resume: false, player: null, ready: false, apiP: null, muted: false, newest: false, fails: 0, panel: false, wheelAt: 0 };
+function shReadPrefs() {
+    try {
+        const a = JSON.parse(localStorage.getItem('shChannels') || '[]'), seen = new Set();
+        SH.ch = (Array.isArray(a) ? a : []).filter(c => c && CH_ID.test(c.id || '') && !seen.has(c.id) && seen.add(c.id)).slice(0, SH_MAX_CH).map(c => ({ id: c.id, name: String(c.name || '').slice(0, 100) }));
+    } catch (e) { SH.ch = []; }
+    try { SH.muted = localStorage.getItem('shMuted') === '1'; SH.newest = localStorage.getItem('shOrder') === 'new'; } catch (e) { /* keep the defaults */ }
+}
+const shHas = id => SH.ch.some(c => c.id === id);
+const shEl = id => document.getElementById(id);
+function shSaveChannels() { try { localStorage.setItem('shChannels', JSON.stringify(SH.ch)); } catch (e) { /* not saved */ } shSync(); }
+/* 'added', 'have' (already there) or 'full'. quiet: the caller saves once at the end. */
+function shAddChannel(id, name, quiet) {
+    if (!CH_ID.test(id || '')) return 'bad';
+    if (shHas(id)) return 'have';
+    if (SH.ch.length >= SH_MAX_CH) return 'full';
+    SH.ch.push({ id, name: String(name || '').slice(0, 100) });
+    if (!quiet) shSaveChannels();
+    return 'added';
+}
+function shRemoveChannel(id) { SH.ch = SH.ch.filter(c => c.id !== id); shSaveChannels(); }
+function shToggleChannel(id, name) {
+    if (shHas(id)) { shRemoveChannel(id); showToast('Removed from your Shorts channels'); return false; }
+    const r = shAddChannel(id, name);
+    if (r === 'full') { showToast(`You can have up to ${SH_MAX_CH} Shorts channels. Remove one first.`); return false; }
+    showToast('Added to your Shorts channels', 'ok'); return true;
+}
+function shSyncChButton() {
+    const b = shEl('chShBtn'); if (!b || !chState) return;
+    const on = shHas(chState.id);
+    b.textContent = on ? '✓ In Shorts' : '＋ Shorts'; b.setAttribute('aria-pressed', String(on));
+    b.title = on ? 'Remove this channel from your Shorts feed' : 'Add this channel to your Shorts feed';
+}
+/* A change to the list of channels: redraw the list and the buttons; if the screen is open and nothing is playing, load the new feed. */
+function shSync() {
+    shSyncChButton();
+    const list = shEl('shList'); if (!list) return;
+    list.innerHTML = '';
+    SH.ch.forEach(c => {
+        const li = document.createElement('li'), sp = document.createElement('span'), x = document.createElement('button');
+        sp.textContent = c.name || c.id; x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Remove ' + (c.name || c.id) + ' from Shorts');
+        x.onclick = () => shRemoveChannel(c.id);
+        li.appendChild(sp); li.appendChild(x); list.appendChild(li);
+    });
+    shEl('shChCt').textContent = SH.ch.length;
+    if (curPage === 'shorts') { if (!SH.started) shLoad(false); else shPaint(); }
+}
+function shTogglePanel() { SH.panel = !SH.panel; shPaint(); if (SH.panel) { const i = shEl('shAdd'); if (i) i.focus(); } }
+function shParseChannel(t) {
+    t = String(t || '').trim(); let m;
+    if ((m = /(?:^|\/channel\/)(UC[A-Za-z0-9_-]{22})(?:[\/?#]|$)/.exec(t))) return { id: m[1] };
+    if ((m = /(?:^|youtube\.com\/)@([A-Za-z0-9._-]{3,30})(?:[\/?#]|$)/.exec(t))) return { handle: m[1] };
+    return null;
+}
+async function shAddFromBox() {
+    const inp = shEl('shAdd'), btn = shEl('shAddBtn'), t = inp.value.trim();
+    if (!t) return;
+    const p = shParseChannel(t);
+    if (!p) { showToast('Paste an @handle, a channel link or a channel ID (it starts with UC)'); return; }
+    if (p.id && shHas(p.id)) { showToast('That channel is already in your Shorts channels'); inp.value = ''; return; }
+    if (SH.ch.length >= SH_MAX_CH) { showToast(`You can have up to ${SH_MAX_CH} Shorts channels. Remove one first.`); return; }
+    btn.disabled = true;
+    try {
+        const r = await keyedJson(k => `https://www.googleapis.com/youtube/v3/channels?part=snippet&${p.id ? 'id=' + p.id : 'forHandle=' + encodeURIComponent('@' + p.handle)}&key=${k}`);
+        if (r.failed === 'keys') showToast('No working key right now');
+        else if (r.failed) showToast("Couldn't look that channel up");
+        else {
+            const it = (r.data.items || [])[0];
+            if (!it || !CH_ID.test(it.id || '')) showToast('No channel found for that');
+            else {
+                const res = shAddChannel(it.id, decodeEntities((it.snippet || {}).title || ''));
+                inp.value = '';
+                showToast(res === 'have' ? 'That channel is already in your Shorts channels' : res === 'full' ? `You can have up to ${SH_MAX_CH} Shorts channels. Remove one first.` : 'Added ' + decodeEntities((it.snippet || {}).title || 'the channel') + ' to your Shorts channels', res === 'added' ? 'ok' : '');
+            }
+        }
+    } catch (e) { showToast('Could not look that up. Check your connection.'); }
+    finally { btn.disabled = false; }
+}
+/* ---- the "Shorts from these channels" button above Home and search results ---- */
+function shResultChannels() {
+    const seen = new Map();
+    document.querySelectorAll('#homeGrid .vc[data-chid]').forEach(c => { const id = c.dataset.chid; if (CH_ID.test(id) && !seen.has(id)) seen.set(id, c.dataset.channel || ''); });
+    return [...seen].map(([id, name]) => ({ id, name }));
+}
+function shSyncSrc() {
+    const box = shEl('shSrc'); if (!box) return;
+    const n = shResultChannels().length;
+    box.hidden = n === 0 || curPage !== 'home';
+    shEl('shSrcN').textContent = n;
+}
+function shAddFromResults() {
+    let added = 0, had = 0, full = 0;
+    shResultChannels().forEach(c => { const r = shAddChannel(c.id, c.name, true); if (r === 'added') added++; else if (r === 'have') had++; else if (r === 'full') full++; });
+    shSaveChannels();
+    showToast((added ? `Added ${added} channel${added === 1 ? '' : 's'} to Shorts` : 'No new channels') + (had ? `, ${had} already there` : '') + (full ? `, ${full} left out (the limit is ${SH_MAX_CH})` : ''), added ? 'ok' : '');
+    nav('shorts');
+}
+/* ---- loading the feed ---- */
+const shSecs = iso => { const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso || ''); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
+function shOrderList(list) {
+    const a = list.slice();
+    if (SH.newest) return a.sort((x, y) => (y.when || '').localeCompare(x.when || ''));
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+}
+function shToggleOrder() {
+    SH.newest = !SH.newest;
+    try { localStorage.setItem('shOrder', SH.newest ? 'new' : 'shuf'); } catch (e) { /* not saved */ }
+    if (SH.list.length) { SH.list = shOrderList(SH.list); SH.i = 0; shHideMsg(); shPaint(); if (SH.started) { shShowCurrent(); shLoadCurrent(); } } else shPaint();
+}
+async function shLoad(force) {
+    if (!SH.ch.length) { SH.seq++; SH.list = []; SH.state = 'empty'; shPaint(); return; }
+    const key = SH.ch.map(c => c.id).join(',');
+    if (!force && SH.state === 'ready' && SH.key === key && Date.now() - SH.at < SH_TTL) { shPaint(); return; }
+    if (!force && SH.state === 'loading' && SH.loadKey === key) return;
+    const seq = ++SH.seq; SH.state = 'loading'; SH.loadKey = key; SH.err = '';
+    if (SH.started) shPutAway();   // a refresh while watching: pause, and the cover shows while the new feed loads
+    shPaint();
+    let failedKeys = false, failedApi = 0, detFail = false;
+    const raw = [], queue = SH.ch.slice();
+    const worker = async () => {
+        while (queue.length) {
+            const ch = queue.shift();
+            try {
+                const r = await keyedJson(k => `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=${SH_PER_CH}&playlistId=UUSH${ch.id.slice(2)}&key=${k}`);
+                if (seq !== SH.seq) return;
+                if (r.failed === 'keys') failedKeys = true;
+                else if (r.failed) { if (!chMissing(r.error)) failedApi++; }   // a channel with no Shorts list is just empty
+                else (r.data.items || []).forEach(it => {
+                    const id = (it.contentDetails || {}).videoId || ''; if (!isVid(id)) return;
+                    const sn = it.snippet || {}, th = sn.thumbnails || {};
+                    raw.push({ id, title: decodeEntities(sn.title || ''), thumb: (th.high || th.medium || th.default || {}).url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+                        when: (it.contentDetails || {}).videoPublishedAt || sn.publishedAt || '', ch: ch.id, chName: ch.name || decodeEntities(sn.videoOwnerChannelTitle || '') });
+                });
+            } catch (e) { failedApi++; }
+        }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    if (seq !== SH.seq) return;
+    const uniq = [...new Map(raw.map(v => [v.id, v])).values()], det = {};
+    for (let i = 0; i < uniq.length; i += 50) {
+        const ids = uniq.slice(i, i + 50).map(v => v.id).join(',');
+        try {
+            const r = await keyedJson(k => `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,status,statistics&id=${ids}&key=${k}`);
+            if (seq !== SH.seq) return;
+            if (r.failed) { detFail = true; if (r.failed === 'keys') failedKeys = true; continue; }
+            (r.data.items || []).forEach(v => { det[v.id] = v; });
+        } catch (e) { if (seq !== SH.seq) return; detFail = true; }
+    }
+    const out = [];
+    uniq.forEach(v => {
+        const d = det[v.id]; if (!d) return;   // gone or private, or its details did not come
+        const secs = shSecs((d.contentDetails || {}).duration), st = d.status || {};
+        if (!(secs > 0 && secs <= SH_MAX_SEC) || st.embeddable === false || (st.privacyStatus && st.privacyStatus !== 'public')) return;
+        out.push({ ...v, views: Number((d.statistics || {}).viewCount) || 0, secs });
+    });
+    SH.key = key; SH.at = Date.now();
+    if (out.length) {
+        SH.list = shOrderList(out); SH.i = 0; SH.state = 'ready'; SH.resume = false;
+        if (failedKeys || failedApi || detFail) showToast('Some channels could not be loaded. Press Refresh to try again.');
+    } else {
+        SH.list = [];
+        SH.state = 'error';
+        SH.err = failedKeys ? 'No working key right now.' : (failedApi || detFail) ? "Couldn't load Shorts. Check your connection and try again." : 'None of your channels has Shorts that can be played here.';
+        SH.at = 0;
+    }
+    shPaint();
+}
+/* ---- drawing the screen ---- */
+const shCur = () => SH.list[SH.i] || null;
+function shHideMsg() { const m = shEl('shMsg'); if (m) m.hidden = true; }
+function shMsg(t) { const m = shEl('shMsg'); m.textContent = t; m.hidden = false; }
+function shPaint() {
+    const n = SH.ch.length, ready = SH.state === 'ready' && SH.list.length > 0;
+    shEl('shChCt').textContent = n;
+    shEl('shEmpty').hidden = n > 0; shEl('shWrap').hidden = n === 0;
+    shEl('shRefresh').hidden = n === 0; shEl('shOrderBtn').hidden = n === 0;
+    shEl('shOrderBtn').innerHTML = SH.newest ? '🕒 <span class="sh-lbl">Newest first</span>' : '🔀 <span class="sh-lbl">Shuffled</span>';
+    shEl('shOrderBtn').setAttribute('aria-label', SH.newest ? 'Newest first. Press to shuffle' : 'Shuffled. Press to show the newest first');
+    const open = SH.panel || n === 0;
+    shEl('shPanel').hidden = !open; shEl('shChBtn').setAttribute('aria-expanded', String(open));
+    const playing = ready && SH.started;
+    shEl('shCover').hidden = playing;
+    shEl('shGo').hidden = !ready;
+    shEl('shRetry').hidden = SH.state !== 'error';
+    shEl('shCoverHint').hidden = !ready;
+    shEl('shCoverTxt').textContent = SH.state === 'loading' ? 'Loading Shorts…' : SH.state === 'error' ? SH.err : ready ? (SH.resume ? 'Tap to resume' : 'Tap to start') : '';
+    shEl('shGest').style.display = playing ? '' : 'none';
+    if (ready && !SH.started) shShowCurrent();   // while it plays, only a step or a new order redraws the poster and the text
+    ['shCount', 'shPrev', 'shNext', 'shMute', 'shWL', 'shYT', 'shChn', 'shTtl', 'shMeta'].forEach(id => { const el = shEl(id); if (el) el.style.visibility = ready ? '' : 'hidden'; });
+}
+function shShowCurrent() {
+    const v = shCur(); if (!v) return;
+    const poster = shEl('shPoster'); poster.classList.remove('off'); poster.src = v.thumb;
+    shEl('shChn').textContent = v.chName || 'Channel';
+    shEl('shTtl').textContent = v.title;
+    shEl('shMeta').textContent = chMeta({ views: v.views, when: v.when });
+    shEl('shCount').textContent = (SH.i + 1) + ' / ' + SH.list.length;
+    shEl('shYT').href = 'https://www.youtube.com/shorts/' + v.id;
+    shPauseMark(false); shSyncSide();
+}
+function shSyncSide() {
+    const v = shCur(), mute = shEl('shMute'), wl = shEl('shWL');
+    mute.textContent = SH.muted ? '🔇' : '🔊'; mute.setAttribute('aria-pressed', String(SH.muted));
+    const inWL = !!v && isInPlaylist('WL', v.id);
+    wl.classList.toggle('on', inWL); wl.setAttribute('aria-pressed', String(inWL)); wl.textContent = inWL ? '✓' : '⏰';
+}
+function shPauseMark(on) { const p = shEl('shPauseMark'); if (p) p.classList.toggle('on', !!on); }
+/* ---- the player ---- */
+function shApi() {
+    if (window.YT && YT.Player) return Promise.resolve();
+    if (SH.apiP) return SH.apiP;
+    SH.apiP = new Promise((res, rej) => {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => { try { if (prev) prev(); } catch (e) { /* not ours */ } res(); };
+        const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.async = true;
+        sc.onerror = () => { SH.apiP = null; rej(new Error('api')); };
+        document.head.appendChild(sc);
+        setTimeout(() => { if (!(window.YT && YT.Player)) { SH.apiP = null; rej(new Error('timeout')); } }, 12000);
+    });
+    return SH.apiP;
+}
+function shMakePlayer() {
+    const vars = { autoplay: 1, controls: 0, playsinline: 1, rel: 0, modestbranding: 1, fs: 0, iv_load_policy: 3, disablekb: 1, enablejsapi: 1 };
+    if (/^https?:$/.test(location.protocol)) vars.origin = location.origin;
+    SH.player = new YT.Player('shPlayer', { width: '100%', height: '100%', playerVars: vars, events: {
+        onReady: () => { SH.ready = true; if (SH.started) shLoadCurrent(); },
+        onStateChange: shOnState, onError: shOnError } });
+}
+function shLoadCurrent() {
+    const v = shCur(); if (!v || !SH.started || !SH.player || !SH.ready) return;
+    try { if (SH.muted) SH.player.mute(); else SH.player.unMute(); SH.player.loadVideoById(v.id); } catch (e) { /* the next state or error event tells */ }
+}
+async function shStart() {
+    if (SH.state !== 'ready' || !SH.list.length || SH.started) return;
+    closeMiniPlayer();   // two sounds at once would be a bug; the mini player's own queue ends with it
+    SH.started = true; SH.fails = 0; shHideMsg(); shPaint();
+    try { await shApi(); } catch (e) {
+        SH.started = false; shPaint();
+        shMsg("Couldn't load YouTube's player. Check your connection, then tap again."); return;
+    }
+    if (!SH.started) return;   // the person left in the meantime
+    if (!SH.player) shMakePlayer(); else shLoadCurrent();
+}
+function shOnState(e) {
+    const P = (window.YT && YT.PlayerState) || { ENDED: 0, PLAYING: 1, PAUSED: 2 };
+    if (e.data === P.PLAYING) { SH.fails = 0; shEl('shPoster').classList.add('off'); shPauseMark(false); shHideMsg(); }
+    else if (e.data === P.PAUSED) shPauseMark(true);
+    else if (e.data === P.ENDED) { try { SH.player.seekTo(0, true); SH.player.playVideo(); } catch (err) { /* nothing to loop */ } }   // Shorts loop, like in the app
+}
+function shOnError(e) {
+    const code = e && e.data;
+    if (code === 153) {
+        shMsg("YouTube's player refused to start (error 153): it has to know which web page it is on. This happens when the page is opened from a file, or from a viewer that hides its address.");
+        return;
+    }
+    SH.fails++;
+    if (SH.fails >= 5) { shMsg(`Several Shorts in a row would not play (error ${code}). Try again later, or open one on YouTube with ↗.`); try { SH.player.pauseVideo(); } catch (err) { /* already stopped */ } return; }
+    showToast(`Skipped a Short that can't play here (error ${code})`);
+    shStep(1, true);
+}
+function shStep(d, auto) {
+    if (!SH.list.length) return;
+    if (!auto) SH.fails = 0;
+    SH.i = (SH.i + d + SH.list.length) % SH.list.length;
+    shHideMsg(); shShowCurrent(); shLoadCurrent();
+}
+function shTogglePlay() {
+    if (!SH.started) { shStart(); return; }
+    try { if (SH.player.getPlayerState() === 1) SH.player.pauseVideo(); else SH.player.playVideo(); } catch (e) { /* not ready yet */ }
+}
+function shToggleMute() {
+    SH.muted = !SH.muted;
+    try { localStorage.setItem('shMuted', SH.muted ? '1' : '0'); } catch (e) { /* not saved */ }
+    try { if (SH.player && SH.ready) { if (SH.muted) SH.player.mute(); else SH.player.unMute(); } } catch (e) { /* not ready */ }
+    shSyncSide();
+}
+function shToggleWL() {
+    const v = shCur(); if (!v) return;
+    if (isInPlaylist('WL', v.id)) { removeVideoFromPlaylist('WL', v.id); showToast('Removed from Watch Later'); }
+    else { addVideoToPlaylist('WL', { id: v.id, title: v.title, thumbnail: v.thumb, channel: v.chName }); showToast('Added to Watch Later', 'ok'); }
+    shSyncSide();
+}
+/* Leaving the screen, or another video starting, puts the Short away: it pauses and the next visit starts on the cover again. */
+function shPutAway() { if (SH.started) { SH.started = false; SH.resume = true; try { if (SH.player && SH.ready) SH.player.pauseVideo(); } catch (e) { /* already stopped */ } } }
+function shLeave() { shPutAway(); shHideMsg(); shPaint(); }
+function shStop() { if (SH.started) { shPutAway(); shPaint(); } }
+function shOpen() { SH.started = false; shHideMsg(); shSync(); shLoad(false); shPaint(); }
+function bindShorts() {
+    shReadPrefs(); shSync();
+    const g = shEl('shGest'), st = shEl('shStage');
+    let down = null;
+    g.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; try { g.setPointerCapture(e.pointerId); } catch (err) { /* no capture */ } });
+    g.addEventListener('pointerup', e => {
+        if (!down) return;
+        const dx = e.clientX - down.x, dy = e.clientY - down.y, dt = Date.now() - down.t; down = null;
+        if (Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx) * 1.2) shStep(dy < 0 ? 1 : -1);   // swipe up = next, like the app
+        else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 600) shTogglePlay();
+    });
+    g.addEventListener('pointercancel', () => { down = null; });
+    st.addEventListener('wheel', e => {
+        if (curPage !== 'shorts' || !SH.started) return;
+        e.preventDefault();
+        const now = Date.now();
+        if (now - SH.wheelAt < 600 || Math.abs(e.deltaY) < 25) return;
+        SH.wheelAt = now; shStep(e.deltaY > 0 ? 1 : -1);
+    }, { passive: false });
+    shEl('shPrev').onclick = () => shStep(-1); shEl('shNext').onclick = () => shStep(1);
+    shEl('shMute').onclick = shToggleMute; shEl('shWL').onclick = shToggleWL;
+    shEl('shChn').onclick = () => { const v = shCur(); if (v) openChannel(v.ch, v.chName, null); };
+    shEl('shCover').onclick = e => { if (e.target.closest('#shRetry')) return; shStart(); };
+    shEl('shRetry').onclick = () => shLoad(true);
+    document.addEventListener('keydown', e => {
+        if (curPage !== 'shorts' || e.ctrlKey || e.metaKey || e.altKey) return;
+        const ae = document.activeElement, tag = ae ? ae.tagName : '';
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || document.querySelector('.modal-bg.on')) return;
+        const k = e.key;
+        if (k === 'ArrowDown' || k === 'PageDown' || k === 'j' || k === 'J') { e.preventDefault(); shStep(1); }
+        else if (k === 'ArrowUp' || k === 'PageUp' || k === 'k' || k === 'K') { e.preventDefault(); shStep(-1); }
+        else if (k === 'm' || k === 'M') shToggleMute();
+        else if (k === ' ' && (tag === 'BODY' || ae === st)) { e.preventDefault(); shTogglePlay(); }
+    });
+    new MutationObserver(shSyncSrc).observe(shEl('homeGrid'), { childList: true });
+}
+
+/* ═══════════════════════════════════════════
    EXPORT DROPDOWNS
 ═══════════════════════════════════════════ */
 function toggleDropdown(id) {
@@ -3794,6 +4238,7 @@ function syncQueueBar() {
 
 function playVideo(id, title, thumb, keepQ) {
     if (!keepQ) playQ = null;   // a video picked anywhere else ends the play-through
+    shStop();   // a Short that is playing must not run under the mini player
     addToHist(id, title, thumb||`https://i.ytimg.com/vi/${id}/mqdefault.jpg`);
     watched[id] = true;
     localStorage.setItem('watchedVideos', JSON.stringify(watched));
@@ -4237,6 +4682,9 @@ function chRenderShell() {
     const btns = document.getElementById('chBtns'); btns.innerHTML = '';
     const a = document.createElement('a'); a.className = 'ebtn sec'; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.href = 'https://www.youtube.com/channel/' + st.id; a.textContent = 'Open on YouTube ↗';
     btns.appendChild(a);
+    const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'ebtn sec'; sb.id = 'chShBtn';
+    sb.onclick = () => { const sn = chState.info && chState.info.snippet; shToggleChannel(chState.id, (sn && decodeEntities(sn.title || '')) || chState.name); };
+    btns.appendChild(sb); shSyncChButton();
     chRenderTabs();
     document.getElementById('chBody').innerHTML = '';
 }

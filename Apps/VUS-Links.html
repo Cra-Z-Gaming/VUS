@@ -95,7 +95,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
   <div id="list"></div>
 </div>
 <div id="toast"></div>
-<dialog id="dlg"><b>Tag this link</b><small>Tap a tag to agree, or add your own. One per person.</small><div id="chips"></div><b>1. Category (optional)</b><div id="cats"></div><input id="pi" maxlength="19" placeholder="Tap one above or type a new one"><b>2. Tag</b><input id="ti" maxlength="19" list="tl" placeholder="e.g. math"><datalist id="tl"></datalist><small id="prev"></small><button class="btn" id="tadd">Save tag</button><button class="more" id="tx">Close</button></dialog>
+<dialog id="dlg"><b>Tag this link</b><small>Tap a tag to agree, or add your own. One per person.</small><div id="chips"></div><b>1. Category (optional)</b><div id="cats"></div><input id="pi" maxlength="19" placeholder="Tap one above or type a new one"><b>2. Tag (optional)</b><input id="ti" maxlength="19" list="tl" placeholder="e.g. math"><datalist id="tl"></datalist><small id="prev"></small><button class="btn" id="tadd">Save tag</button><button class="more" id="tx">Close</button></dialog>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -129,8 +129,8 @@ $("add").innerHTML=ic("plus")+"Add";
 let uid=null,links={},bl={},tab="today",shown=CFG.pageSize,toastT,view={key:"",ids:[],rk:{}},resort=true,tagF=new Set(),dlgId;
 // Tags are stored as "category/tag", each part under 20 characters. No category means "unknown".
 const cut=s=>String(s).toLowerCase().replace(/\s+/g," ").trim().slice(0,19).trim();
-const norm=t=>{const a=String(t).split("/"),c=cut(a.pop());return c?(cut(a.join(" "))||"unknown")+"/"+c:""};
-const label=t=>t.startsWith("unknown/")?t.slice(8):t.replace("/"," › ");
+const norm=t=>{const a=String(t).split("/"),c=cut(a.pop()),p=cut(a.join(" "))||"unknown";return c||p!=="unknown"?p+"/"+c:""}; // "tool/" is a category on its own
+const label=t=>t.startsWith("unknown/")?t.slice(8):t.replace(/\/$/,"").replace("/"," › ");
 function drawCats(){
   const set=new Set();
   Object.values(links).filter(l=>!l.deleted&&!blocked(l.url)).forEach(l=>tagsOf(l).forEach(([t])=>set.add(par(t))));
@@ -138,12 +138,18 @@ function drawCats(){
   const cur=cut($("pi").value)||"unknown";
   $("cats").replaceChildren(...["unknown",...[...set].sort()].map(p=>{const b=tagBtn(p,()=>{$("pi").value=p==="unknown"?"":p;drawCats()});if(p===cur)b.classList.add("on");return b}));
   const t=norm($("pi").value.replace(/\//g," ")+"/"+$("ti").value);
-  $("prev").textContent=t?"Saves as: "+t.replace("/"," › "):"";
+  $("prev").textContent=t?"Saves as: "+t.replace(/\/$/,"").replace("/"," › "):"";
 }
 const par=t=>t.split("/")[0];
 const tagMatch=t=>!tagF.size||(!!t&&(tagF.has(t)||tagF.has(par(t))));
-function toggleTag(t,on){
-  if(on){if(!t.includes("/"))tagF.forEach(x=>{if(par(x)===t)tagF.delete(x)});tagF.add(t)}else tagF.delete(t);
+// A category is ticked only while all its tags are; unticking one tag keeps the others.
+function toggleTag(t,on,p,kids){
+  if(t===p){tagF.delete(p);kids.forEach(k=>tagF.delete(k));if(on)tagF.add(p)}
+  else{
+    if(tagF.delete(p))kids.forEach(k=>tagF.add(k));
+    on?tagF.add(t):tagF.delete(t);
+    if(kids.length&&kids.every(k=>tagF.has(k))){kids.forEach(k=>tagF.delete(k));tagF.add(p)}
+  }
   shown=CFG.pageSize;render();
 }
 function drawFilter(){
@@ -155,20 +161,22 @@ function drawFilter(){
   const box=$("tbox"),k=JSON.stringify([[...tree],[...tagF]]);
   if(box.dataset.k===k)return;
   box.dataset.k=k;
-  const row=(t,text,sub)=>{
-    const l=document.createElement("label"),c=document.createElement("input"),inherited=sub&&tagF.has(par(t));
-    if(sub)l.className="sub";
-    c.type="checkbox";c.checked=tagF.has(t)||inherited;c.disabled=inherited;c.onchange=()=>toggleTag(t,c.checked);
+  const row=(t,text,p,kids)=>{
+    const l=document.createElement("label"),c=document.createElement("input"),head=t===p;
+    const on=tagF.has(p)||(head?kids.length>0&&kids.every(k=>tagF.has(k)):tagF.has(t));
+    if(!head)l.className="sub";
+    c.type="checkbox";c.checked=on;c.indeterminate=head&&!on&&kids.some(k=>tagF.has(k));
+    c.onchange=()=>toggleTag(t,c.checked,p,kids);
     l.append(c,text);return l;
   };
   const els=[];
-  for(const [p,kids] of tree)els.push(row(p,p),...kids.map(n=>row(n,n.slice(p.length+1),true)));
+  for(const [p,kids] of tree)els.push(row(p,p,p,kids),...kids.map(n=>row(n,n.slice(p.length+1),p,kids)));
   if(tagF.size){const b=document.createElement("button");b.className="more";b.textContent="Clear filters";b.onclick=()=>{tagF.clear();render()};els.push(b)}
   box.replaceChildren(...(els.length?els:["No tags yet"]));
   $("tl").replaceChildren(...[...new Set([...names].map(n=>n.split("/")[1]).filter(Boolean))].map(n=>new Option("",n)));
 }
 // Community tags: one per person per link; the most common one is shown.
-function tagsOf(l){const c=new Map();for(const v of Object.values(l.tags||{})){const t=norm(v);if(t)c.set(t,(c.get(t)||0)+1)}return [...c].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
+function tagsOf(l){const c=new Map();for(const v of Object.values(l.tags||{})){const t=norm(v);if(t)c.set(t,(c.get(t)||0)+1)}return [...c].sort((a,b)=>b[1]-a[1]||a[0].endsWith("/")-b[0].endsWith("/")||a[0].localeCompare(b[0]))}
 function tagBtn(text,fn){const b=document.createElement("button");b.className="tg";b.textContent=text;b.onclick=e=>{e.stopPropagation();fn()};return b}
 function setFilter(t){tagF=new Set(tagF.size===1&&tagF.has(t)?[]:[t]);shown=CFG.pageSize;render()}
 function openTags(id){dlgId=id;$("ti").value=$("pi").value="";drawTags();$("dlg").showModal()}
@@ -236,7 +244,7 @@ function card(l){
   const k=document.createElement("span");k.innerHTML=ic("click",12);k.append((l.clicks||0)+((l.clicks||0)===1?" click":" clicks"));meta.append(t,k);
   if(l.s.red){const f=document.createElement("span");f.className="flag";f.innerHTML=ic("alert",12);f.append("Possible delete");meta.append(f)}
   else if(!l.s.approved){const pr=document.createElement("span");pr.className="prog";pr.innerHTML=`<i style="width:${Math.max(0,Math.min(100,l.s.up/CFG.approveUp*100))}%"></i>`;pr.title=`${l.s.up}/${CFG.approveUp} upvotes to approve`;meta.append(pr)}
-  if(l.tg.length)meta.append(tagBtn(label(l.tg[0][0]),()=>setFilter(l.tg[0][0])));
+  if(l.tg.length)meta.append(tagBtn(label(l.tg[0][0]),()=>setFilter(l.tg[0][0].replace(/\/$/,""))));
   meta.append(tagBtn(l.tg.length?"+":"+ tag",()=>openTags(l.id)));
   m.append(h,p,meta);
   const vt=document.createElement("div");vt.className="vt";
@@ -327,7 +335,7 @@ async function submit(){
 
 $("add").onclick=submit;
 document.addEventListener("click",e=>{if(!e.composedPath().includes($("tagf")))$("tagf").open=false});
-const saveTag=()=>{const t=norm($("pi").value.replace(/\//g," ")+"/"+$("ti").value);if(t)setMyTag(t);else $("prev").textContent="Type a tag first"};
+const saveTag=()=>{const t=norm($("pi").value.replace(/\//g," ")+"/"+$("ti").value);if(t)setMyTag(t);else $("prev").textContent="Pick a category or type a tag"};
 $("tadd").onclick=saveTag;
 for(const id of ["pi","ti"]){$(id).oninput=drawCats;$(id).onkeydown=e=>{if(e.key==="Enter")saveTag()}}
 $("tx").onclick=()=>$("dlg").close();
