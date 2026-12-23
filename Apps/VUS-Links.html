@@ -135,12 +135,15 @@ function drawCats(){
   const set=new Set();
   Object.values(links).filter(l=>!l.deleted&&!blocked(l.url)).forEach(l=>tagsOf(l).forEach(([t])=>set.add(par(t))));
   set.delete("unknown");
-  const cur=cut($("pi").value)||"unknown";
-  $("cats").replaceChildren(...["unknown",...[...set].sort()].map(p=>{const b=tagBtn(p,()=>{$("pi").value=p==="unknown"?"":p;drawCats()});if(p===cur)b.classList.add("on");return b}));
-  const t=norm($("pi").value.replace(/\//g," ")+"/"+$("ti").value);
+  const have=linkCat(),cur=cut($("pi").value)||have||"unknown";
+  $("cats").replaceChildren(...[...(have?[]:["unknown"]),...[...set].sort()].map(p=>{const b=tagBtn(p,()=>{$("pi").value=p==="unknown"?"":p;drawCats()});if(p===cur)b.classList.add("on");return b}));
+  const t=draft();
   $("prev").textContent=t?"Saves as: "+t.replace(/\/$/,"").replace("/"," › "):"";
 }
 const par=t=>t.split("/")[0];
+// The open link's current category, if it has one. A blank category box keeps it.
+const linkCat=()=>tagsOf(links[dlgId]||{}).map(([t])=>par(t)).find(p=>p!=="unknown")||"";
+const draft=()=>norm(($("pi").value.replace(/\//g," ").trim()||linkCat())+"/"+$("ti").value);
 const tagMatch=t=>!tagF.size||(!!t&&(tagF.has(t)||tagF.has(par(t))));
 // A category is ticked only while all its tags are; unticking one tag keeps the others.
 function toggleTag(t,on,p,kids){
@@ -179,7 +182,7 @@ function drawFilter(){
 function tagsOf(l){const c=new Map();for(const v of Object.values(l.tags||{})){const t=norm(v);if(t)c.set(t,(c.get(t)||0)+1)}return [...c].sort((a,b)=>b[1]-a[1]||a[0].endsWith("/")-b[0].endsWith("/")||a[0].localeCompare(b[0]))}
 function tagBtn(text,fn){const b=document.createElement("button");b.className="tg";b.textContent=text;b.onclick=e=>{e.stopPropagation();fn()};return b}
 function setFilter(t){tagF=new Set(tagF.size===1&&tagF.has(t)?[]:[t]);shown=CFG.pageSize;render()}
-function openTags(id){dlgId=id;$("ti").value=$("pi").value="";drawTags();$("dlg").showModal()}
+function openTags(id){dlgId=id;$("ti").value="";$("pi").value=linkCat();drawTags();$("dlg").showModal()}
 function drawTags(){
   const l=links[dlgId];if(!l)return $("dlg").close();
   const mine=norm((l.tags||{})[uid]||"");
@@ -335,7 +338,7 @@ async function submit(){
 
 $("add").onclick=submit;
 document.addEventListener("click",e=>{if(!e.composedPath().includes($("tagf")))$("tagf").open=false});
-const saveTag=()=>{const t=norm($("pi").value.replace(/\//g," ")+"/"+$("ti").value);if(t)setMyTag(t);else $("prev").textContent="Pick a category or type a tag"};
+const saveTag=()=>{const t=draft();if(t)setMyTag(t);else $("prev").textContent="Pick a category or type a tag"};
 $("tadd").onclick=saveTag;
 for(const id of ["pi","ti"]){$(id).oninput=drawCats;$(id).onkeydown=e=>{if(e.key==="Enter")saveTag()}}
 $("tx").onclick=()=>$("dlg").close();
