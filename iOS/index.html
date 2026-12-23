@@ -981,7 +981,7 @@ if (window !== window.parent && window.name === APP_FRAME && !window.vusApp && l
 }
 
 // ===================== Settings you may want to change =====================
-const VERSION = '3.5 (21.12.2026)';
+const VERSION = '3.6 (22.12.2026)';
 // Where the App Store gets its apps. jsDelivr first (what the user asked for), GitHub as backup.
 const SRC = {
   cdn: 'https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/apps.json',
@@ -5779,7 +5779,7 @@ document.addEventListener('contextmenu', e => { if (e.target.closest && e.target
 addEventListener('resize', layout);
 if (qs.has('reset')) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 applyWall(); applyBright(); applyVol(); applyLook(); drawStatus(); layout(); renderHome(); drawBadge(); drawLockNote(); drawLockList(); tick(); setInterval(tick, 2000);
-if (passcode() || (S.lockOnStart && !qs.has('nolock'))) { locked = true; setBody(); }   // a passcode always starts locked
+if (passcode() || (S.lockOnStart && !qs.has('nolock'))) { locked = true; setBody(); setTimeout(startQuiet, 900); }   // a passcode always starts locked; Phone and Messages still start, so calls and messages arrive
 else { locked = false; lockEl.classList.add('gone'); lockEl.style.transform = 'translateY(-100%)'; setBody(); setTimeout(startQuiet, 900); }
 refreshStore(); dndSync(true); tmBoot();
 setInterval(() => { if (!document.hidden && Date.now() - S.lastCheck > 20 * 60000) checkUpdates(); }, 5 * 60000);

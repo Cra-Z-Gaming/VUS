@@ -85,7 +85,7 @@ h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
 .cb i{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);font-style:normal}
 .cb.r i{background:var(--red)}.cb.g i{background:var(--green)}
 .cb.mute.on i{background:#fff;color:#000}
-.cb.cam.on i{background:#fff;color:#000}
+.cb.cam.on i,.cb.opt.on i{background:#fff;color:#000}
 #rvid,#lvid{position:absolute;object-fit:cover;background:#000;display:none}
 #rvid{inset:0;width:100%;height:100%;z-index:0}
 #lvid{z-index:2;top:58px;right:14px;width:92px;height:124px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.5);transform:scaleX(-1)}
@@ -98,6 +98,19 @@ h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
 #callui.rv .st{text-shadow:0 1px 6px rgba(0,0,0,.7)}
 #callui.btn4 .cb i{width:58px;height:58px}
 #callui.btn4 .cbtns{gap:18px}
+#callui.btn5 .cb i{width:52px;height:52px}
+#callui.btn5 .cbtns{gap:12px}
+#callui{touch-action:none}
+#callui>#opts{position:absolute;left:12px;right:12px;bottom:150px;z-index:6;background:rgba(28,28,30,.94);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:18px;padding:14px 16px 16px;display:none;flex-direction:column;gap:10px}
+#callui>#opts.on{display:flex}
+#opts .oh{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:17px}
+#opts .ol{font-size:13px;color:var(--dim)}
+#opts .seg{display:flex;gap:6px}
+#opts .seg button{flex:1;padding:9px 0;border-radius:10px;background:var(--card2);font-size:14px;font-weight:600}
+#opts .seg button.on{background:#fff;color:#000}
+#opts .zr{display:flex;align-items:center;gap:10px}
+#opts .zr input{flex:1;accent-color:#fff}
+#opts .zr b{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
 .toast{position:absolute;left:12px;right:12px;top:10px;z-index:60;background:#2c2c2e;border-radius:16px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);transform:translateY(-140%);transition:transform .35s cubic-bezier(.2,.85,.25,1)}
 .toast.show{transform:none}
 .toast b{display:block;font-size:14px}.toast span{font-size:13.5px;color:#d1d1d6;display:block}
@@ -134,6 +147,7 @@ h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
   <div class="st" id="cst"></div>
   <div class="sp"></div>
   <div class="cbtns" id="cbtns"></div>
+  <div id="opts"></div>
 </div>
 
 <div id="toast" class="toast"></div>
@@ -213,6 +227,7 @@ const ICONS = {
 };
 
 ICONS.cam = '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="6" width="13" height="12" rx="3"/><path d="m16.5 10.2 5-3v9.6l-5-3z"/></svg>';
+ICONS.more = '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 ICONS.flip = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-1.5-2h-7L7 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M9.5 14a3 3 0 0 1 5-1.6M14.5 14a3 3 0 0 1-5 1.6"/></svg>';
 
 // ---------- state ----------
@@ -560,21 +575,25 @@ const VQ = {
   '1080': { w: 1920, h: 1080, fps: 30, kbps: 4000, label: '1080p \u00b7 lots of data' }
 };
 const vqKey = () => { const k = ls.get('phone_vq'); return VQ[k] ? k : '480'; };
-async function getCam(facing) {
+const vqOf = cl => (cl && VQ[cl.vq]) ? cl.vq : vqKey();   // this call's quality (changed in the call's options), else the Account setting
+async function getCam(facing, qk, devId) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser cannot use the camera here.');
-  const q = VQ[vqKey()];
-  try { return await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing || 'user', width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: q.fps } } }); }
+  const q = VQ[qk && VQ[qk] ? qk : vqKey()];
+  const v = { width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: q.fps } };
+  if (devId) v.deviceId = { exact: devId }; else v.facingMode = facing || 'user';
+  try { return await navigator.mediaDevices.getUserMedia({ video: v }); }
   catch (e) { throw new Error('Camera blocked. Allow it in the browser, and close any other app that is using it.'); }
 }
 async function tuneSender(cl) {   // cap the bitrate and frame rate of what we send
   try {
-    const s = cl.vs; if (!s) return; const q = VQ[vqKey()], p = s.getParameters();
+    const s = cl.vs; if (!s) return; const q = VQ[vqOf(cl)], p = s.getParameters();
     if (!p.encodings || !p.encodings.length) p.encodings = [{}];
     p.encodings[0].maxBitrate = q.kbps * 1000; p.encodings[0].maxFramerate = q.fps;
     await s.setParameters(p);
   } catch (e) {}
 }
-function stopCam(cl) { if (cl.cam) { cl.cam.getTracks().forEach(t => t.stop()); cl.cam = null; } }
+function dzClear(cl) { if (cl.dz) { clearInterval(cl.dz.t); try { cl.dz.v.srcObject = null; } catch (e) {} cl.dz = null; } cl.prev = null; }
+function stopCam(cl) { dzClear(cl); cl.zoom = 1; cl.opts = false; if (cl.cam) { cl.cam.getTracks().forEach(t => t.stop()); cl.cam = null; } }
 function ctl(cl, m) { try { if (cl.dc && cl.dc.readyState === 'open') cl.dc.send(JSON.stringify(m)); } catch (e) {} }   // tiny control channel: tells the other side our camera is on or off
 function bindDC(cl, dc) {
   cl.dc = dc;
@@ -585,27 +604,107 @@ async function attachCam(cl) {
   const t = cl.cam && cl.cam.getVideoTracks()[0]; if (!t) return;
   cl.usedVideo = true;
   if (cl.vs) { try { await cl.vs.replaceTrack(t); } catch (e) { console.warn(e); } tuneSender(cl); ctl(cl, { v: true }); }
-  if (cl.multi == null && navigator.mediaDevices.enumerateDevices) navigator.mediaDevices.enumerateDevices().then(d => { cl.multi = d.filter(x => x.kind === 'videoinput').length > 1; if (call === cl) ui(); }).catch(() => {});
+  refreshCams(cl); setTimeout(() => refreshCams(cl), 700); setTimeout(() => refreshCams(cl), 2000);   // the list is only complete once the camera has really started
   ui();
+}
+function refreshCams(cl) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  navigator.mediaDevices.enumerateDevices().then(d => {
+    const v = d.filter(x => x.kind === 'videoinput'); cl.devs = v;
+    cl.multi = v.length > 1 ? true : (v.length === 1 && v[0].label ? false : undefined);   // unknown (undefined) still shows the flip button
+    if (call === cl) ui();
+  }).catch(() => {});
 }
 async function toggleCam() {
   const cl = call; if (!cl || cl.label) return;
   if (cl.cam) { if (cl.vs) cl.vs.replaceTrack(null).catch(() => {}); stopCam(cl); ctl(cl, { v: false }); ui(); return; }
-  let s; try { s = await getCam(cl.facing); } catch (e) { fail(e); return; }
+  let s; try { s = await getCam(cl.facing, vqOf(cl)); } catch (e) { fail(e); return; }
   if (call !== cl) { s.getTracks().forEach(t => t.stop()); return; }
   cl.cam = s; attachCam(cl);
 }
 async function flipCam() {
   const cl = call; if (!cl || !cl.cam) return;
-  const next = cl.facing === 'environment' ? 'user' : 'environment';
+  const old = cl.cam.getVideoTracks()[0], st = old ? old.getSettings() : {};
+  let next = cl.facing === 'environment' ? 'user' : 'environment', dev = null;
+  if (!st.facingMode && cl.devs && cl.devs.length > 1) {   // a computer: go to the next camera
+    const i = cl.devs.findIndex(x => x.deviceId === st.deviceId); dev = cl.devs[(i + 1) % cl.devs.length].deviceId; next = cl.facing;
+  }
+  dzClear(cl); cl.zoom = 1;
   cl.cam.getTracks().forEach(t => t.stop());
-  try { cl.cam = await getCam(next); cl.facing = next; }
+  try { cl.cam = await getCam(next, vqOf(cl), dev); cl.facing = next; }
   catch (e) {
-    try { cl.cam = await getCam(cl.facing); } catch (e2) { cl.cam = null; if (cl.vs) cl.vs.replaceTrack(null).catch(() => {}); ctl(cl, { v: false }); }
+    try { cl.cam = await getCam(cl.facing, vqOf(cl)); } catch (e2) { cl.cam = null; if (cl.vs) cl.vs.replaceTrack(null).catch(() => {}); ctl(cl, { v: false }); }
     fail(e);
   }
   if (call === cl && cl.cam) await attachCam(cl); else if (call === cl) ui();
+  if (call === cl && cl.opts) drawOpts();
 }
+// ----- quality and zoom while on a call
+async function setQuality(k) {
+  const cl = call; if (!cl || !VQ[k]) return; cl.vq = k;
+  const q = VQ[k], t = cl.cam && cl.cam.getVideoTracks()[0];
+  if (t) {
+    try { await t.applyConstraints({ width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: q.fps } }); }
+    catch (e) {   // this camera will not change on the fly: restart it
+      const z = cl.zoom || 1; dzClear(cl); cl.zoom = 1; cl.cam.getTracks().forEach(x => x.stop());
+      try { cl.cam = await getCam(cl.facing, k); } catch (e2) { cl.cam = null; if (cl.vs) cl.vs.replaceTrack(null).catch(() => {}); ctl(cl, { v: false }); fail(e2); }
+      if (call === cl && cl.cam) await attachCam(cl);
+      if (call === cl && cl.cam && z > 1) setZoom(z);
+    }
+    if (call === cl && cl.dz) { const z = cl.zoom; dzClear(cl); digiStart(cl); cl.zoom = z; }   // the zoom picture is rebuilt at the new size
+    tuneSender(cl);
+  }
+  if (call === cl) { ui(); drawOpts(); }
+}
+const zoomCap = t => { try { const c = t && t.getCapabilities && t.getCapabilities(); return c && c.zoom ? c.zoom : null; } catch (e) { return null; } };
+function zoomMax(cl) { const t = cl.cam && cl.cam.getVideoTracks()[0], c = zoomCap(t); return c ? Math.min(c.max, 10) : 4; }
+function digiStart(cl) {   // browsers without camera zoom: crop and scale ourselves, and send that picture
+  const src = cl.cam && cl.cam.getVideoTracks()[0]; if (!src || !cl.vs) return;
+  const q = VQ[vqOf(cl)], v = document.createElement('video'), cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  v.muted = true; v.playsInline = true; v.srcObject = new MediaStream([src]); v.play().catch(() => {});
+  const draw = () => {
+    const vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return;
+    const sc = Math.min(1, q.w / Math.max(vw, vh)), ow = Math.round(vw * sc), oh = Math.round(vh * sc);
+    if (cv.width !== ow || cv.height !== oh) { cv.width = ow; cv.height = oh; }
+    const z = cl.zoom || 1, sw = vw / z, sh = vh / z;
+    cx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, ow, oh);
+  };
+  draw();
+  const out = cv.captureStream(q.fps); cl.dz = { v, cv, t: setInterval(draw, Math.round(1000 / q.fps)) }; cl.prev = out;   // a timer, not animation frames, so it keeps running when Phone is not on screen
+  const nt = out.getVideoTracks()[0]; if (nt) cl.vs.replaceTrack(nt).catch(() => {});
+}
+function digiStop(cl) { const t = cl.cam && cl.cam.getVideoTracks()[0]; dzClear(cl); if (t && cl.vs) cl.vs.replaceTrack(t).catch(() => {}); }
+function setZoom(z) {
+  const cl = call; if (!cl || !cl.cam) return;
+  z = Math.max(1, Math.min(zoomMax(cl), z || 1)); if (Math.abs(z - 1) < .05) z = 1;
+  cl.zoom = z;
+  const t = cl.cam.getVideoTracks()[0];
+  if (zoomCap(t)) t.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {});
+  else if (z > 1) { if (!cl.dz) digiStart(cl); }
+  else if (cl.dz) digiStop(cl);
+  ui();
+  const r = $('#zr'), l = $('#zl'); if (r && +r.value !== z) r.value = z; if (l) l.textContent = z.toFixed(1) + '\u00d7';
+}
+function drawOpts() {
+  const cl = call, o = $('#opts'); if (!cl || !o) return; o.textContent = '';
+  const h = el('div', 'oh'), x = el('button', 'link', 'Done'); x.onclick = () => { cl.opts = false; ui(); }; h.append(el('span', '', 'Camera'), x); o.append(h);
+  o.append(el('div', 'ol', 'Quality you send (this call only)'));
+  const sg = el('div', 'seg'), cur = vqOf(cl);
+  Object.keys(VQ).forEach(k => { const b = el('button', k === cur ? 'on' : '', k + 'p'); b.onclick = () => setQuality(k); sg.append(b); }); o.append(sg);
+  o.append(el('div', 'ol', 'Zoom (you can also pinch the screen)'));
+  const zr = el('div', 'zr'), r = el('input'), l = el('b', '', (cl.zoom || 1).toFixed(1) + '\u00d7'); l.id = 'zl';
+  r.type = 'range'; r.id = 'zr'; r.min = 1; r.max = zoomMax(cl); r.step = .1; r.value = cl.zoom || 1; r.oninput = () => setZoom(+r.value);
+  zr.append(r, l); o.append(zr);
+}
+// pinch to zoom on the call screen
+(() => {
+  const cu = $('#callui'), pts = new Map(); let d0 = 0, z0 = 1;
+  const dist = () => { const a = [...pts.values()]; return Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); };
+  cu.addEventListener('pointerdown', e => { if (!call || !call.cam) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { d0 = dist(); z0 = call.zoom || 1; } });
+  cu.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2 && d0 > 10 && call && call.cam) setZoom(z0 * dist() / d0); });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; };
+  cu.addEventListener('pointerup', up); cu.addEventListener('pointercancel', up);
+})();
 function tone(on, incoming) {
   clearInterval(ringI); if (!on) return;
   try {
@@ -623,10 +722,11 @@ function ui() {
   const c = call, on = !!c; $('#callui').classList.toggle('on', on); if (!on) return;
   $('#cav').textContent = ''; $('#cav').append(avatar(c.peer.name, c.peer.username, 110));
   $('#cwho').textContent = c.peer.name;
-  $('#cst').textContent = c.label || ({ calling: 'calling\u2026', ringing: 'VUS Phone audio', connecting: 'connecting\u2026', live: mmss(c.secs || 0) })[c.state] || '';
+  $('#cst').textContent = c.label || ({ calling: 'calling\u2026', ringing: 'VUS Phone audio', connecting: 'connecting\u2026', live: c.recon ? 'reconnecting\u2026' : mmss(c.secs || 0) })[c.state] || '';
   const cu = $('#callui'), lv = $('#lvid');
-  cu.classList.remove('btn4'); cu.classList.toggle('rv', !!c.rv && !c.label); cu.classList.toggle('lv', !!c.cam);
-  if (lv.srcObject !== (c.cam || null)) { lv.srcObject = c.cam || null; if (c.cam) lv.play().catch(() => {}); }
+  cu.classList.toggle('rv', !!c.rv && !c.label); cu.classList.toggle('lv', !!c.cam);
+  const pv = c.prev || c.cam || null;   // while digitally zoomed, the preview is the zoomed picture we send
+  if (lv.srcObject !== pv) { lv.srcObject = pv; if (pv) lv.play().catch(() => {}); }
   lv.classList.toggle('full', !!c.cam && c.state !== 'live'); lv.classList.toggle('back', c.facing === 'environment');
   if (c.state === 'ringing' && !c.label && c.video) $('#cst').textContent = 'FaceTime video';
   const bt = $('#cbtns'); bt.textContent = '';
@@ -635,10 +735,13 @@ function ui() {
   else if (!c.label) {
     if (c.state === 'live' || c.state === 'connecting') {
       bt.append(mk('mute' + (c.muted ? ' on' : ''), ICONS.mic, 'mute', toggleMute), mk('cam' + (c.cam ? ' on' : ''), ICONS.cam, c.cam ? 'camera' : 'FaceTime', toggleCam));
-      if (c.cam && c.multi) { bt.append(mk('', ICONS.flip, 'flip', flipCam)); cu.classList.add('btn4'); }
+      if (c.cam && c.multi !== false) bt.append(mk('', ICONS.flip, 'flip', flipCam));
+      if (c.cam) bt.append(mk('opt' + (c.opts ? ' on' : ''), ICONS.more, 'options', () => { c.opts = !c.opts; if (c.opts) drawOpts(); ui(); }));
     }
     bt.append(mk('r', ICONS.end, 'End', () => hangUp()));
   }
+  const nb = bt.children.length; cu.classList.toggle('btn4', nb === 4); cu.classList.toggle('btn5', nb >= 5);
+  $('#opts').classList.toggle('on', !!c.opts && !!c.cam && !c.label);
 }
 function toggleMute() { if (!call || !call.stream) return; call.muted = !call.muted; call.stream.getAudioTracks().forEach(t => t.enabled = !call.muted); ui(); }
 
@@ -675,11 +778,45 @@ function makePC(cl) {
   };
   pc.onconnectionstatechange = () => {
     if (call !== cl) return; const s = pc.connectionState;
-    if (s === 'connected') { clearTimeout(cl.dcT); if (cl.cam) tuneSender(cl); if (cl.state !== 'live') { cl.state = 'live'; cl.liveAt = Date.now(); cl.secs = 0; cl.tick = setInterval(() => { cl.secs = Math.floor((Date.now() - cl.liveAt) / 1000); ui(); }, 1000); ui(); } }
+    if (s === 'connected') { clearTimeout(cl.dcT); reconDone(cl); if (cl.cam) tuneSender(cl); if (cl.state === 'live') ui(); if (cl.state !== 'live') { cl.state = 'live'; cl.liveAt = Date.now(); cl.secs = 0; cl.tick = setInterval(() => { cl.secs = Math.floor((Date.now() - cl.liveAt) / 1000); ui(); }, 1000); ui(); } }
+    else if (cl.state === 'live' && (s === 'failed' || s === 'disconnected')) reconStart(cl);   // a call that was working: try to get it back
     else if (s === 'failed') { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Connection failed. A TURN server may be needed on this network.'); }
     else if (s === 'disconnected') { clearTimeout(cl.dcT); cl.dcT = setTimeout(() => { if (call === cl && pc.connectionState === 'disconnected') { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Connection lost'); } }, 8000); }
   };
 }
+// ----- keeping a call alive when the network changes (Wi-Fi to mobile data, a dropped signal): restart the connection path, same call
+function reconStart(cl) {
+  if (cl.recon || call !== cl) return; cl.recon = true; cl.reconAt = Date.now(); ui();
+  const step = () => {
+    if (call !== cl || !cl.recon) return;
+    if (cl.pc && cl.pc.connectionState === 'connected' && Date.now() - cl.reconAt > 6000) { reconDone(cl); ui(); return; }   // it has been fine for a while
+    if (Date.now() - cl.reconAt > 25000) { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Connection lost'); return; }
+    restartIce(cl); cl.reconT = setTimeout(step, 4000);
+  };
+  cl.reconT = setTimeout(step, 1200);
+}
+function reconDone(cl) { clearTimeout(cl.reconT); if (cl.recon) { cl.recon = false; cl.reconAt = 0; } }
+async function restartIce(cl) {
+  const pc = cl.pc; if (call !== cl || !pc || !pc.remoteDescription || cl.restarting || pc.connectionState === 'closed') return;
+  cl.restarting = true;
+  try {
+    if (pc.signalingState === 'have-local-offer' && cl.restartAt && Date.now() - cl.restartAt > 6000) await pc.setLocalDescription({ type: 'rollback' });   // our last offer never got an answer
+    if (pc.signalingState !== 'stable') return;
+    const off = await pc.createOffer({ iceRestart: true });
+    if (call !== cl || pc.signalingState !== 'stable') return;
+    await pc.setLocalDescription(off); cl.restartAt = Date.now();
+    sig(cl.peer.id, 'offer', { callId: cl.id, sdp: { type: off.type, sdp: off.sdp } });
+  } catch (e) { console.warn(e); }
+  finally { cl.restarting = false; }
+}
+let netT = 0;
+function netChanged(off) {
+  const cl = call; if (!cl || !cl.pc || cl.state !== 'live') return;
+  if (off) { reconStart(cl); return; }
+  clearTimeout(netT); netT = setTimeout(() => { if (call === cl) restartIce(cl); }, 800);
+}
+addEventListener('online', () => netChanged(false)); addEventListener('offline', () => netChanged(true));
+try { if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => netChanged(false)); } catch (e) {}
 async function flush(cl) { while (cl.pending.length) { try { await cl.pc.addIceCandidate(cl.pending.shift()); } catch (e) {} } }
 
 async function onSignal(p) {
@@ -700,13 +837,14 @@ async function onSignal(p) {
       clearTimeout(cl.timeout); tone(false); cl.state = 'connecting'; ui(); makePC(cl);
       const off = await cl.pc.createOffer(); await cl.pc.setLocalDescription(off);
       sig(cl.peer.id, 'offer', { callId: cl.id, sdp: { type: off.type, sdp: off.sdp } });
-    } else if (kind === 'offer' && cl.dir === 'in' && cl.pc) {
+    } else if (kind === 'offer' && cl.pc && (cl.dir === 'in' || cl.pc.remoteDescription)) {   // the first offer, or a restart from either side
+      if (cl.pc.signalingState === 'have-local-offer') { if (cl.dir === 'out') return; await cl.pc.setLocalDescription({ type: 'rollback' }); }   // both restarted at once: the caller wins
       await cl.pc.setRemoteDescription(d.sdp); await flush(cl);
-      const vt = cl.pc.getTransceivers().find(x => x.receiver.track && x.receiver.track.kind === 'video');   // use the slot the offer created, so our camera can send through it
+      const vt = cl.vs ? null : cl.pc.getTransceivers().find(x => x.receiver.track && x.receiver.track.kind === 'video');   // use the slot the offer created, so our camera can send through it
       if (vt) { vt.direction = 'sendrecv'; cl.vs = vt.sender; const ct = cl.cam && cl.cam.getVideoTracks()[0]; if (ct) await vt.sender.replaceTrack(ct).catch(() => {}); }
       const ans = await cl.pc.createAnswer(); await cl.pc.setLocalDescription(ans);
       sig(cl.peer.id, 'answer', { callId: cl.id, sdp: { type: ans.type, sdp: ans.sdp } });
-    } else if (kind === 'answer' && cl.pc) { await cl.pc.setRemoteDescription(d.sdp); await flush(cl); }
+    } else if (kind === 'answer' && cl.pc) { await cl.pc.setRemoteDescription(d.sdp); await flush(cl); if (cl.recon && cl.pc.connectionState === 'connected') { reconDone(cl); ui(); } }
     else if (kind === 'ice') { if (cl.pc && cl.pc.remoteDescription) { try { await cl.pc.addIceCandidate(d.c); } catch (e) {} } else cl.pending.push(d.c); }
     else if (kind === 'call-decline') { cl.outcome = 'declined'; finish(cl, d.busy ? 'Busy' : 'Declined'); }
     else if (kind === 'call-cancel') { finish(cl, 'Missed call'); }
@@ -723,7 +861,7 @@ function hangUp() {
 function endLocal(label) { if (call) finish(call, label); }
 function finish(cl, label) {
   if (call !== cl) return; call = null;
-  tone(false); clearTimeout(cl.timeout); clearTimeout(cl.dcT); clearInterval(cl.tick);
+  tone(false); clearTimeout(cl.timeout); clearTimeout(cl.dcT); clearTimeout(cl.reconT); clearInterval(cl.tick);
   if (cl.stream) cl.stream.getTracks().forEach(t => t.stop());
   if (cl.pc) { try { cl.pc.close(); } catch (e) {} }
   $('#remote').srcObject = null; stopCam(cl); cl.rv = false; $('#rvid').srcObject = null; $('#lvid').srcObject = null; try { if (cl.dc) cl.dc.close(); } catch (e) {}
