@@ -48,6 +48,10 @@ h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
 .row .go{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--green);flex:none}
 .empty{padding:60px 36px;text-align:center;color:var(--dim);line-height:1.4;white-space:pre-line}
 .av{border-radius:50%;display:grid;place-items:center;font-weight:600;color:#fff;flex:none}
+.avw{position:relative;flex:none;display:flex}
+.dot{position:absolute;right:0;bottom:0;width:30%;height:30%;max-width:16px;max-height:16px;min-width:9px;min-height:9px;border-radius:50%;background:var(--green);border:2px solid #000;display:none}
+.dot.on{display:block}
+.olt{font-size:13px;color:var(--green);min-height:16px}
 .field{background:var(--card2);border-radius:12px;padding:12px 14px;font-size:16px;width:100%}
 .dialbox{padding:0 16px;display:flex;flex-direction:column;gap:12px}
 .callbtn{width:64px;height:64px;border-radius:50%;background:var(--green);display:grid;place-items:center;margin:6px auto}
@@ -212,7 +216,13 @@ ICONS.cam = '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"
 ICONS.flip = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-1.5-2h-7L7 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M9.5 14a3 3 0 0 1 5-1.6M14.5 14a3 3 0 0 1-5 1.6"/></svg>';
 
 // ---------- state ----------
-let sb = null, me = null, ch = null, tab = 'recents', contacts = [], logs = [];
+let sb = null, me = null, ch = null, pch = null, tab = 'recents', contacts = [], logs = [];
+let online = new Set();   // who has Phone running right now (Realtime presence)
+function withDot(av, id) { const w = el('div', 'avw'), d = el('i', 'dot' + (online.has(id) ? ' on' : '')); d.dataset.u = id; w.append(av, d); return w; }
+function paintOnline() {
+  document.querySelectorAll('.dot[data-u]').forEach(d => d.classList.toggle('on', online.has(d.dataset.u)));
+  document.querySelectorAll('.olt[data-u]').forEach(d => { d.textContent = online.has(d.dataset.u) ? 'Online' : ''; });
+}
 const nameOf = u => (u && (u.display_name || u.username)) || 'Unknown';
 function contactName(u) { const c = contacts.find(x => x.id === u.id); return (c && c.nickname) || nameOf(u); }
 
@@ -332,6 +342,7 @@ async function enter(user) {
 function leave() {
   if (call) endLocal('Signed out');
   if (ch) { try { sb.removeChannel(ch); } catch (e) {} ch = null; }
+  if (pch) { try { sb.removeChannel(pch); } catch (e) {} pch = null; } online = new Set();
   me = null; contacts = []; logs = []; $('#sheets').textContent = ''; showAuth();
 }
 
@@ -354,7 +365,7 @@ function drawTabs() {
   TABS.forEach(([k, label, ic]) => { const b = el('button', k === tab ? 'on' : ''); b.innerHTML = ICONS[ic]; b.append(el('span', '', label)); b.onclick = () => { tab = k; drawTabs(); render(); }; t.append(b); });
 }
 function personRow(u, sub, right, onTap, callBtn) {
-  const row = el('div', 'row'); row.append(avatar(contactName(u), u.username, 42));
+  const row = el('div', 'row'); row.append(withDot(avatar(contactName(u), u.username, 42), u.id));
   const mid = el('div', 'mid'); mid.append(el('div', 'nm', contactName(u)), el('div', 'sm', sub)); row.append(mid);
   if (right) row.append(el('div', 'tm', right));
   if (callBtn) { const g = el('button', 'go'); g.innerHTML = ICONS.phone; g.onclick = e => { e.stopPropagation(); startCall(u); }; row.append(g); }
@@ -476,7 +487,8 @@ function openAdd() {
 }
 function openPerson(u) {
   const S = openSheet('Contact'), b = S.body, c = contacts.find(x => x.id === u.id);
-  const p = el('div', 'person'); p.append(avatar(contactName(u), u.username, 84), el('div', 'n', contactName(u)), el('div', 'dim', '@' + u.username)); b.append(p);
+  const p = el('div', 'person'); const ol = el('div', 'olt', online.has(u.id) ? 'Online' : ''); ol.dataset.u = u.id;
+  p.append(withDot(avatar(contactName(u), u.username, 84), u.id), el('div', 'n', contactName(u)), el('div', 'dim', '@' + u.username), ol); b.append(p);
   const blk = el('button', 'link', '\u2026'); b.append(blk);
   const drawBlk = async () => {
     const r = await sb.from('blocks').select('blocked').eq('blocked', u.id), on = !!(r.data && r.data.length);
@@ -527,6 +539,11 @@ function startRealtime() {
     ch = sb.channel('call:' + me.id, { config: { private: true } })
       .on('broadcast', { event: 'signal' }, ({ payload }) => onSignal(payload))
       .subscribe();
+    if (pch) { try { sb.removeChannel(pch); } catch (e) {} pch = null; }
+    const pc = sb.channel('online', { config: { presence: { key: me.id } } });
+    pch = pc;
+    pc.on('presence', { event: 'sync' }, () => { try { online = new Set(Object.keys(pc.presenceState())); } catch (e) { online = new Set(); } paintOnline(); })
+      .subscribe(s => { if (s === 'SUBSCRIBED') { try { pc.track({ at: Date.now() }); } catch (e) {} } });
   })();
 }
 function sig(to, kind, data) { sb.rpc('send_signal', { to_user: to, kind, data: data || {} }).then(r => { if (r.error) console.warn('signal failed', r.error.message); }); }
