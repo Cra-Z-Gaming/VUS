@@ -543,7 +543,10 @@ function openAccount() {
   vi.append(el('span', '', 'Video quality'), vs); vq.append(vi);
   const vn = el('div', 'dim', 'Sets the quality of the video you send, on this device, from the next time your camera turns on. Higher quality uses more data (about 6 MB a minute at 480p, 15 at 720p, 30 at 1080p) and needs a strong connection.');
   vn.style.cssText = 'font-size:12.5px;line-height:1.35';
-  b.append(who, dn, save, vq, vn, out);
+    const au = el('div', 'card'), ai = el('div', 'it'), ac = el('input'); ac.type = 'checkbox'; ac.checked = ls.get('phone_auto') !== 'off'; ac.style.cssText = 'width:22px;height:22px;accent-color:#30d158;flex:none';
+  ac.onchange = () => ls.set('phone_auto', ac.checked ? 'on' : 'off');
+  ai.append(el('span', '', 'Lower video quality on a poor connection'), ac); au.append(ai);
+  b.append(who, dn, save, vq, vn, au, out);
 }
 
 // ---------- realtime ----------
@@ -586,7 +589,7 @@ async function getCam(facing, qk, devId) {
 }
 async function tuneSender(cl) {   // cap the bitrate and frame rate of what we send
   try {
-    const s = cl.vs; if (!s) return; const q = VQ[vqOf(cl)], p = s.getParameters();
+    const s = cl.vs; if (!s) return; const q = cl.sharing ? { kbps: 2500, fps: 15 } : VQ[vqOf(cl)], p = s.getParameters();
     if (!p.encodings || !p.encodings.length) p.encodings = [{}];
     p.encodings[0].maxBitrate = q.kbps * 1000; p.encodings[0].maxFramerate = q.fps;
     await s.setParameters(p);
@@ -598,9 +601,10 @@ function ctl(cl, m) { try { if (cl.dc && cl.dc.readyState === 'open') cl.dc.send
 function bindDC(cl, dc) {
   cl.dc = dc;
   dc.onopen = () => ctl(cl, { v: !!cl.cam });
-  dc.onmessage = e => { try { const m = JSON.parse(e.data); if ('v' in m) { cl.rv = !!m.v; if (m.v) cl.usedVideo = true; if (call === cl) ui(); } } catch (x) {} };
+  dc.onmessage = e => { try { const m = JSON.parse(e.data); if ('v' in m) { cl.rv = !!m.v; cl.rs = !!m.s; if (m.v) cl.usedVideo = true; if (call === cl) ui(); } } catch (x) {} };
 }
 async function attachCam(cl) {
+  if (cl.sharing) shareClear(cl);   // turning the camera on ends a screen share
   const t = cl.cam && cl.cam.getVideoTracks()[0]; if (!t) return;
   cl.usedVideo = true;
   if (cl.vs) { try { await cl.vs.replaceTrack(t); } catch (e) { console.warn(e); } tuneSender(cl); ctl(cl, { v: true }); }
@@ -675,7 +679,7 @@ function digiStart(cl) {   // browsers without camera zoom: crop and scale ourse
 }
 function digiStop(cl) { const t = cl.cam && cl.cam.getVideoTracks()[0]; dzClear(cl); if (t && cl.vs) cl.vs.replaceTrack(t).catch(() => {}); }
 function setZoom(z) {
-  const cl = call; if (!cl || !cl.cam) return;
+  const cl = call; if (!cl || !cl.cam || cl.sharing) return;
   z = Math.max(1, Math.min(zoomMax(cl), z || 1)); if (Math.abs(z - 1) < .05) z = 1;
   cl.zoom = z;
   const t = cl.cam.getVideoTracks()[0];
@@ -687,14 +691,17 @@ function setZoom(z) {
 }
 function drawOpts() {
   const cl = call, o = $('#opts'); if (!cl || !o) return; o.textContent = '';
-  const h = el('div', 'oh'), x = el('button', 'link', 'Done'); x.onclick = () => { cl.opts = false; ui(); }; h.append(el('span', '', 'Camera'), x); o.append(h);
+  const h = el('div', 'oh'), x = el('button', 'link', 'Done'); x.onclick = () => { cl.opts = false; ui(); }; h.append(el('span', '', 'Options'), x); o.append(h);
+  if (cl.cam && !cl.sharing) {
   o.append(el('div', 'ol', 'Quality you send (this call only)'));
   const sg = el('div', 'seg'), cur = vqOf(cl);
-  Object.keys(VQ).forEach(k => { const b = el('button', k === cur ? 'on' : '', k + 'p'); b.onclick = () => setQuality(k); sg.append(b); }); o.append(sg);
+  Object.keys(VQ).forEach(k => { const b = el('button', k === cur ? 'on' : '', k + 'p'); b.onclick = () => { cl.vqBase = null; setQuality(k); }; sg.append(b); }); o.append(sg);
   o.append(el('div', 'ol', 'Zoom (you can also pinch the screen)'));
   const zr = el('div', 'zr'), r = el('input'), l = el('b', '', (cl.zoom || 1).toFixed(1) + '\u00d7'); l.id = 'zl';
   r.type = 'range'; r.id = 'zr'; r.min = 1; r.max = zoomMax(cl); r.step = .1; r.value = cl.zoom || 1; r.oninput = () => setZoom(+r.value);
   zr.append(r, l); o.append(zr);
+  }
+  drawMore(cl, o);
 }
 // pinch to zoom on the call screen
 (() => {
@@ -705,6 +712,133 @@ function drawOpts() {
   const up = e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; };
   cu.addEventListener('pointerup', up); cu.addEventListener('pointercancel', up);
 })();
+// ----- keep the screen awake, connection quality, call waiting, screen sharing, sound output
+(() => {
+  const st = document.createElement('style');
+  st.textContent = `#callui>#cq{position:absolute;top:16px;left:16px;z-index:6;display:none;align-items:flex-end;gap:2px;font-size:11px;color:#d1d1d6;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+#callui>#cq i{display:block;width:4px;border-radius:1px}
+#callui>#cq span{margin-left:6px;align-self:center}
+#callui>#cw{position:absolute;top:10px;left:10px;right:10px;z-index:7;display:none;background:rgba(44,44,46,.97);border-radius:16px;padding:12px 14px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#callui>#cw .cwb{display:flex;gap:10px;margin-top:10px}
+#callui>#cw button{flex:1;border-radius:10px;padding:10px 4px;font-weight:600;font-size:14px;color:#fff}
+#callui>#cw .cwd{background:#ff453a}#callui>#cw .cwa{background:#30d158}
+#rvid.contain{object-fit:contain}`;
+  document.head.append(st);
+})();
+let waiting = null, wl = null, wakeBad = false;
+const VQ_ORDER = ['360', '480', '720', '1080'];
+// screen stays on during a call
+async function wake() { if (wl || wakeBad || !navigator.wakeLock) return; try { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } catch (e) { wakeBad = document.visibilityState === 'visible'; } }
+function unwake() { try { if (wl) wl.release(); } catch (e) {} wl = null; }
+function blip() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); [0, .22].forEach(t => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 660; g.gain.value = .05; o.connect(g); g.connect(actx.destination); o.start(actx.currentTime + t); o.stop(actx.currentTime + t + .15); }); } catch (e) {} }
+// connection quality: bars in the corner, and an automatic step down in video quality when the connection is poor
+function drawQ(cl) {
+  let q = $('#cq'); if (!q) { q = el('div'); q.id = 'cq'; $('#callui').append(q); }
+  q.textContent = ''; q.style.display = cl && !cl.label && cl.q != null ? 'flex' : 'none'; if (!cl || cl.q == null) return;
+  const col = cl.q >= 3 ? '#30d158' : cl.q === 2 ? '#ffd60a' : '#ff453a';
+  for (let k = 0; k < 4; k++) { const b = el('i'); b.style.height = (5 + k * 3) + 'px'; b.style.background = k <= cl.q ? col : 'rgba(255,255,255,.25)'; q.append(b); }
+  const t = [cl.q <= 1 ? 'poor connection' : '', cl.relay ? 'via relay' : ''].filter(Boolean).join(' \u00b7 '); if (t) q.append(el('span', '', t));
+}
+function startStats(cl) {
+  clearInterval(cl.qt); cl.qp = null; cl.qbad = 0; cl.qgood = 0;
+  const tick = async () => {
+    if (call !== cl || !cl.pc) return;
+    let st; try { st = await cl.pc.getStats(); } catch (e) { return; }
+    let rtt = null, lost = 0, recv = 0, relay = false, pairId = null; const byId = {};
+    st.forEach(r => { byId[r.id] = r; if (r.type === 'transport' && r.selectedCandidatePairId) pairId = r.selectedCandidatePairId; });
+    st.forEach(r => {
+      if (r.type === 'candidate-pair' && (r.id === pairId || (!pairId && r.nominated && r.state === 'succeeded'))) {
+        if (typeof r.currentRoundTripTime === 'number') rtt = r.currentRoundTripTime * 1000;
+        const lc = byId[r.localCandidateId], rc = byId[r.remoteCandidateId]; relay = !!((lc && lc.candidateType === 'relay') || (rc && rc.candidateType === 'relay'));
+      }
+      if (r.type === 'inbound-rtp' && !r.isRemote) { lost += r.packetsLost || 0; recv += r.packetsReceived || 0; }
+    });
+    const p = cl.qp; cl.qp = { lost, recv }; let loss = 0;
+    if (p) { const dl = Math.max(0, lost - p.lost), dr = Math.max(0, recv - p.recv); loss = dl + dr > 20 ? dl / (dl + dr) : 0; }
+    let lvl = 3; if ((rtt != null && rtt > 150) || loss > .02) lvl = 2; if ((rtt != null && rtt > 300) || loss > .06) lvl = 1; if ((rtt != null && rtt > 600) || loss > .15) lvl = 0;
+    cl.q = lvl; cl.relay = relay; drawQ(cl); autoQuality(cl, lvl);
+  };
+  cl.qt = setInterval(tick, 2000); tick();
+}
+function autoQuality(cl, lvl) {
+  if (ls.get('phone_auto') === 'off' || !cl.cam || cl.sharing) { cl.qbad = cl.qgood = 0; return; }
+  const cur = vqOf(cl), i = VQ_ORDER.indexOf(cur);
+  if (lvl <= 1) { cl.qbad++; cl.qgood = 0; } else if (lvl === 3) { cl.qgood++; cl.qbad = 0; } else { cl.qbad = 0; cl.qgood = 0; }
+  if (cl.qbad >= 3 && i > 0) { cl.qbad = 0; if (!cl.vqBase) cl.vqBase = cur; setQuality(VQ_ORDER[i - 1]); toast('Poor connection', 'Video lowered to ' + VQ_ORDER[i - 1] + 'p'); }
+  else if (cl.qgood >= 10 && cl.vqBase && i < VQ_ORDER.indexOf(cl.vqBase)) { cl.qgood = 0; setQuality(VQ_ORDER[i + 1]); if (VQ_ORDER[i + 1] === cl.vqBase) cl.vqBase = null; }
+}
+// call waiting: a second person rings while you are on a call
+function drawWaiting() {
+  let w = $('#cw'); if (!w) { w = el('div'); w.id = 'cw'; $('#callui').append(w); }
+  w.textContent = ''; w.style.display = waiting && call ? 'block' : 'none'; if (!waiting || !call) return;
+  w.append(el('b', '', waiting.peer.name), el('span', '', waiting.video ? ' wants to FaceTime' : ' is calling'));
+  const r = el('div', 'cwb'), d = el('button', 'cwd', 'Decline'), a = el('button', 'cwa', 'End & Accept'); d.onclick = () => clearWaiting(true); a.onclick = waitAccept; r.append(d, a); w.append(r);
+}
+function clearWaiting(decline, missed) {
+  const w = waiting; if (!w) return; clearTimeout(w.t); waiting = null;
+  if (decline) sig(w.peer.id, 'call-decline', { callId: w.id, busy: true });
+  if (missed) notify('Missed call', w.peer.name);
+  drawWaiting();
+}
+function waitAccept() {
+  const w = waiting; if (!w) return; clearTimeout(w.t); waiting = null; drawWaiting();
+  if (call) { hangUp(); call = null; }   // end this call and take the new one straight away
+  const cl = call = { id: w.id, peer: w.peer, dir: 'in', state: 'ringing', video: w.video, facing: 'user', pending: [], at: Date.now() };
+  ui(); accept();
+}
+function promoteWaiting() {   // the call you were on ended while someone was waiting: it now rings normally
+  const w = waiting; if (!w) return; clearTimeout(w.t); waiting = null; drawWaiting();
+  const cl = call = { id: w.id, peer: w.peer, dir: 'in', state: 'ringing', video: w.video, facing: 'user', pending: [], at: Date.now() };
+  ui(); tone(true, true); notify(w.video ? 'Incoming FaceTime' : 'Incoming call', w.peer.name);
+  cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'ringing') finish(cl, 'Missed call'); }, RING_TIMEOUT);
+}
+// screen sharing (computers only; phones do not offer it)
+const canShare = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const moreAvail = c => !!((c.outs && c.outs.length > 1) || canShare());
+async function shareStart() {
+  const cl = call; if (!cl || cl.sharing) return;
+  if (!cl.vs) { toast('Not ready yet', 'Try again in a moment'); return; }
+  let s; try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 15 } }, audio: false }); } catch (e) { return; }   // cancelled
+  if (call !== cl) { s.getTracks().forEach(t => t.stop()); return; }
+  const t = s.getVideoTracks()[0]; try { t.contentHint = 'detail'; } catch (e) {}
+  dzClear(cl); cl.zoom = 1; cl.share = s; cl.sharing = true; cl.usedVideo = true; t.onended = () => shareEnd(cl);
+  try { await cl.vs.replaceTrack(t); } catch (e) { console.warn(e); }
+  tuneSender(cl); ctl(cl, { v: true, s: true }); toast('Sharing your screen', 'This uses more data than camera video'); ui(); if (cl.opts) drawOpts();
+}
+function shareClear(cl) { if (cl.share) cl.share.getTracks().forEach(t => { t.onended = null; try { t.stop(); } catch (e) {} }); cl.share = null; cl.sharing = false; }
+async function shareEnd(cl) {
+  cl = cl || call; if (!cl || !cl.sharing) return; shareClear(cl);
+  const ct = cl.cam && cl.cam.getVideoTracks()[0];
+  if (cl.vs) { try { await cl.vs.replaceTrack(ct || null); } catch (e) {} }
+  tuneSender(cl); ctl(cl, { v: !!ct, s: false });
+  if (call === cl) { ui(); if (cl.opts) drawOpts(); }
+}
+// sound output (computers and some Android browsers; iPhones do not allow choosing)
+function refreshOuts(cl) {
+  const a = $('#remote'); if (!a || !a.setSinkId || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  navigator.mediaDevices.enumerateDevices().then(d => {
+    cl.outs = d.filter(x => x.kind === 'audiooutput'); const want = ls.get('phone_out'), hit = cl.outs.find(x => x.deviceId === want);
+    if (hit) a.setSinkId(want).catch(() => {}); cl.out = hit ? want : 'default';
+    if (call === cl) { ui(); if (cl.opts) drawOpts(); }
+  }).catch(() => {});
+}
+async function setOut(id) {
+  try { await $('#remote').setSinkId(id); ls.set('phone_out', id); if (call) call.out = id; } catch (e) { fail(e); }
+  if (call && call.opts) drawOpts();
+}
+function drawMore(cl, o) {
+  if (cl.outs && cl.outs.length > 1) {
+    o.append(el('div', 'ol', 'Sound output'));
+    const s = el('select'); s.style.cssText = 'background:#2c2c2e;color:#fff;border:0;border-radius:9px;padding:9px;font:inherit;width:100%';
+    cl.outs.forEach((x, n) => { const op = new Option(x.label || ('Speaker ' + (n + 1)), x.deviceId); s.append(op); }); s.value = cl.out || 'default';
+    s.onchange = () => setOut(s.value); o.append(s);
+  }
+  if (canShare()) {
+    o.append(el('div', 'ol', 'Screen'));
+    const b = el('button', 'bigbtn', cl.sharing ? 'Stop sharing' : 'Share your screen'); if (cl.sharing) b.style.background = '#ff453a';
+    b.onclick = () => { if (cl.sharing) shareEnd(cl); else shareStart(); }; o.append(b);
+  }
+}
 function tone(on, incoming) {
   clearInterval(ringI); if (!on) return;
   try {
@@ -722,12 +856,14 @@ function ui() {
   const c = call, on = !!c; $('#callui').classList.toggle('on', on); if (!on) return;
   $('#cav').textContent = ''; $('#cav').append(avatar(c.peer.name, c.peer.username, 110));
   $('#cwho').textContent = c.peer.name;
+  if (c.label) unwake(); else wake();
   $('#cst').textContent = c.label || ({ calling: 'calling\u2026', ringing: 'VUS Phone audio', connecting: 'connecting\u2026', live: c.recon ? 'reconnecting\u2026' : mmss(c.secs || 0) })[c.state] || '';
   const cu = $('#callui'), lv = $('#lvid');
-  cu.classList.toggle('rv', !!c.rv && !c.label); cu.classList.toggle('lv', !!c.cam);
-  const pv = c.prev || c.cam || null;   // while digitally zoomed, the preview is the zoomed picture we send
+  cu.classList.toggle('rv', !!c.rv && !c.label); cu.classList.toggle('lv', !!(c.cam || c.share));
+  const pv = c.share || c.prev || c.cam || null;   // while digitally zoomed, the preview is the zoomed picture we send; while sharing, it is your screen
+  $('#rvid').classList.toggle('contain', !!c.rs);
   if (lv.srcObject !== pv) { lv.srcObject = pv; if (pv) lv.play().catch(() => {}); }
-  lv.classList.toggle('full', !!c.cam && c.state !== 'live'); lv.classList.toggle('back', c.facing === 'environment');
+  lv.classList.toggle('full', !!c.cam && c.state !== 'live'); lv.classList.toggle('back', c.facing === 'environment' || !!c.share);
   if (c.state === 'ringing' && !c.label && c.video) $('#cst').textContent = 'FaceTime video';
   const bt = $('#cbtns'); bt.textContent = '';
   const mk = (cls, icon, label, fn) => { const d = el('button', 'cb ' + cls), i = el('i'); i.innerHTML = icon; d.append(i, el('span', '', label)); d.onclick = fn; return d; };
@@ -736,12 +872,12 @@ function ui() {
     if (c.state === 'live' || c.state === 'connecting') {
       bt.append(mk('mute' + (c.muted ? ' on' : ''), ICONS.mic, 'mute', toggleMute), mk('cam' + (c.cam ? ' on' : ''), ICONS.cam, c.cam ? 'camera' : 'FaceTime', toggleCam));
       if (c.cam && c.multi !== false) bt.append(mk('', ICONS.flip, 'flip', flipCam));
-      if (c.cam) bt.append(mk('opt' + (c.opts ? ' on' : ''), ICONS.more, 'options', () => { c.opts = !c.opts; if (c.opts) drawOpts(); ui(); }));
+      if (c.cam || moreAvail(c)) bt.append(mk('opt' + (c.opts ? ' on' : ''), ICONS.more, 'options', () => { c.opts = !c.opts; if (c.opts) drawOpts(); ui(); }));
     }
     bt.append(mk('r', ICONS.end, 'End', () => hangUp()));
   }
   const nb = bt.children.length; cu.classList.toggle('btn4', nb === 4); cu.classList.toggle('btn5', nb >= 5);
-  $('#opts').classList.toggle('on', !!c.opts && !!c.cam && !c.label);
+  $('#opts').classList.toggle('on', !!c.opts && !c.label);
 }
 function toggleMute() { if (!call || !call.stream) return; call.muted = !call.muted; call.stream.getAudioTracks().forEach(t => t.enabled = !call.muted); ui(); }
 
@@ -778,7 +914,7 @@ function makePC(cl) {
   };
   pc.onconnectionstatechange = () => {
     if (call !== cl) return; const s = pc.connectionState;
-    if (s === 'connected') { clearTimeout(cl.dcT); reconDone(cl); if (cl.cam) tuneSender(cl); if (cl.state === 'live') ui(); if (cl.state !== 'live') { cl.state = 'live'; cl.liveAt = Date.now(); cl.secs = 0; cl.tick = setInterval(() => { cl.secs = Math.floor((Date.now() - cl.liveAt) / 1000); ui(); }, 1000); ui(); } }
+    if (s === 'connected') { clearTimeout(cl.dcT); reconDone(cl); if (cl.cam) tuneSender(cl); if (cl.state === 'live') ui(); if (cl.state !== 'live') { cl.state = 'live'; cl.liveAt = Date.now(); cl.secs = 0; startStats(cl); refreshOuts(cl); cl.tick = setInterval(() => { cl.secs = Math.floor((Date.now() - cl.liveAt) / 1000); ui(); }, 1000); ui(); } }
     else if (cl.state === 'live' && (s === 'failed' || s === 'disconnected')) reconStart(cl);   // a call that was working: try to get it back
     else if (s === 'failed') { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Connection failed. A TURN server may be needed on this network.'); }
     else if (s === 'disconnected') { clearTimeout(cl.dcT); cl.dcT = setTimeout(() => { if (call === cl && pc.connectionState === 'disconnected') { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Connection lost'); } }, 8000); }
@@ -822,7 +958,15 @@ async function flush(cl) { while (cl.pending.length) { try { await cl.pc.addIceC
 async function onSignal(p) {
   if (!me || !p) return; const kind = p.kind, d = p.data || {};
   if (kind === 'call-invite') {
-    if (call) { sig(p.from, 'call-decline', { callId: d.callId, busy: true }); return; }
+    if (call && call.state === 'done') call = null;   // the last call is only showing its final label
+    if (call) {
+      const cur = call;
+      if (waiting || cur.state === 'ringing' || p.from === cur.peer.id) { sig(p.from, 'call-decline', { callId: d.callId, busy: true }); return; }
+      const wk = contacts.find(c => c.id === p.from);
+      waiting = { id: d.callId, video: !!d.video, peer: { id: p.from, username: p.from_username, name: (wk && wk.nickname) || d.name || p.from_username } };
+      waiting.t = setTimeout(() => clearWaiting(true, true), 30000);
+      notify('Call waiting', waiting.peer.name); blip(); drawWaiting(); return;
+    }
     const known = contacts.find(c => c.id === p.from);
     const peer = { id: p.from, username: p.from_username, name: (known && known.nickname) || d.name || p.from_username };
     const cl = call = { id: d.callId, peer, dir: 'in', state: 'ringing', video: !!d.video, facing: 'user', pending: [], at: Date.now() };
@@ -831,6 +975,7 @@ async function onSignal(p) {
     cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'ringing') finish(cl, 'Missed call'); }, RING_TIMEOUT + 8000);
     return;
   }
+  if (waiting && d.callId === waiting.id && p.from === waiting.peer.id && kind === 'call-cancel') { const w = waiting; clearWaiting(false); notify('Missed call', w.peer.name); return; }
   const cl = call; if (!cl || d.callId !== cl.id || p.from !== cl.peer.id) return;
   try {
     if (kind === 'call-accept' && cl.dir === 'out') {
@@ -861,7 +1006,7 @@ function hangUp() {
 function endLocal(label) { if (call) finish(call, label); }
 function finish(cl, label) {
   if (call !== cl) return; call = null;
-  tone(false); clearTimeout(cl.timeout); clearTimeout(cl.dcT); clearTimeout(cl.reconT); clearInterval(cl.tick);
+  tone(false); clearTimeout(cl.timeout); clearTimeout(cl.dcT); clearTimeout(cl.reconT); clearInterval(cl.tick); clearInterval(cl.qt); unwake(); drawQ(null); shareClear(cl);
   if (cl.stream) cl.stream.getTracks().forEach(t => t.stop());
   if (cl.pc) { try { cl.pc.close(); } catch (e) {} }
   $('#remote').srcObject = null; stopCam(cl); cl.rv = false; $('#rvid').srcObject = null; $('#lvid').srcObject = null; try { if (cl.dc) cl.dc.close(); } catch (e) {}
@@ -870,6 +1015,7 @@ function finish(cl, label) {
     sb.from('call_logs').insert({ caller_id: me.id, callee_id: cl.peer.id, status, video: !!cl.usedVideo, duration_seconds: cl.liveAt ? Math.floor((Date.now() - cl.liveAt) / 1000) : 0 }).then(() => refresh());
   } else if (me) setTimeout(refresh, 1500);
   // show the final status for a moment
+  if (waiting) { promoteWaiting(); return; }
   const show = Object.assign({}, cl, { label, state: 'done' }); call = show;
   ui(); setTimeout(() => { if (call === show) { call = null; ui(); } }, 1400);
 }

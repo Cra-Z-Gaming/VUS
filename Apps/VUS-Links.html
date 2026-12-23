@@ -79,6 +79,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
 #tbox label{display:flex;gap:8px;align-items:center;cursor:pointer}#tbox .sub{padding-left:22px}
 @media(max-width:520px){#tbox{right:auto;left:0}}
 #cats{display:flex;gap:6px;flex-wrap:wrap}#dlg .tg.on{background:var(--acc);color:var(--bg)}#pi,#ti{flex:none;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+@media(max-width:520px){#app{padding:10px}.card{gap:8px;padding:10px 8px 10px 12px}.open:not(.rep){display:none}.vt button{width:30px}.tab{padding:8px 4px;font-size:13px}.tg{padding:4px 10px}}
 </style>
 </head>
 <body>
@@ -86,7 +87,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
   <header><div class="logo" id="logo"></div><div><h1>Links</h1><small id="sub">Connecting...</small></div><button class="adm" id="adm">Approved Links</button></header>
   <div class="add"><textarea id="url" placeholder="Paste one or more links (one per line or separated by spaces)"></textarea><button class="btn" id="add"></button></div>
   <div class="bar">
-    <div class="field"><span id="ics"></span><input id="search" placeholder="Search links" autocomplete="off"></div>
+    <div class="field"><span id="ics"></span><input id="search" placeholder="Search links or tags" autocomplete="off"></div>
     <div class="field sm"><span id="icso"></span><select id="sort"><option value="top">Highest first</option><option value="low">Lowest first</option><option value="new">Newest</option><option value="old">Oldest</option><option value="most">Most clicked</option><option value="least">Least clicked</option></select></div>
     <details id="tagf"><summary id="tsum">Tags</summary><div id="tbox"></div></details>
   </div>
@@ -95,7 +96,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
   <div id="list"></div>
 </div>
 <div id="toast"></div>
-<dialog id="dlg"><b>Tag this link</b><small>Tap a tag to agree, or add your own. One per person.</small><div id="chips"></div><b>1. Category (optional)</b><div id="cats"></div><input id="pi" maxlength="19" placeholder="Tap one above or type a new one"><b>2. Tag (optional)</b><input id="ti" maxlength="19" list="tl" placeholder="e.g. math"><datalist id="tl"></datalist><small id="prev"></small><button class="btn" id="tadd">Save tag</button><button class="more" id="tx">Close</button></dialog>
+<dialog id="dlg"><b>Tag this link</b><small>Tap a tag to agree, or add your own. One per person.</small><div id="chips"></div><b>1. Category (optional)</b><div id="cats"></div><input id="pi" maxlength="19" placeholder="Tap one above or type a new one"><b>2. Tag (optional)</b><input id="ti" maxlength="19" list="tl" placeholder="e.g. math"><datalist id="tl"></datalist><small id="prev"></small><button class="btn" id="tadd">Save tag</button><button class="more" id="trm" hidden>Remove my tag</button><button class="more" id="tx">Close</button></dialog>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -187,6 +188,7 @@ function drawTags(){
   const l=links[dlgId];if(!l)return $("dlg").close();
   const mine=norm((l.tags||{})[uid]||"");
   $("chips").replaceChildren(...tagsOf(l).map(([t,n])=>{const b=tagBtn(`${label(t)} · ${n}`,()=>setMyTag(t===mine?null:t));if(t===mine)b.classList.add("on");return b}));
+  $("trm").hidden=!mine;
   drawCats();
 }
 async function setMyTag(t){
@@ -262,7 +264,7 @@ function card(l){
 function render(){
   const q=$("search").value.toLowerCase().trim(),today=dayKey(new Date()),sort=$("sort").value;
   const all=Object.entries(links).map(([id,l])=>({id,...l,s:stats(l),tg:tagsOf(l)}))
-    .filter(l=>!l.deleted&&typeof l.url==="string"&&/^https?:\/\//i.test(l.url)&&!blocked(l.url)&&(!q||l.url.toLowerCase().includes(q))&&tagMatch(l.tg[0]?.[0]));
+    .filter(l=>!l.deleted&&typeof l.url==="string"&&/^https?:\/\//i.test(l.url)&&!blocked(l.url)&&(!q||(l.url+" "+l.tg.map(([t])=>label(t)+" "+t.replace(/^unknown\//,"")).join(" ")).toLowerCase().includes(q))&&tagMatch(l.tg[0]?.[0]));
   drawFilter();
   const wk=dayKey(new Date(Date.now()-6*864e5));
   const lists={today:all.filter(l=>!l.s.approved&&l.day===today),week:all.filter(l=>!l.s.approved&&l.day>=wk),all,approved:all.filter(l=>l.s.approved)};
@@ -341,6 +343,7 @@ document.addEventListener("click",e=>{if(!e.composedPath().includes($("tagf")))$
 const saveTag=()=>{const t=draft();if(t)setMyTag(t);else $("prev").textContent="Pick a category or type a tag"};
 $("tadd").onclick=saveTag;
 for(const id of ["pi","ti"]){$(id).oninput=drawCats;$(id).onkeydown=e=>{if(e.key==="Enter")saveTag()}}
+$("trm").onclick=()=>setMyTag(null);
 $("tx").onclick=()=>$("dlg").close();
 
 // Faint top-right button (shows on hover). Fetches the admin page and writes it into a new blank tab.

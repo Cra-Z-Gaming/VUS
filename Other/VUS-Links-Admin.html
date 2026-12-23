@@ -54,6 +54,7 @@ button,input,select{font:inherit;color:inherit}svg{display:block;flex:none}
       <button class="btn" id="restore" style="display:none"></button>
       <button class="btn" id="cf" disabled>Clear flag</button>
       <button class="btn" id="cr" disabled>Clear reports</button>
+      <button class="btn" id="ct" disabled>Clear tags</button>
       <button class="btn" id="bl" disabled></button>
       <button class="btn danger" id="del" disabled></button>
     </div>
@@ -100,6 +101,7 @@ function stats(l){
 const status=(l,today)=>l.deleted?"Deleted":blocked(l.url)?"Blocked":l.s.approved?"Approved":l.day===today?"Today":"Expired";
 const fmt=l=>{try{const x=new URL(l.url);return [x.hostname.replace(/^www\./,""),(x.pathname+x.search).replace(/^\/$/,"")]}catch{return [l.url,""]}};
 
+const tagText=l=>[...new Set(Object.values(l.tags||{}).map(t=>String(t).replace(/^unknown\//,"").replace(/\/$/,"")))].join(", ");
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,"").toLowerCase()}catch{return""}};
 const bkey=d=>d.replace(/\./g,",");
 const hm=(h,d)=>h===d||h.endsWith("."+d);
@@ -144,14 +146,14 @@ function drawBL(){
 
 function draw(){
   const today=dayKey(new Date()),q=$("search").value.toLowerCase().trim(),sort=$("sort").value;
-  const base=Object.entries(links).map(([id,l])=>({id,...l,s:stats(l)})).filter(l=>typeof l.url==="string"&&(!q||l.url.toLowerCase().includes(q)));
+  const base=Object.entries(links).map(([id,l])=>({id,...l,s:stats(l)})).filter(l=>typeof l.url==="string"&&(!q||(l.url+" "+tagText(l)).toLowerCase().includes(q)));
   for(const l of base){l.st=status(l,today);l.nr=Object.keys(l.reports||{}).length}
   const match={reported:l=>l.nr>0&&l.st!=="Deleted",all:l=>l.st!=="Deleted",red:l=>(l.s.red||l.st==="Blocked")&&l.st!=="Deleted",today:l=>l.st==="Today",approved:l=>l.st==="Approved",expired:l=>l.st==="Expired",deleted:l=>l.st==="Deleted"};
   $("tabs").replaceChildren(...TABS.map(([k,name])=>{
     const b=document.createElement("button");b.className="tab"+(k===tab?" on":"");b.append(name);
     const c=document.createElement("b");c.textContent=k==="blacklist"?Object.keys(bl).length:base.filter(match[k]).length;b.append(c);
     b.onclick=()=>{tab=k;sel.clear();anchor=null;shown=CFG.pageSize;$("list").scrollTop=0;draw()};return b}));
-  if(tab==="blacklist"){$("del").style.display="none";$("restore").style.display="none";$("bl").style.display="none";$("cf").style.display=$("cr").style.display="none";drawBL();return}
+  if(tab==="blacklist"){$("del").style.display="none";$("restore").style.display="none";$("bl").style.display="none";$("cf").style.display=$("cr").style.display=$("ct").style.display="none";drawBL();return}
   const cmp={new:(a,b)=>(b.createdAt||0)-(a.createdAt||0),old:(a,b)=>(a.createdAt||0)-(b.createdAt||0),top:(a,b)=>b.s.net-a.s.net,low:(a,b)=>a.s.net-b.s.net,most:(a,b)=>(b.clicks||0)-(a.clicks||0),least:(a,b)=>(a.clicks||0)-(b.clicks||0)}[sort];
   const items=base.filter(match[tab]).sort(tab==="reported"?(a,b)=>b.nr-a.nr:cmp); // Reported: highest first
   order=items.map(l=>l.id);
@@ -168,6 +170,7 @@ function draw(){
     const cb=document.createElement("input");cb.type="checkbox";cb.checked=sel.has(l.id);
     const [h,p]=fmt(l);const u=document.createElement("div");u.className="u";u.title=l.url;u.textContent=h;
     if(p){const s=document.createElement("small");s.textContent=p;u.append(s)}
+    const tags=tagText(l);if(tags){const s=document.createElement("small");s.textContent="Tags: "+tags;u.append(s);u.title=l.url+"\nTags: "+tags}
     const mk=(t,c="")=>{const s=document.createElement("span");s.className="n "+c;s.textContent=t;return s};
     const st=document.createElement("span");st.className="st "+l.st;st.textContent=l.st==="Expired"?"Older":l.st;
     const act=document.createElement("div");act.className="act";
@@ -182,8 +185,8 @@ function draw(){
   $("list").replaceChildren(...els);$("list").scrollTop=kb;
 
   const d=tab==="deleted",picked=items.filter(l=>sel.has(l.id));
-  $("cf").style.display=$("cr").style.display="";
-  $("cf").disabled=!picked.some(l=>l.s.red);$("cr").disabled=!picked.some(l=>l.nr);
+  $("cf").style.display=$("cr").style.display=$("ct").style.display="";
+  $("cf").disabled=!picked.some(l=>l.s.red);$("cr").disabled=!picked.some(l=>l.nr);$("ct").disabled=!picked.some(l=>l.tags);
   $("count").textContent=`${sel.size} selected / ${items.length}`;
   $("del").innerHTML=ic("trash")+(d?"Delete forever":"Delete");$("del").disabled=!sel.size;
   $("restore").style.display=d?"":"none";$("restore").innerHTML=ic("undo")+"Restore";$("restore").disabled=!sel.size;
@@ -210,6 +213,7 @@ $("del").onclick=()=>{
 };
 $("cf").onclick=()=>run((u,id)=>{const s=stats(links[id]);if(s.red)u[`links/${id}/safe`]=s.down});
 $("cr").onclick=()=>{if(confirm(`Permanently clear reports on ${sel.size} link(s)?`))run((u,id)=>u[`links/${id}/reports`]=null)};
+$("ct").onclick=()=>{if(confirm(`Permanently clear all tags on ${sel.size} link(s)?`))run((u,id)=>u[`links/${id}/tags`]=null)};
 $("restore").onclick=()=>run((u,id)=>{u[`links/${id}/deleted`]=null;u[`links/${id}/deletedAt`]=null});
 $("bl").onclick=()=>blacklist([...sel].map(id=>host(links[id]?.url||"")));
 $("sort").onchange=draw;$("search").oninput=()=>{shown=CFG.pageSize;draw()};
