@@ -65,6 +65,15 @@ textarea:focus{height:96px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);background:#222a3d;border:1px solid var(--line);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;font-size:14px;max-width:90%}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:520px){.prog{display:none}}
+.card{transition:border-color .15s,background .15s}.card:hover{border-color:var(--acc)}
+.meta{flex-wrap:wrap}
+.tg{border:1px solid var(--line);background:var(--bg);color:var(--acc);border-radius:20px;padding:1px 8px;font-size:11.5px;cursor:pointer}.tg:hover,.tg.on{border-color:var(--acc)}
+.vt em{cursor:pointer;white-space:nowrap}.vt em .s{display:none}.vt .g{color:var(--up)}.vt .r{color:var(--down)}
+.vt em.x .t{display:none}.vt em.x .s{display:inline}
+@media(hover:hover){.card:hover em .t{display:none}.card:hover em .s{display:inline}}
+.open.rep:hover,.open.rep.on{color:var(--down);border-color:var(--down)}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:14px;width:min(340px,92vw)}dialog[open]{display:flex;flex-direction:column;gap:10px}dialog::backdrop{background:#0009}dialog small{color:var(--mut)}
+#chips{display:flex;gap:6px;flex-wrap:wrap}.row{display:flex;gap:8px}#ti{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 10px}
 </style>
 </head>
 <body>
@@ -74,12 +83,14 @@ textarea:focus{height:96px}
   <div class="bar">
     <div class="field"><span id="ics"></span><input id="search" placeholder="Search links" autocomplete="off"></div>
     <div class="field sm"><span id="icso"></span><select id="sort"><option value="top">Highest first</option><option value="low">Lowest first</option><option value="new">Newest</option><option value="old">Oldest</option><option value="most">Most clicked</option><option value="least">Least clicked</option></select></div>
+    <div class="field sm"><select id="tagf" aria-label="Filter by tag"><option value="">All tags</option></select></div>
   </div>
-  <div class="tabs"><button class="tab on" data-t="today">Today's group<b id="tc">0</b></button><button class="tab" data-t="all">All<b id="nc">0</b></button><button class="tab" data-t="approved">Approved<b id="ac">0</b></button></div>
+  <div class="tabs"><button class="tab on" data-t="today">Today<b id="tc">0</b></button><button class="tab" data-t="week">Week<b id="wc">0</b></button><button class="tab" data-t="all">All<b id="nc">0</b></button><button class="tab" data-t="approved">Approved<b id="ac">0</b></button></div>
   <button id="pill"></button>
   <div id="list"></div>
 </div>
 <div id="toast"></div>
+<dialog id="dlg"><b>Tag this link</b><small>Tap a tag to agree, or add your own. One per person.</small><div id="chips"></div><div class="row"><input id="ti" maxlength="19" placeholder="New tag"><button class="btn" id="tadd">Save</button></div><button class="more" id="tx">Close</button></dialog>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -97,6 +108,7 @@ const db=getDatabase(app),auth=getAuth(app);
 const CFG={approveUp:10,pendingRedNet:-10,approvedRedDown:50,pageSize:40}; // keep thresholds identical in the admin page
 
 const P={
+  flag:'<path d="M4 22V4s1-1 4-1 5 2 8 2 4-1 4-1v11s-1 1-4 1-5-2-8-2-4 1-4 1"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',click:'<path d="m9 9 5 12 1.8-5.2L21 14 9 9z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',
   ext:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
@@ -109,7 +121,28 @@ const $=id=>document.getElementById(id);
 $("logo").innerHTML=ic("link",20);$("ics").innerHTML=ic("search");$("icso").innerHTML=ic("sort");
 $("add").innerHTML=ic("plus")+"Add";
 
-let uid=null,links={},bl={},tab="today",shown=CFG.pageSize,toastT,view={key:"",ids:[],rk:{}},resort=true;
+let uid=null,links={},bl={},tab="today",shown=CFG.pageSize,toastT,view={key:"",ids:[],rk:{}},resort=true,tagF="",dlgId;
+const norm=t=>String(t).toLowerCase().replace(/\s+/g," ").trim().slice(0,19);
+// Community tags: one per person per link; the most common one is shown.
+function tagsOf(l){const c=new Map();for(const v of Object.values(l.tags||{})){const t=norm(v);if(t)c.set(t,(c.get(t)||0)+1)}return [...c].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
+function tagBtn(text,fn){const b=document.createElement("button");b.className="tg";b.textContent=text;b.onclick=e=>{e.stopPropagation();fn()};return b}
+function setFilter(t){tagF=t;shown=CFG.pageSize;render()}
+function openTags(id){dlgId=id;$("ti").value="";drawTags();$("dlg").showModal()}
+function drawTags(){
+  const l=links[dlgId];if(!l)return $("dlg").close();
+  const mine=norm((l.tags||{})[uid]||"");
+  $("chips").replaceChildren(...tagsOf(l).map(([t,n])=>{const b=tagBtn(`${t} · ${n}`,()=>setMyTag(t===mine?null:t));if(t===mine)b.classList.add("on");return b}));
+}
+async function setMyTag(t){
+  if(!uid)return toast("Still connecting...");
+  const id=dlgId;$("dlg").close();
+  try{await set(ref(db,`links/${id}/tags/${uid}`),t)}catch{toast("Couldn't save tag")}
+}
+async function report(l){
+  if(!uid)return toast("Still connecting...");
+  const had=l.reports?.[uid];
+  try{await set(ref(db,`links/${l.id}/reports/${uid}`),had?null:serverTimestamp());toast(had?"Report removed":"Link reported")}catch{toast("Report failed")}
+}
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(36)};
 const ago=t=>{if(!t)return"";const s=(Date.now()-t)/1e3;return s<60?"just now":s<3600?Math.floor(s/60)+"m ago":s<86400?Math.floor(s/3600)+"h ago":Math.floor(s/86400)+"d ago"};
@@ -141,7 +174,8 @@ function stats(l){
   let up=0,down=0;
   for(const v of Object.values(l.votes||{}))v===1?up++:down++;
   const approved=up>=CFG.approveUp;
-  return {up,down,net:up-down,approved,red:approved?down>=CFG.approvedRedDown:(up-down)<=CFG.pendingRedNet};
+  const d=Math.max(0,down-(l.safe||0)); // downvotes cleared by an admin don't count toward the flag
+  return {up,down,net:up-down,approved,red:approved?d>=CFG.approvedRedDown:(up-d)<=CFG.pendingRedNet};
 }
 
 function card(l){
@@ -157,27 +191,36 @@ function card(l){
   const k=document.createElement("span");k.innerHTML=ic("click",12);k.append((l.clicks||0)+((l.clicks||0)===1?" click":" clicks"));meta.append(t,k);
   if(l.s.red){const f=document.createElement("span");f.className="flag";f.innerHTML=ic("alert",12);f.append("Possible delete");meta.append(f)}
   else if(!l.s.approved){const pr=document.createElement("span");pr.className="prog";pr.innerHTML=`<i style="width:${Math.max(0,Math.min(100,l.s.up/CFG.approveUp*100))}%"></i>`;pr.title=`${l.s.up}/${CFG.approveUp} upvotes to approve`;meta.append(pr)}
+  if(l.tg.length)meta.append(tagBtn(l.tg[0][0],()=>setFilter(l.tg[0][0])));
+  meta.append(tagBtn(l.tg.length?"+":"+ tag",()=>openTags(l.id)));
   m.append(h,p,meta);
-  const vt=document.createElement("div");vt.className="vt";vt.title=l.s.up+" upvotes";
+  const vt=document.createElement("div");vt.className="vt";
   const mk=(cls,icn,val)=>{const b=document.createElement("button");b.className=cls+(mine===val?" on":"");b.innerHTML=ic(icn);b.onclick=()=>vote(l.id,val);return b};
-  const sc=document.createElement("em");sc.textContent=l.s.net;
+  const sc=document.createElement("em");sc.innerHTML=`<span class="t">${l.s.net}</span><span class="s"><span class="g">▲${l.s.up}</span> <span class="r">▼${l.s.down}</span></span>`;sc.onclick=()=>sc.classList.toggle("x");
   vt.append(mk("u","up",1),sc,mk("d","down",-1));
   const o=document.createElement("button");o.className="open";o.innerHTML=ic("ext",16);o.title="Open";o.onclick=()=>go(l);
-  c.append(m,vt,o);return c;
+  const f=document.createElement("button");f.className="open rep"+(l.reports?.[uid]?" on":"");f.innerHTML=ic("flag",16);f.title="Report";f.onclick=()=>report(l);
+  c.append(m,vt,o,f);return c;
 }
 
 function render(){
   const q=$("search").value.toLowerCase().trim(),today=dayKey(new Date()),sort=$("sort").value;
-  const all=Object.entries(links).map(([id,l])=>({id,...l,s:stats(l)}))
-    .filter(l=>!l.deleted&&typeof l.url==="string"&&/^https?:\/\//i.test(l.url)&&!blocked(l.url)&&(!q||l.url.toLowerCase().includes(q)));
-  const lists={today:all.filter(l=>!l.s.approved&&l.day===today),all,approved:all.filter(l=>l.s.approved)};
-  $("tc").textContent=lists.today.length;$("nc").textContent=lists.all.length;$("ac").textContent=lists.approved.length;
+  const all=Object.entries(links).map(([id,l])=>({id,...l,s:stats(l),tg:tagsOf(l)}))
+    .filter(l=>!l.deleted&&typeof l.url==="string"&&/^https?:\/\//i.test(l.url)&&!blocked(l.url)&&(!q||l.url.toLowerCase().includes(q))&&(!tagF||l.tg[0]?.[0]===tagF));
+  const names=[...new Set(Object.values(links).filter(l=>!l.deleted&&!blocked(l.url)).map(l=>tagsOf(l)[0]?.[0]).filter(Boolean))].sort();
+  if(tagF&&!names.includes(tagF))names.push(tagF);
+  const tf=$("tagf"),nk=JSON.stringify(names);
+  if(tf.dataset.k!==nk){tf.replaceChildren(new Option("All tags",""),...names.map(n=>new Option(n,n)));tf.dataset.k=nk}
+  tf.value=tagF;
+  const wk=dayKey(new Date(Date.now()-6*864e5));
+  const lists={today:all.filter(l=>!l.s.approved&&l.day===today),week:all.filter(l=>!l.s.approved&&l.day>=wk),all,approved:all.filter(l=>l.s.approved)};
+  $("tc").textContent=lists.today.length;$("wc").textContent=lists.week.length;$("nc").textContent=lists.all.length;$("ac").textContent=lists.approved.length;
   const cmp={top:(a,b)=>b.s.net-a.s.net||b.createdAt-a.createdAt,low:(a,b)=>a.s.net-b.s.net||b.createdAt-a.createdAt,
     new:(a,b)=>(b.createdAt||0)-(a.createdAt||0),old:(a,b)=>(a.createdAt||0)-(b.createdAt||0),most:(a,b)=>(b.clicks||0)-(a.clicks||0),least:(a,b)=>(a.clicks||0)-(b.clicks||0)}[sort];
   const sorted=lists[tab].sort(cmp),box=$("list"),keep=box.scrollTop;
   // Order is frozen between refreshes so rows never move under someone's finger.
   const byId={};all.forEach(l=>byId[l.id]=l);
-  const newIds=sorted.map(l=>l.id),key=tab+"|"+sort+"|"+q;
+  const newIds=sorted.map(l=>l.id),key=tab+"|"+sort+"|"+q+"|"+tagF;
   if(resort||view.key!==key||!view.ids.length){view={key,ids:newIds,rk:{}};sorted.forEach(l=>view.rk[l.id]=rank(l.s.up));resort=false}
   else{
     view.ids=view.ids.filter(id=>byId[id]);
@@ -209,9 +252,10 @@ function render(){
     els.push(...g.items.slice(0,shown).map(card));
     if(g.items.length>shown){const b=document.createElement("button");b.className="more";b.textContent=`Show more (${g.items.length-shown} left)`;b.onclick=()=>{shown+=CFG.pageSize;render()};els.push(b)}
   }
-  if(!items.length){const e=document.createElement("div");e.className="empty";e.innerHTML=ic("link",40);e.append(q?"No links match your search":tab==="today"?"Nothing new today. Add some links!":tab==="all"?"No links yet. Add some!":"No approved links yet");els.push(e)}
+  if(!items.length){const e=document.createElement("div");e.className="empty";e.innerHTML=ic("link",40);e.append(q||tagF?"No links match":tab==="week"?"Nothing new this week":tab==="today"?"Nothing new today. Add some links!":tab==="all"?"No links yet. Add some!":"No approved links yet");els.push(e)}
   box.replaceChildren(...els);box.scrollTop=keep;
   $("sub").textContent=`${Object.values(links).filter(l=>!l.deleted&&!blocked(l.url)).length} links shared`;
+  if($("dlg").open)drawTags();
 }
 
 async function vote(id,val){
@@ -241,6 +285,10 @@ async function submit(){
 }
 
 $("add").onclick=submit;
+$("tagf").onchange=()=>setFilter($("tagf").value);
+const saveTag=()=>{const t=norm($("ti").value);if(t)setMyTag(t)};
+$("tadd").onclick=saveTag;$("ti").onkeydown=e=>{if(e.key==="Enter")saveTag()};
+$("tx").onclick=()=>$("dlg").close();
 
 // Faint top-right button (shows on hover). Fetches the admin page and writes it into a new blank tab.
 // Hiding the button isn't security: the admin page still needs your Google login and the /admins rule.

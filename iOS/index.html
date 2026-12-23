@@ -3158,7 +3158,7 @@ async function bundledApp(r) {
   r.el.classList.add('web');
   const ifr = el('iframe', 'wf');
   ifr.name = APP_FRAME; ifr.title = r.app.name;
-  ifr.setAttribute('allow', 'autoplay *; microphone *; geolocation *; clipboard-write *');
+  ifr.setAttribute('allow', 'autoplay *; microphone *; camera *; geolocation *; clipboard-write *');
   r.el.append(ifr); r.ifr = ifr;
   ifr.addEventListener('load', () => dragScroll(ifr.contentWindow));
   const L = loadingPanel(r), done = () => L.classList.add('done'), path = BUNDLED[r.key];

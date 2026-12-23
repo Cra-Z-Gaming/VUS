@@ -81,6 +81,19 @@ h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
 .cb i{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);font-style:normal}
 .cb.r i{background:var(--red)}.cb.g i{background:var(--green)}
 .cb.mute.on i{background:#fff;color:#000}
+.cb.cam.on i{background:#fff;color:#000}
+#rvid,#lvid{position:absolute;object-fit:cover;background:#000;display:none}
+#rvid{inset:0;width:100%;height:100%;z-index:0}
+#lvid{z-index:2;top:58px;right:14px;width:92px;height:124px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.5);transform:scaleX(-1)}
+#lvid.back{transform:none}
+#lvid.full{inset:0;width:100%;height:100%;border-radius:0;z-index:0;box-shadow:none}
+#callui.rv #rvid,#callui.lv #lvid{display:block}
+#callui.rv #cav{display:none}
+#callui>*:not(video){position:relative;z-index:3}
+#callui.rv .who{font-size:20px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+#callui.rv .st{text-shadow:0 1px 6px rgba(0,0,0,.7)}
+#callui.btn4 .cb i{width:58px;height:58px}
+#callui.btn4 .cbtns{gap:18px}
 .toast{position:absolute;left:12px;right:12px;top:10px;z-index:60;background:#2c2c2e;border-radius:16px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);transform:translateY(-140%);transition:transform .35s cubic-bezier(.2,.85,.25,1)}
 .toast.show{transform:none}
 .toast b{display:block;font-size:14px}.toast span{font-size:13.5px;color:#d1d1d6;display:block}
@@ -110,6 +123,8 @@ h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
 </div>
 
 <div id="callui">
+  <video id="rvid" autoplay playsinline></video>
+  <video id="lvid" autoplay playsinline muted></video>
   <div id="cav"></div>
   <div class="who" id="cwho"></div>
   <div class="st" id="cst"></div>
@@ -192,6 +207,9 @@ const ICONS = {
   end: '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff" style="transform:rotate(135deg)"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>',
   ans: '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>'
 };
+
+ICONS.cam = '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="6" width="13" height="12" rx="3"/><path d="m16.5 10.2 5-3v9.6l-5-3z"/></svg>';
+ICONS.flip = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-1.5-2h-7L7 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M9.5 14a3 3 0 0 1 5-1.6M14.5 14a3 3 0 0 1-5 1.6"/></svg>';
 
 // ---------- state ----------
 let sb = null, me = null, ch = null, tab = 'recents', contacts = [], logs = [];
@@ -321,7 +339,7 @@ function leave() {
 async function refresh() {
   const [c, l] = await Promise.all([
     sb.from('contacts').select('contact_id,nickname,favorite,p:profiles!contacts_contact_id_fkey(id,username,display_name)').eq('owner_id', me.id),
-    sb.from('call_logs').select('id,caller_id,callee_id,status,started_at,duration_seconds,caller:profiles!call_logs_caller_id_fkey(id,username,display_name),callee:profiles!call_logs_callee_id_fkey(id,username,display_name)').order('started_at', { ascending: false }).limit(50)
+    sb.from('call_logs').select('id,caller_id,callee_id,status,video,started_at,duration_seconds,caller:profiles!call_logs_caller_id_fkey(id,username,display_name),callee:profiles!call_logs_callee_id_fkey(id,username,display_name)').order('started_at', { ascending: false }).limit(50)
   ]);
   if (c.error) toast('Could not load contacts', c.error.message);
   else contacts = (c.data || []).filter(x => x.p).map(x => ({ id: x.p.id, username: x.p.username, display_name: x.p.display_name, nickname: x.nickname, favorite: x.favorite }));
@@ -351,7 +369,7 @@ function render() {
     for (const l of logs) {
       const out = l.caller_id === me.id, other = out ? l.callee : l.caller; if (!other) continue;
       const missed = !out && (l.status === 'missed' || l.status === 'cancelled');
-      let sub = out ? 'Outgoing' : 'Incoming';
+      let sub = (l.video ? 'FaceTime ' : '') + (out ? 'Outgoing' : 'Incoming');
       if (l.status === 'answered' && l.duration_seconds) sub += ' \u00b7 ' + mmss(l.duration_seconds);
       else if (missed) sub = 'Missed'; else if (l.status === 'declined') sub = out ? 'Declined' : 'Declined by you'; else if (out) sub = 'No answer';
       const r = personRow(other, sub, fmtTime(l.started_at), () => openPerson(other), false);
@@ -470,6 +488,7 @@ function openPerson(u) {
   };
   drawBlk();
   const acts = el('div', 'actions'), call1 = el('button', 'act g'); call1.innerHTML = ICONS.phone; call1.append(el('span', '', 'Call')); call1.onclick = () => { S.close(); startCall(u); }; acts.append(call1);
+  const ft = el('button', 'act g'); ft.innerHTML = ICONS.cam; ft.append(el('span', '', 'FaceTime')); ft.onclick = () => { S.close(); startCall(u, true); }; acts.append(ft);
   if (c) { const f = el('button', 'act'); f.innerHTML = ICONS.star; f.append(el('span', '', c.favorite ? 'Unfavorite' : 'Favorite'));
     f.onclick = async () => { const r = await sb.from('contacts').update({ favorite: !c.favorite }).eq('owner_id', me.id).eq('contact_id', u.id); if (r.error) { fail(r.error); return; } S.close(); refresh(); }; acts.append(f); }
   b.append(acts);
@@ -490,7 +509,14 @@ function openAccount() {
   const save = el('button', 'bigbtn', 'Save display name');
   save.onclick = async () => { const v = dn.value.trim(); if (!v) return; const r = await sb.from('profiles').update({ display_name: v }).eq('id', me.id); if (r.error) { fail(r.error); return; } me.display_name = v; $('#acct').textContent = v.charAt(0).toUpperCase(); toast('Saved'); };
   const out = el('div', 'card'), ob = el('button', 'it red', 'Sign out'); ob.onclick = async () => { S.close(); await sb.auth.signOut(); leave(); }; out.append(ob);
-  b.append(who, dn, save, out);
+  const vq = el('div', 'card'), vi = el('div', 'it'), vs = el('select');
+  Object.keys(VQ).forEach(k => vs.append(new Option(VQ[k].label, k))); vs.value = vqKey();
+  vs.style.cssText = 'background:transparent;color:inherit;border:0;font:inherit;text-align:right;max-width:62%';
+  vs.onchange = () => { ls.set('phone_vq', vs.value); toast('Video quality set', VQ[vs.value].label); };
+  vi.append(el('span', '', 'Video quality'), vs); vq.append(vi);
+  const vn = el('div', 'dim', 'Sets the quality of the video you send, on this device, from the next time your camera turns on. Higher quality uses more data (about 6 MB a minute at 480p, 15 at 720p, 30 at 1080p) and needs a strong connection.');
+  vn.style.cssText = 'font-size:12.5px;line-height:1.35';
+  b.append(who, dn, save, vq, vn, out);
 }
 
 // ---------- realtime ----------
@@ -507,6 +533,62 @@ function sig(to, kind, data) { sb.rpc('send_signal', { to_user: to, kind, data: 
 
 // ---------- calls (WebRTC audio, signaling through Supabase) ----------
 let call = null, actx = null, ringI = null;
+
+// ---------- video (FaceTime) ----------
+// Quality is a cap on the video you SEND. Everyone picks their own in Account. It is applied the next time your camera turns on.
+const VQ = {
+  '360': { w: 640, h: 360, fps: 15, kbps: 450, label: '360p \u00b7 saves data' },
+  '480': { w: 854, h: 480, fps: 24, kbps: 800, label: '480p \u00b7 default' },
+  '720': { w: 1280, h: 720, fps: 30, kbps: 2000, label: '720p \u00b7 HD' },
+  '1080': { w: 1920, h: 1080, fps: 30, kbps: 4000, label: '1080p \u00b7 lots of data' }
+};
+const vqKey = () => { const k = ls.get('phone_vq'); return VQ[k] ? k : '480'; };
+async function getCam(facing) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser cannot use the camera here.');
+  const q = VQ[vqKey()];
+  try { return await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing || 'user', width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: q.fps } } }); }
+  catch (e) { throw new Error('Camera blocked. Allow it in the browser, and close any other app that is using it.'); }
+}
+async function tuneSender(cl) {   // cap the bitrate and frame rate of what we send
+  try {
+    const s = cl.vs; if (!s) return; const q = VQ[vqKey()], p = s.getParameters();
+    if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+    p.encodings[0].maxBitrate = q.kbps * 1000; p.encodings[0].maxFramerate = q.fps;
+    await s.setParameters(p);
+  } catch (e) {}
+}
+function stopCam(cl) { if (cl.cam) { cl.cam.getTracks().forEach(t => t.stop()); cl.cam = null; } }
+function ctl(cl, m) { try { if (cl.dc && cl.dc.readyState === 'open') cl.dc.send(JSON.stringify(m)); } catch (e) {} }   // tiny control channel: tells the other side our camera is on or off
+function bindDC(cl, dc) {
+  cl.dc = dc;
+  dc.onopen = () => ctl(cl, { v: !!cl.cam });
+  dc.onmessage = e => { try { const m = JSON.parse(e.data); if ('v' in m) { cl.rv = !!m.v; if (m.v) cl.usedVideo = true; if (call === cl) ui(); } } catch (x) {} };
+}
+async function attachCam(cl) {
+  const t = cl.cam && cl.cam.getVideoTracks()[0]; if (!t) return;
+  cl.usedVideo = true;
+  if (cl.vs) { try { await cl.vs.replaceTrack(t); } catch (e) { console.warn(e); } tuneSender(cl); ctl(cl, { v: true }); }
+  if (cl.multi == null && navigator.mediaDevices.enumerateDevices) navigator.mediaDevices.enumerateDevices().then(d => { cl.multi = d.filter(x => x.kind === 'videoinput').length > 1; if (call === cl) ui(); }).catch(() => {});
+  ui();
+}
+async function toggleCam() {
+  const cl = call; if (!cl || cl.label) return;
+  if (cl.cam) { if (cl.vs) cl.vs.replaceTrack(null).catch(() => {}); stopCam(cl); ctl(cl, { v: false }); ui(); return; }
+  let s; try { s = await getCam(cl.facing); } catch (e) { fail(e); return; }
+  if (call !== cl) { s.getTracks().forEach(t => t.stop()); return; }
+  cl.cam = s; attachCam(cl);
+}
+async function flipCam() {
+  const cl = call; if (!cl || !cl.cam) return;
+  const next = cl.facing === 'environment' ? 'user' : 'environment';
+  cl.cam.getTracks().forEach(t => t.stop());
+  try { cl.cam = await getCam(next); cl.facing = next; }
+  catch (e) {
+    try { cl.cam = await getCam(cl.facing); } catch (e2) { cl.cam = null; if (cl.vs) cl.vs.replaceTrack(null).catch(() => {}); ctl(cl, { v: false }); }
+    fail(e);
+  }
+  if (call === cl && cl.cam) await attachCam(cl); else if (call === cl) ui();
+}
 function tone(on, incoming) {
   clearInterval(ringI); if (!on) return;
   try {
@@ -525,41 +607,58 @@ function ui() {
   $('#cav').textContent = ''; $('#cav').append(avatar(c.peer.name, c.peer.username, 110));
   $('#cwho').textContent = c.peer.name;
   $('#cst').textContent = c.label || ({ calling: 'calling\u2026', ringing: 'VUS Phone audio', connecting: 'connecting\u2026', live: mmss(c.secs || 0) })[c.state] || '';
+  const cu = $('#callui'), lv = $('#lvid');
+  cu.classList.remove('btn4'); cu.classList.toggle('rv', !!c.rv && !c.label); cu.classList.toggle('lv', !!c.cam);
+  if (lv.srcObject !== (c.cam || null)) { lv.srcObject = c.cam || null; if (c.cam) lv.play().catch(() => {}); }
+  lv.classList.toggle('full', !!c.cam && c.state !== 'live'); lv.classList.toggle('back', c.facing === 'environment');
+  if (c.state === 'ringing' && !c.label && c.video) $('#cst').textContent = 'FaceTime video';
   const bt = $('#cbtns'); bt.textContent = '';
   const mk = (cls, icon, label, fn) => { const d = el('button', 'cb ' + cls), i = el('i'); i.innerHTML = icon; d.append(i, el('span', '', label)); d.onclick = fn; return d; };
   if (c.state === 'ringing') bt.append(mk('r', ICONS.end, 'Decline', () => hangUp()), mk('g', ICONS.ans, 'Accept', accept));
   else if (!c.label) {
-    if (c.state === 'live' || c.state === 'connecting') { const m = mk('mute' + (c.muted ? ' on' : ''), ICONS.mic, 'mute', toggleMute); bt.append(m); }
+    if (c.state === 'live' || c.state === 'connecting') {
+      bt.append(mk('mute' + (c.muted ? ' on' : ''), ICONS.mic, 'mute', toggleMute), mk('cam' + (c.cam ? ' on' : ''), ICONS.cam, c.cam ? 'camera' : 'FaceTime', toggleCam));
+      if (c.cam && c.multi) { bt.append(mk('', ICONS.flip, 'flip', flipCam)); cu.classList.add('btn4'); }
+    }
     bt.append(mk('r', ICONS.end, 'End', () => hangUp()));
   }
 }
 function toggleMute() { if (!call || !call.stream) return; call.muted = !call.muted; call.stream.getAudioTracks().forEach(t => t.enabled = !call.muted); ui(); }
 
-async function startCall(user) {
+async function startCall(user, video) {
   if (call) { toast('Already on a call'); return; }
   let stream; try { stream = await getMic(); } catch (e) { fail(e); return; }
-  if (call) { stream.getTracks().forEach(t => t.stop()); return; }
-  call = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()), peer: { id: user.id, username: user.username, name: contactName(user) }, dir: 'out', state: 'calling', stream, pending: [], at: Date.now() };
+  let cam = null;
+  if (video) { try { cam = await getCam('user'); } catch (e) { stream.getTracks().forEach(t => t.stop()); fail(e); return; } }
+  if (call) { stream.getTracks().forEach(t => t.stop()); if (cam) cam.getTracks().forEach(t => t.stop()); return; }
+  call = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()), peer: { id: user.id, username: user.username, name: contactName(user) }, dir: 'out', state: 'calling', stream, cam, facing: 'user', video: !!cam, usedVideo: !!cam, pending: [], at: Date.now() };
   ui(); tone(true, false);
   sb.rpc('start_dm', { other_username: user.username }).then(() => {});   // the call also creates a chat in Messages
-  sig(user.id, 'call-invite', { callId: call.id, name: nameOf(me) });
+  sig(user.id, 'call-invite', { callId: call.id, name: nameOf(me), video: !!cam });
   const cl = call; cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'calling') { sig(cl.peer.id, 'call-cancel', { callId: cl.id }); cl.outcome = 'missed'; finish(cl, 'No answer'); } }, RING_TIMEOUT);
 }
 async function accept() {
   const cl = call; if (!cl || cl.state !== 'ringing') return;
   try { cl.stream = await getMic(); } catch (e) { fail(e); hangUp(); return; }
-  if (call !== cl) { cl.stream.getTracks().forEach(t => t.stop()); return; }
+  if (cl.video) { try { cl.cam = await getCam('user'); cl.facing = 'user'; cl.usedVideo = true; } catch (e) { toast('Camera unavailable', 'Joining with audio only'); } }
+  if (call !== cl) { cl.stream.getTracks().forEach(t => t.stop()); stopCam(cl); return; }
   tone(false); clearTimeout(cl.timeout); cl.state = 'connecting'; ui();
   makePC(cl); sig(cl.peer.id, 'call-accept', { callId: cl.id });
 }
 function makePC(cl) {
   const pc = new RTCPeerConnection({ iceServers: ICE }); cl.pc = pc;
   cl.stream.getTracks().forEach(t => pc.addTrack(t, cl.stream));
+  // the video slot is set up now, so turning the camera on or off later needs no new negotiation
+  if (cl.dir === 'out') { const vt = pc.addTransceiver('video', { direction: 'sendrecv' }); cl.vs = vt.sender; const ct = cl.cam && cl.cam.getVideoTracks()[0]; if (ct) vt.sender.replaceTrack(ct).catch(() => {}); }   // the callee picks up this slot from the offer
+  if (cl.dir === 'out') bindDC(cl, pc.createDataChannel('ctl')); else pc.ondatachannel = e => bindDC(cl, e.channel);
   pc.onicecandidate = e => { if (e.candidate) sig(cl.peer.id, 'ice', { callId: cl.id, c: e.candidate.toJSON() }); };
-  pc.ontrack = e => { const a = $('#remote'); a.srcObject = e.streams[0]; a.play().catch(() => {}); };
+  pc.ontrack = e => {
+    if (e.track.kind === 'video') { const v = $('#rvid'); v.srcObject = new MediaStream([e.track]); v.play().catch(() => {}); return; }
+    const a = $('#remote'); a.srcObject = e.streams[0] || new MediaStream([e.track]); a.play().catch(() => {});
+  };
   pc.onconnectionstatechange = () => {
     if (call !== cl) return; const s = pc.connectionState;
-    if (s === 'connected') { clearTimeout(cl.dcT); if (cl.state !== 'live') { cl.state = 'live'; cl.liveAt = Date.now(); cl.secs = 0; cl.tick = setInterval(() => { cl.secs = Math.floor((Date.now() - cl.liveAt) / 1000); ui(); }, 1000); ui(); } }
+    if (s === 'connected') { clearTimeout(cl.dcT); if (cl.cam) tuneSender(cl); if (cl.state !== 'live') { cl.state = 'live'; cl.liveAt = Date.now(); cl.secs = 0; cl.tick = setInterval(() => { cl.secs = Math.floor((Date.now() - cl.liveAt) / 1000); ui(); }, 1000); ui(); } }
     else if (s === 'failed') { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Connection failed. A TURN server may be needed on this network.'); }
     else if (s === 'disconnected') { clearTimeout(cl.dcT); cl.dcT = setTimeout(() => { if (call === cl && pc.connectionState === 'disconnected') { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Connection lost'); } }, 8000); }
   };
@@ -572,8 +671,8 @@ async function onSignal(p) {
     if (call) { sig(p.from, 'call-decline', { callId: d.callId, busy: true }); return; }
     const known = contacts.find(c => c.id === p.from);
     const peer = { id: p.from, username: p.from_username, name: (known && known.nickname) || d.name || p.from_username };
-    const cl = call = { id: d.callId, peer, dir: 'in', state: 'ringing', pending: [], at: Date.now() };
-    ui(); tone(true, true); notify('Incoming call', peer.name);
+    const cl = call = { id: d.callId, peer, dir: 'in', state: 'ringing', video: !!d.video, facing: 'user', pending: [], at: Date.now() };
+    ui(); tone(true, true); notify(d.video ? 'Incoming FaceTime' : 'Incoming call', peer.name);
     try { if (window.parent !== window && parent.vusPhone && parent.vusPhone.open) parent.vusPhone.open('b:phone'); } catch (e) {}   // bring Phone to the front
     cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'ringing') finish(cl, 'Missed call'); }, RING_TIMEOUT + 8000);
     return;
@@ -586,6 +685,8 @@ async function onSignal(p) {
       sig(cl.peer.id, 'offer', { callId: cl.id, sdp: { type: off.type, sdp: off.sdp } });
     } else if (kind === 'offer' && cl.dir === 'in' && cl.pc) {
       await cl.pc.setRemoteDescription(d.sdp); await flush(cl);
+      const vt = cl.pc.getTransceivers().find(x => x.receiver.track && x.receiver.track.kind === 'video');   // use the slot the offer created, so our camera can send through it
+      if (vt) { vt.direction = 'sendrecv'; cl.vs = vt.sender; const ct = cl.cam && cl.cam.getVideoTracks()[0]; if (ct) await vt.sender.replaceTrack(ct).catch(() => {}); }
       const ans = await cl.pc.createAnswer(); await cl.pc.setLocalDescription(ans);
       sig(cl.peer.id, 'answer', { callId: cl.id, sdp: { type: ans.type, sdp: ans.sdp } });
     } else if (kind === 'answer' && cl.pc) { await cl.pc.setRemoteDescription(d.sdp); await flush(cl); }
@@ -608,10 +709,10 @@ function finish(cl, label) {
   tone(false); clearTimeout(cl.timeout); clearTimeout(cl.dcT); clearInterval(cl.tick);
   if (cl.stream) cl.stream.getTracks().forEach(t => t.stop());
   if (cl.pc) { try { cl.pc.close(); } catch (e) {} }
-  $('#remote').srcObject = null;
+  $('#remote').srcObject = null; stopCam(cl); cl.rv = false; $('#rvid').srcObject = null; $('#lvid').srcObject = null; try { if (cl.dc) cl.dc.close(); } catch (e) {}
   if (cl.dir === 'out' && me) {   // the caller writes the history entry for both people
     const status = cl.liveAt ? 'answered' : (cl.outcome || 'missed');
-    sb.from('call_logs').insert({ caller_id: me.id, callee_id: cl.peer.id, status, duration_seconds: cl.liveAt ? Math.floor((Date.now() - cl.liveAt) / 1000) : 0 }).then(() => refresh());
+    sb.from('call_logs').insert({ caller_id: me.id, callee_id: cl.peer.id, status, video: !!cl.usedVideo, duration_seconds: cl.liveAt ? Math.floor((Date.now() - cl.liveAt) / 1000) : 0 }).then(() => refresh());
   } else if (me) setTimeout(refresh, 1500);
   // show the final status for a moment
   const show = Object.assign({}, cl, { label, state: 'done' }); call = show;
