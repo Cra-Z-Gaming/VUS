@@ -128,7 +128,20 @@ Enforce all of this in the database, not only in the apps. Deliver database chan
 * Messages shows Delivered (stored on the server) or Read. Saved messages highlight the row, bubble colour unchanged.
 * Dial tab is now labelled Keypad and sized to fit without scrolling (reference: iOS keypad).
 
-## 22 Dec: calling did not work (found and fixed, not yet re-tested live)
+## FaceTime (video calls), added 22 Dec 2026, not yet tried on a real phone
+
+Video lives inside the Phone app; no new files. Everything is in `Apps\Phone.html`.
+
+* **Where the buttons are:** a FaceTime button next to Call on every contact card (contacts and non-contacts alike), and a FaceTime / camera button during any call, plus a flip-camera button once the camera is on and the device has more than one. The same rule as calls decides who can ring whom (`can_call`).
+* **How it works:** every call sets up a video slot at the start (`addTransceiver('video')`), so turning the camera on or off is only `replaceTrack`, with no new negotiation. A small data channel called `ctl` tells the other side "my camera is on / off" so their screen switches between your video and your avatar. `call-invite` carries `video: true` when the caller started with FaceTime.
+* **Quality is a cap on what you send, and each person chooses their own** in Account > Video quality (stored on the device as `phone_vq`): 360p (450 kbps, 15 fps), **480p default** (800 kbps, 24 fps), 720p (2 Mbps, 30 fps), 1080p (4 Mbps, 30 fps). The table is `VQ` in `Phone.html`. It applies the next time the camera turns on. Rough data use: about 6 MB a minute at 480p, 15 at 720p, 30 at 1080p.
+* **Data on the free relay:** video only uses the Metered relay on networks that block direct connections (often schools). Check the Metered dashboard for the free allowance before leaving 720p or 1080p on for everyone.
+* **Database:** one column added, `call_logs.video` (boolean, default false). Recents shows "FaceTime Outgoing / Incoming" for calls where either side used video.
+* **`index.html`:** the bundled app frame already allows `camera *` (line near `ifr.setAttribute('allow', 'autoplay *; microphone *; camera *; ...')`). Walled apps still have the camera blocked.
+* **Tested only with fakes** (a mocked camera and WebRTC): the invite carries the video flag, the camera attaches, the bitrate cap applies, camera off/on, flip button, the quality list and the history row all behaved. **Not tested:** real video between two phones, the phone's built-in Camera app holding the camera, 720p/1080p over the relay, Safari.
+* **If video does not appear on the other side:** check that both are on the same build, that the camera permission prompt was accepted, and that `ctl` opened (the remote avatar only hides when the data channel reports `v: true`).
+
+## 22 Dec: calling did not work (fixed, working per the owner)
 
 * Cause 1, a bug: call signals had been moved to the `call:` channel in the database, but `Phone.html` still listened on `user:`, so no signal ever arrived. Fixed in `Phone.html` (`startRealtime`).
 * Cause 2, by design but confusing: invites to someone who has not saved you as a contact (or accepted your chat) are dropped, and the caller sees "No answer" (see `can_call` above).
