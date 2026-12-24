@@ -4,6 +4,8 @@
 "apps":[
 {"name":"VUS-OS","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS-OS/refs/heads/main/index.html","desc":"Desktop version of VUS Hub","icon":"OS","color":"white"},
 {"name":"VUS Launcher","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/main/Apps/VUSL","desc":"Main game hub — V17.4","icon":"🎮","color":"green"},
+
+{"name":"VUS-iOS","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/iOS/index.html","desc":"a mobile version of vus with a few seperate apps like phone and messages","icon":"iOS","color":""},
 {"name":"VusCut","url":"https://raw.githubusercontent.com/mini-manz/VusCut/refs/heads/main/index.html","desc":"CapCut but it sucks","icon":"VC","color":""},
 {"name":"VUS D.C","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Chat-DM/Chat-DM.html","desc":"VUS Dm+Chat & Discord Layout","icon":"VDC","color":""},
 {"name":"VUS Links","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/VUS-Links.html","desc":"A community based linkbin, share links or just use them","icon":"🔗","color":"blue"},
