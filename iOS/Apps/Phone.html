@@ -87,10 +87,11 @@ h1{margin:6px 16px 8px;font-size:34px;letter-spacing:.3px}
 .cb.mute.on i{background:#fff;color:#000}
 .cb.cam.on i,.cb.opt.on i{background:#fff;color:#000}
 #rvid,#lvid{position:absolute;object-fit:cover;background:#000;display:none}
-#rvid{inset:0;width:100%;height:100%;z-index:0}
-#lvid{z-index:2;top:58px;right:14px;width:92px;height:124px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.5);transform:scaleX(-1)}
+#rvid.big,#lvid.big{inset:0;width:100%;height:100%;z-index:0}
+#lvid{transform:scaleX(-1)}
 #lvid.back{transform:none}
-#lvid.full{inset:0;width:100%;height:100%;border-radius:0;z-index:0;box-shadow:none}
+#rvid.pip,#lvid.pip{inset:auto;z-index:2;width:92px;height:124px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.5);cursor:pointer;touch-action:none;transition:left .22s,top .22s}
+#rvid.pip.drag,#lvid.pip.drag{transition:none}
 #callui.rv #rvid,#callui.lv #lvid{display:block}
 #callui.rv #cav{display:none}
 #callui>*:not(video){position:relative;z-index:3}
@@ -839,6 +840,41 @@ function drawMore(cl, o) {
     b.onclick = () => { if (cl.sharing) shareEnd(cl); else shareStart(); }; o.append(b);
   }
 }
+// the small picture: tap it to swap with the big one, drag it to any corner (it snaps to the nearest one and remembers)
+const PIPW = 92, PIPH = 124, PIPM = 12;
+function pipPos(k, W, H) {   // top-left corner of the small picture for a corner key like 'tr' or 'bl'
+  const top = 58, bottom = 150;   // stay clear of the name above and the buttons below
+  return [k[1] === 'l' ? PIPM : W - PIPW - PIPM, k[0] === 't' ? top : Math.max(top, H - PIPH - bottom)];
+}
+function placePip() {
+  const cu = $('#callui'), W = cu.clientWidth, H = cu.clientHeight, k = ls.get('phone_pip') || 'tr';
+  [$('#rvid'), $('#lvid')].forEach(v => {
+    if (!v.classList.contains('pip')) { v.style.left = v.style.top = ''; return; }
+    if (v.classList.contains('drag')) return;
+    const p = pipPos(k, W, H); v.style.left = p[0] + 'px'; v.style.top = p[1] + 'px';
+  });
+}
+(() => {
+  const cu = $('#callui'); let drag = null;
+  cu.addEventListener('pointerdown', e => {
+    const v = e.target; if (!(v === $('#rvid') || v === $('#lvid')) || !v.classList.contains('pip')) return;
+    const r = v.getBoundingClientRect(), cr = cu.getBoundingClientRect();
+    drag = { v, id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false, cr };
+    try { v.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  cu.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) { drag.moved = true; drag.v.classList.add('drag'); }
+    if (drag.moved) { drag.v.style.left = (e.clientX - drag.cr.left - drag.dx) + 'px'; drag.v.style.top = (e.clientY - drag.cr.top - drag.dy) + 'px'; }
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; d.v.classList.remove('drag');
+    if (!d.moved) { if (call) { call.swap = !call.swap; ui(); } return; }
+    const cx = parseFloat(d.v.style.left) + PIPW / 2, cy = parseFloat(d.v.style.top) + PIPH / 2, W = cu.clientWidth, H = cu.clientHeight;
+    ls.set('phone_pip', (cy < H / 2 ? 't' : 'b') + (cx < W / 2 ? 'l' : 'r')); placePip();
+  };
+  cu.addEventListener('pointerup', end); cu.addEventListener('pointercancel', end);
+})();
 function tone(on, incoming) {
   clearInterval(ringI); if (!on) return;
   try {
@@ -863,7 +899,10 @@ function ui() {
   const pv = c.share || c.prev || c.cam || null;   // while digitally zoomed, the preview is the zoomed picture we send; while sharing, it is your screen
   $('#rvid').classList.toggle('contain', !!c.rs);
   if (lv.srcObject !== pv) { lv.srcObject = pv; if (pv) lv.play().catch(() => {}); }
-  lv.classList.toggle('full', !!c.cam && c.state !== 'live'); lv.classList.toggle('back', c.facing === 'environment' || !!c.share);
+  const hasL = !!(c.cam || c.share), both = hasL && !!c.rv && !c.label; if (!both) c.swap = false;   // tap the small picture to swap it with the big one (only while both cameras are on)
+  const lbig = hasL && (!!c.swap || c.state !== 'live'), rvE = $('#rvid');
+  lv.classList.toggle('big', lbig); lv.classList.toggle('pip', hasL && !lbig); lv.classList.toggle('back', c.facing === 'environment' || !!c.share);
+  rvE.classList.toggle('pip', !!c.swap); rvE.classList.toggle('big', !c.swap);
   if (c.state === 'ringing' && !c.label && c.video) $('#cst').textContent = 'FaceTime video';
   const bt = $('#cbtns'); bt.textContent = '';
   const mk = (cls, icon, label, fn) => { const d = el('button', 'cb ' + cls), i = el('i'); i.innerHTML = icon; d.append(i, el('span', '', label)); d.onclick = fn; return d; };
@@ -878,6 +917,7 @@ function ui() {
   }
   const nb = bt.children.length; cu.classList.toggle('btn4', nb === 4); cu.classList.toggle('btn5', nb >= 5);
   $('#opts').classList.toggle('on', !!c.opts && !c.label);
+  placePip();
 }
 function toggleMute() { if (!call || !call.stream) return; call.muted = !call.muted; call.stream.getAudioTracks().forEach(t => t.enabled = !call.muted); ui(); }
 
