@@ -141,6 +141,18 @@ Video lives inside the Phone app; no new files. Everything is in `Apps\Phone.htm
 * **Tested only with fakes** (a mocked camera and WebRTC): the invite carries the video flag, the camera attaches, the bitrate cap applies, camera off/on, flip button, the quality list and the history row all behaved. **Not tested:** real video between two phones, the phone's built-in Camera app holding the camera, 720p/1080p over the relay, Safari.
 * **If video does not appear on the other side:** check that both are on the same build, that the camera permission prompt was accepted, and that `ctl` opened (the remote avatar only hides when the data channel reports `v: true`).
 
+## More call features, added 22 Dec 2026 (tested with fakes only, not yet on real phones)
+
+All in `Apps\Phone.html`; they sit in one block just before `function tone`, plus small hooks in `ui()`, `onSignal`, `finish` and the Options panel.
+
+* **Screen stays on during a call** (Wake Lock, `wake()` / `unwake()`). Re-requested automatically from `ui()`, which runs every second, because the browser drops the lock when the page is hidden. It silently does nothing where the browser does not support it.
+* **Sound output** (`refreshOuts`, `setOut`): a list in Options, remembered as `phone_out`. Only appears where the browser can choose an output (computers, some Android). iPhones do not allow it, so nothing shows there.
+* **Connection quality** (`startStats`, `drawQ`): reads `getStats()` every 2 seconds. Four bars in the top-left of the call screen from round-trip time and packet loss (green, yellow, red) and the words "poor connection" and "via relay" when they apply. "Via relay" is worth watching: it means the call is using the Metered free allowance.
+* **Automatic quality** (`autoQuality`): on a poor connection for about 6 seconds it steps the video you send down one level (never below 360p) and shows a message. After about 20 seconds of a good connection it steps back up, but never above what was chosen. Picking a quality by hand in Options resets this. Switch in Account ("Lower video quality on a poor connection", stored as `phone_auto`, on by default).
+* **Call waiting** (`waiting`, `drawWaiting`, `waitAccept`, `promoteWaiting`): while you are on a call, a second caller shows a banner with Decline and "End & Accept". Decline tells them you are busy. If the first call ends first, the waiting caller rings as a normal incoming call. If they hang up, you get a missed-call notice. There is no Hold, because that would mean two connections at once.
+* **Screen sharing** (`shareStart`, `shareEnd`): computers only, from the Options panel. It swaps your camera picture for your screen on the same video connection, raises the cap to 2.5 Mbps at 15 fps, and tells the other side through the `ctl` channel (`{v:true, s:true}`) so it is shown uncropped. Turning the camera on again, or the browser's own "Stop sharing", ends it.
+* **Two sessions edit this file.** Another Claude session was building the draggable, swappable self-view (`phone_pip`) in its own copy at the same time. Anything saved by overwriting the whole file from an older copy will remove these features, so re-read `Phone.html` before saving.
+
 ## 22 Dec: calling did not work (fixed, working per the owner)
 
 * Cause 1, a bug: call signals had been moved to the `call:` channel in the database, but `Phone.html` still listened on `user:`, so no signal ever arrived. Fixed in `Phone.html` (`startRealtime`).
