@@ -160,7 +160,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .sh-top .pg-title{margin:0}
 .sh-tools{display:flex;gap:8px;flex-wrap:wrap}
 .sh-tools .ebtn{padding:7px 14px;font-size:12px}
-.sh-tools [hidden],.sh-panel[hidden],.sh-wrap[hidden],.sh-src[hidden],.sh-cover[hidden],.sh-msg[hidden],#shEmpty[hidden]{display:none}
+.sh-tools [hidden],.sh-panel[hidden],.sh-wrap[hidden],.sh-src[hidden],.sh-cover[hidden],.sh-msg[hidden],#shEmpty[hidden],.sh-now[hidden],.sh-addch[hidden],#shEmptyFind[hidden],.sh-fmsg[hidden]{display:none}
 .sh-panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:0 auto 12px;max-width:560px}
 .sh-add{display:flex;gap:8px}
 .sh-add input{flex:1;min-width:0;padding:8px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:16px;color:var(--text);font-size:13px;font-family:inherit}
@@ -188,7 +188,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .sh-pause.on{display:flex}
 .sh-count{right:12px;top:10px;z-index:4;font-size:11px;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:10px}
 .sh-info{left:0;right:0;bottom:0;z-index:3;padding:44px 66px 12px 12px;background:linear-gradient(transparent,rgba(0,0,0,.78));pointer-events:none}
-.sh-chn{pointer-events:auto;display:block;max-width:100%;background:none;border:none;color:#fff;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;padding:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-chn{pointer-events:auto;display:block;max-width:100%;min-width:0;background:none;border:none;color:#fff;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;padding:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sh-chn:hover{text-decoration:underline}
 .sh-ttl{font-size:13px;line-height:1.35;margin:4px 0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .sh-meta{font-size:11px;opacity:.8}
@@ -202,6 +202,29 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .sh-big{width:84px;height:84px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:34px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 0 6px}
 .sh-big[hidden],#shRetry[hidden]{display:none}
 #shCoverTxt{font-size:15px;font-weight:600}
+/* session 21: discovery by search, the add-channel chip, and the slide between Shorts */
+.sh-now{font-size:13px;color:var(--text2);margin:0 0 10px;text-align:center}
+.sh-fmsg{color:var(--text)}
+.sh-chrow{display:flex;align-items:center;gap:8px;min-width:0}
+.sh-addch{pointer-events:auto;flex:none;background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:14px;padding:4px 11px;min-height:32px;font-size:11px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap}
+.sh-addch:hover{background:rgba(255,255,255,.32)}
+.sh-ghost{inset:0;z-index:2;background:#000;pointer-events:none;will-change:transform;overflow:hidden}
+.sh-ghost img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sh-ghost .sh-info{position:absolute}
+.sh-ghost.out-up{animation:shOutUp .26s cubic-bezier(.4,0,.2,1) forwards}
+.sh-ghost.out-down{animation:shOutDown .26s cubic-bezier(.4,0,.2,1) forwards}
+.sh-stage.sh-in-up #shPlayerBox,.sh-stage.sh-in-up>.sh-poster,.sh-stage.sh-in-up>.sh-info{animation:shInUp .26s cubic-bezier(.4,0,.2,1)}
+.sh-stage.sh-in-down #shPlayerBox,.sh-stage.sh-in-down>.sh-poster,.sh-stage.sh-in-down>.sh-info{animation:shInDown .26s cubic-bezier(.4,0,.2,1)}
+@keyframes shOutUp{to{transform:translateY(-100%)}}
+@keyframes shOutDown{to{transform:translateY(100%)}}
+@keyframes shInUp{from{transform:translateY(100%)}}
+@keyframes shInDown{from{transform:translateY(-100%)}}
+@media(prefers-reduced-motion:reduce){.sh-ghost{display:none}.sh-stage.sh-in-up #shPlayerBox,.sh-stage.sh-in-up>.sh-poster,.sh-stage.sh-in-up>.sh-info,.sh-stage.sh-in-down #shPlayerBox,.sh-stage.sh-in-down>.sh-poster,.sh-stage.sh-in-down>.sh-info{animation:none}}
+@media(pointer:coarse){.sh-add input{font-size:16px}}
+#pg-shorts.finding .sh-wrap{--h:calc(100vh - 240px)}
+@supports(height:100dvh){#pg-shorts.finding .sh-wrap{--h:calc(100dvh - 240px)}}
+@media(max-width:768px){#pg-shorts.finding .sh-wrap{--h:calc(100vh - 205px)}}
+@supports(height:100dvh){@media(max-width:768px){#pg-shorts.finding .sh-wrap{--h:calc(100dvh - 205px)}}}
 @media(max-width:768px){.sh-wrap{--h:calc(100vh - 175px)}.sh-panel{max-width:none}}
 @supports(height:100dvh){@media(max-width:768px){.sh-wrap{--h:calc(100dvh - 175px)}}}
 @media(max-width:480px){.sh-tools{gap:6px}.sh-lbl{display:none}.sh-tools #shChBtn .sh-lbl{display:inline}.sh-tools .ebtn{padding:7px 12px}}
@@ -387,6 +410,9 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .win-opt{background:none;border:none;color:var(--text2);padding:6px 14px;border-radius:13px;font-size:12px;font-weight:500;font-family:inherit;cursor:pointer;transition:all .15s}
 .win-opt:hover{color:var(--text)}
 .win-opt.on{background:var(--accent);color:#fff}
+.sh-opt{background:none;border:none;color:var(--text2);padding:6px 14px;border-radius:13px;font-size:12px;font-weight:500;font-family:inherit;cursor:pointer;transition:all .15s}
+.sh-opt:hover{color:var(--text)}
+.sh-opt.on{background:var(--accent);color:#fff}
 .set-select{background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:7px 10px;font-size:13px;font-family:inherit;cursor:pointer}
 .set-select:focus{outline:none;border-color:var(--accent)}
 .public-usage-box{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
@@ -629,10 +655,21 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
         <div class="sh-top">
             <h1 class="pg-title">Shorts</h1>
             <div class="sh-tools">
+                <button type="button" class="ebtn sec" id="shFindBtn" onclick="shToggleFind()" aria-expanded="false" aria-controls="shFind" aria-label="Discover Shorts by topic">🔎 <span class="sh-lbl">Discover</span></button>
+                <button type="button" class="ebtn sec" id="shBackBtn" onclick="shLeaveFind()" aria-label="Back to the Shorts from your channels" hidden>← <span class="sh-lbl">Your channels</span></button>
                 <button type="button" class="ebtn sec" id="shOrderBtn" onclick="shToggleOrder()">🔀 <span class="sh-lbl">Shuffled</span></button>
                 <button type="button" class="ebtn sec" id="shChBtn" onclick="shTogglePanel()" aria-expanded="false" aria-controls="shPanel">📺 Your channels (<span id="shChCt">0</span>)</button>
                 <button type="button" class="ebtn sec" id="shRefresh" onclick="shLoad(true)" aria-label="Refresh">↻ <span class="sh-lbl">Refresh</span></button>
             </div>
+        </div>
+        <div class="sh-now" id="shNow" role="status" hidden></div>
+        <div class="sh-panel" id="shFind" hidden>
+            <form class="sh-add" onsubmit="shFind();return false">
+                <input type="text" id="shQ" placeholder="A topic, e.g. cats, guitar, cooking" maxlength="80" autocomplete="off" spellcheck="false" aria-label="Find Shorts about a topic">
+                <button type="submit" class="ebtn" id="shFindGo">Find</button>
+            </form>
+            <p class="sh-hint" id="shFindHint"></p>
+            <p class="sh-hint sh-fmsg" id="shFindMsg" role="status" hidden></p>
         </div>
         <div class="sh-panel" id="shPanel" hidden>
             <form class="sh-add" onsubmit="shAddFromBox();return false">
@@ -645,6 +682,7 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
         <div class="nores-hint" id="shEmpty" hidden>
             <h3>No Shorts channels yet</h3>
             <p>Pick the channels you want Shorts from. Paste an @handle above, press <b>＋ Shorts</b> on a channel page, or press <b>🎬 Shorts from these channels</b> above search results.</p>
+            <p id="shEmptyFind">Or press <b>🔎 Discover</b> to look for Shorts about a topic (that uses one search).</p>
         </div>
         <div class="sh-wrap" id="shWrap">
             <div class="sh-stage" id="shStage" tabindex="0" role="group" aria-label="Shorts player">
@@ -653,7 +691,7 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
                 <div class="sh-gest" id="shGest"></div>
                 <div class="sh-pause" id="shPauseMark" aria-hidden="true">⏸</div>
                 <div class="sh-count" id="shCount"></div>
-                <div class="sh-info"><button type="button" class="sh-chn" id="shChn"></button><div class="sh-ttl" id="shTtl"></div><div class="sh-meta" id="shMeta"></div></div>
+                <div class="sh-info"><div class="sh-chrow"><button type="button" class="sh-chn" id="shChn"></button><button type="button" class="sh-addch" id="shAddCh" hidden></button></div><div class="sh-ttl" id="shTtl"></div><div class="sh-meta" id="shMeta"></div></div>
                 <div class="sh-side">
                     <button type="button" id="shPrev" aria-label="Previous Short" title="Previous Short (↑)">⏶</button>
                     <button type="button" id="shNext" aria-label="Next Short" title="Next Short (↓)">⏷</button>
@@ -878,6 +916,31 @@ body.hide-blocked #pg-channel.hb-net-ok .vc.thumb-bad{display:none}
                 <div class="mode-toggle" id="openModeWrap">
                     <button class="win-opt" data-om="window" onclick="setOpenMode('window')">🪟 Window</button>
                     <button class="win-opt" data-om="tab" onclick="setOpenMode('tab')">🗂 Tab</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SHORTS -->
+        <div class="settings-block">
+            <div class="settings-block-title">🎬 Shorts</div>
+            <div class="settings-row">
+                <div>
+                    <div class="settings-row-label">Sliding animation</div>
+                    <div class="settings-row-hint">The Short you leave slides away and the next one slides in. Turn it off for an instant switch. It is also skipped automatically if your device is set to reduce motion.</div>
+                </div>
+                <div class="mode-toggle" role="group" aria-label="Sliding animation">
+                    <button type="button" class="sh-opt" data-shs="anim" data-v="1" aria-pressed="true" onclick="shSetPref('anim',true)">On</button>
+                    <button type="button" class="sh-opt" data-shs="anim" data-v="0" aria-pressed="false" onclick="shSetPref('anim',false)">Off</button>
+                </div>
+            </div>
+            <div class="settings-row" style="border-bottom:none">
+                <div>
+                    <div class="settings-row-label">Discover Shorts by search</div>
+                    <div class="settings-row-hint">Shows a Discover button on the Shorts screen. Each time you press Find it uses one search (one of your <span data-pub-limit>35</span> public searches a day); it never searches by itself. The Shorts from your own channels never use a search. Turn it off to hide the button.</div>
+                </div>
+                <div class="mode-toggle" role="group" aria-label="Discover Shorts by search">
+                    <button type="button" class="sh-opt" data-shs="discover" data-v="1" aria-pressed="true" onclick="shSetPref('discover',true)">On</button>
+                    <button type="button" class="sh-opt" data-shs="discover" data-v="0" aria-pressed="false" onclick="shSetPref('discover',false)">Off</button>
                 </div>
             </div>
         </div>
@@ -3137,13 +3200,14 @@ function copyExportLib() {
    IFrame API) plays them in a tall frame; a layer on top catches taps and swipes. The page never touches the address bar.
 ═══════════════════════════════════════════ */
 const SH_MAX_CH = 40, SH_PER_CH = 15, SH_MAX_SEC = 180, SH_TTL = 30 * 60 * 1000;
-const SH = { ch: [], list: [], i: 0, state: 'empty', err: '', key: '', at: 0, seq: 0, started: false, resume: false, player: null, ready: false, apiP: null, muted: false, newest: false, fails: 0, panel: false, wheelAt: 0 };
+const SH = { ch: [], list: [], i: 0, state: 'empty', err: '', key: '', at: 0, seq: 0, started: false, resume: false, player: null, ready: false, apiP: null, muted: false, newest: false, fails: 0, panel: false, wheelAt: 0, anim: true, discover: true, mode: 'mine', fq: '', mine: null, dOpen: false, dBusy: false, dseq: 0, fcache: new Map(), slideT: 0 };
 function shReadPrefs() {
     try {
         const a = JSON.parse(localStorage.getItem('shChannels') || '[]'), seen = new Set();
         SH.ch = (Array.isArray(a) ? a : []).filter(c => c && CH_ID.test(c.id || '') && !seen.has(c.id) && seen.add(c.id)).slice(0, SH_MAX_CH).map(c => ({ id: c.id, name: String(c.name || '').slice(0, 100) }));
     } catch (e) { SH.ch = []; }
     try { SH.muted = localStorage.getItem('shMuted') === '1'; SH.newest = localStorage.getItem('shOrder') === 'new'; } catch (e) { /* keep the defaults */ }
+    try { SH.anim = localStorage.getItem('shAnim') !== '0'; SH.discover = localStorage.getItem('shDiscover') !== '0'; } catch (e) { /* both stay on */ }
 }
 const shHas = id => SH.ch.some(c => c.id === id);
 const shEl = id => document.getElementById(id);
@@ -3172,7 +3236,7 @@ function shSyncChButton() {
 }
 /* A change to the list of channels: redraw the list and the buttons; if the screen is open and nothing is playing, load the new feed. */
 function shSync() {
-    shSyncChButton();
+    shSyncChButton(); shSyncAddCh();
     const list = shEl('shList'); if (!list) return;
     list.innerHTML = '';
     SH.ch.forEach(c => {
@@ -3184,7 +3248,7 @@ function shSync() {
     shEl('shChCt').textContent = SH.ch.length;
     if (curPage === 'shorts') { if (!SH.started) shLoad(false); else shPaint(); }
 }
-function shTogglePanel() { SH.panel = !SH.panel; shPaint(); if (SH.panel) { const i = shEl('shAdd'); if (i) i.focus(); } }
+function shTogglePanel() { SH.panel = !SH.panel; if (SH.panel) SH.dOpen = false; shPaint(); if (SH.panel) { const i = shEl('shAdd'); if (i) i.focus(); } }
 function shParseChannel(t) {
     t = String(t || '').trim(); let m;
     if ((m = /(?:^|\/channel\/)(UC[A-Za-z0-9_-]{22})(?:[\/?#]|$)/.exec(t))) return { id: m[1] };
@@ -3232,6 +3296,7 @@ function shAddFromResults() {
     shResultChannels().forEach(c => { const r = shAddChannel(c.id, c.name, true); if (r === 'added') added++; else if (r === 'have') had++; else if (r === 'full') full++; });
     shSaveChannels();
     showToast((added ? `Added ${added} channel${added === 1 ? '' : 's'} to Shorts` : 'No new channels') + (had ? `, ${had} already there` : '') + (full ? `, ${full} left out (the limit is ${SH_MAX_CH})` : ''), added ? 'ok' : '');
+    shLeaveFind();   // the person just chose channels: show their feed, not a search
     nav('shorts');
 }
 /* ---- loading the feed ---- */
@@ -3248,6 +3313,7 @@ function shToggleOrder() {
     if (SH.list.length) { SH.list = shOrderList(SH.list); SH.i = 0; shHideMsg(); shPaint(); if (SH.started) { shShowCurrent(); shLoadCurrent(); } } else shPaint();
 }
 async function shLoad(force) {
+    if (SH.mode === 'find') return;   // a search is on screen; the channel feed is reloaded when the person goes back (shLeaveFind)
     if (!SH.ch.length) { SH.seq++; SH.list = []; SH.state = 'empty'; shPaint(); return; }
     const key = SH.ch.map(c => c.id).join(',');
     if (!force && SH.state === 'ready' && SH.key === key && Date.now() - SH.at < SH_TTL) { shPaint(); return; }
@@ -3310,14 +3376,19 @@ const shCur = () => SH.list[SH.i] || null;
 function shHideMsg() { const m = shEl('shMsg'); if (m) m.hidden = true; }
 function shMsg(t) { const m = shEl('shMsg'); m.textContent = t; m.hidden = false; }
 function shPaint() {
-    const n = SH.ch.length, ready = SH.state === 'ready' && SH.list.length > 0;
+    const n = SH.ch.length, finding = SH.mode === 'find', ready = SH.state === 'ready' && SH.list.length > 0;
     shEl('shChCt').textContent = n;
-    shEl('shEmpty').hidden = n > 0; shEl('shWrap').hidden = n === 0;
-    shEl('shRefresh').hidden = n === 0; shEl('shOrderBtn').hidden = n === 0;
+    shEl('shEmpty').hidden = n > 0 || finding; shEl('shWrap').hidden = n === 0 && !finding;
+    shEl('shRefresh').hidden = n === 0 || finding; shEl('shOrderBtn').hidden = n === 0 || finding;
+    shEl('shFindBtn').hidden = !SH.discover; shEl('shBackBtn').hidden = !finding; shEl('shEmptyFind').hidden = !SH.discover;
+    const fo = SH.dOpen && SH.discover; shEl('shFindBtn').setAttribute('aria-expanded', String(fo));
+    const now = shEl('shNow'); now.hidden = !finding; now.textContent = finding ? `Shorts found for “${SH.fq}” · ${SH.list.length}` : '';
+    shEl('pg-shorts').classList.toggle('finding', finding);   // the banner takes a line, so the stage gets a little less height
     shEl('shOrderBtn').innerHTML = SH.newest ? '🕒 <span class="sh-lbl">Newest first</span>' : '🔀 <span class="sh-lbl">Shuffled</span>';
     shEl('shOrderBtn').setAttribute('aria-label', SH.newest ? 'Newest first. Press to shuffle' : 'Shuffled. Press to show the newest first');
-    const open = SH.panel || n === 0;
+    const open = SH.panel || (n === 0 && !finding && !fo);
     shEl('shPanel').hidden = !open; shEl('shChBtn').setAttribute('aria-expanded', String(open));
+    shEl('shFind').hidden = !fo; shEl('shFindGo').disabled = SH.dBusy; if (fo) shFindHint();
     const playing = ready && SH.started;
     shEl('shCover').hidden = playing;
     shEl('shGo').hidden = !ready;
@@ -3336,7 +3407,7 @@ function shShowCurrent() {
     shEl('shMeta').textContent = chMeta({ views: v.views, when: v.when });
     shEl('shCount').textContent = (SH.i + 1) + ' / ' + SH.list.length;
     shEl('shYT').href = 'https://www.youtube.com/shorts/' + v.id;
-    shPauseMark(false); shSyncSide();
+    shPauseMark(false); shSyncSide(); shSyncAddCh();
 }
 function shSyncSide() {
     const v = shCur(), mute = shEl('shMute'), wl = shEl('shWL');
@@ -3401,8 +3472,10 @@ function shOnError(e) {
 function shStep(d, auto) {
     if (!SH.list.length) return;
     if (!auto) SH.fails = 0;
+    const old = (SH.started && !auto && SH.list.length > 1) ? shCur() : null;   // only a Short being watched slides away; a skipped one just changes
     SH.i = (SH.i + d + SH.list.length) % SH.list.length;
     shHideMsg(); shShowCurrent(); shLoadCurrent();
+    if (old) shSlide(old, d);
 }
 function shTogglePlay() {
     if (!SH.started) { shStart(); return; }
@@ -3420,8 +3493,165 @@ function shToggleWL() {
     else { addVideoToPlaylist('WL', { id: v.id, title: v.title, thumbnail: v.thumb, channel: v.chName }); showToast('Added to Watch Later', 'ok'); }
     shSyncSide();
 }
+/* ---- the two Settings switches (session 21): the sliding animation and discovery by search; both are on until turned off ---- */
+function shSyncPrefs() {
+    document.querySelectorAll('.sh-opt').forEach(b => {
+        const on = (b.dataset.shs === 'anim' ? SH.anim : SH.discover) === (b.dataset.v === '1');
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    });
+}
+function shSetPref(which, on) {
+    on = !!on;
+    if (which === 'anim') SH.anim = on; else SH.discover = on;
+    try { localStorage.setItem(which === 'anim' ? 'shAnim' : 'shDiscover', on ? '1' : '0'); } catch (e) { /* not saved */ }
+    if (which === 'anim' && !on) shSlideEnd();
+    if (which === 'discover' && !on) { SH.dOpen = false; SH.dseq++; SH.dBusy = false; shFindSay(''); shLeaveFind(); }
+    shSyncPrefs(); shPaint();
+    showToast((which === 'anim' ? 'Sliding animation ' : 'Discover ') + (on ? 'is on' : 'is off'), 'ok');
+}
+/* ---- the slide between two Shorts (session 21) ----
+   The logic changes Short at once (shStep); this only draws it: a still of the Short being left (its picture and text, no ids)
+   slides off one side while the new Short's player, picture and text slide in from the other. One player is still all there is. */
+const SH_SLIDE_MS = 260;
+function shAnimOn() {
+    if (!SH.anim) return false;
+    try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (e) { /* no media queries: animate */ }
+    return true;
+}
+function shSlideEnd() {
+    clearTimeout(SH.slideT); SH.slideT = 0;
+    const st = shEl('shStage'); if (!st) return;
+    st.classList.remove('sh-in-up', 'sh-in-down');
+    st.querySelectorAll('.sh-ghost').forEach(g => g.remove());
+}
+function shSlide(old, d) {
+    shSlideEnd();
+    if (!old || !SH.started || !shAnimOn()) return;
+    const st = shEl('shStage'), g = document.createElement('div'), img = document.createElement('img'), info = document.createElement('div');
+    g.className = 'sh-ghost ' + (d > 0 ? 'out-up' : 'out-down'); g.setAttribute('aria-hidden', 'true');
+    img.alt = ''; img.src = old.thumb;
+    info.className = 'sh-info';
+    [['sh-chn', old.chName || 'Channel'], ['sh-ttl', old.title], ['sh-meta', chMeta({ views: old.views, when: old.when })]].forEach(([c, t]) => { const e = document.createElement('div'); e.className = c; e.textContent = t; info.appendChild(e); });
+    g.appendChild(img); g.appendChild(info);
+    st.insertBefore(g, shEl('shGest'));
+    void st.offsetWidth;   // so the browser starts the animation from the first frame
+    st.classList.add(d > 0 ? 'sh-in-up' : 'sh-in-down');
+    SH.slideT = setTimeout(shSlideEnd, SH_SLIDE_MS + 60);
+}
+/* ---- discovery by search (session 21) ----
+   The one place in the Shorts code that uses a search. It only runs when the person presses Find, it counts like any search
+   (one of the public searches of the day, the same key rules), and the same topic within 30 minutes comes back from memory. */
+function shFindHint() {
+    const el = shEl('shFindHint'); if (!el) return;
+    el.textContent = accessMode === 'private'
+        ? 'This looks for Shorts about a topic with a YouTube search, which uses quota on your own key. It only runs when you press Find.'
+        : `This looks for Shorts about a topic with a YouTube search, so each one uses 1 of your ${S.PUBLIC_SEARCH_LIMIT} public searches a day (${publicSearchesRemaining()} left today). It only runs when you press Find, and a topic you looked up in the last 30 minutes comes back without a new search.`;
+}
+function shFindSay(t) { const m = shEl('shFindMsg'); if (!m) return; m.textContent = t || ''; m.hidden = !t; }
+function shToggleFind() {
+    if (!SH.discover) return;
+    SH.dOpen = !SH.dOpen; if (SH.dOpen) SH.panel = false;
+    shFindSay(''); shPaint();
+    if (SH.dOpen) { const i = shEl('shQ'); if (i) i.focus(); }
+}
+function shSyncAddCh() {
+    const b = shEl('shAddCh'), v = shCur(); if (!b) return;
+    const show = SH.mode === 'find' && !!v && CH_ID.test(v.ch || '');
+    b.hidden = !show; if (!show) return;
+    const on = shHas(v.ch);
+    b.textContent = on ? '✓ In your channels' : '＋ Add channel'; b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', (on ? 'Remove ' : 'Add ') + (v.chName || 'this channel') + (on ? ' from' : ' to') + ' your Shorts channels');
+}
+function shEnterFind(topic, list) {
+    if (SH.mode !== 'find') SH.mine = { list: SH.list, i: SH.i, state: SH.state, err: SH.err, key: SH.key, at: SH.at };
+    SH.seq++;   // a channel feed still loading must not paint over this
+    if (SH.started) shPutAway();
+    SH.mode = 'find'; SH.fq = topic; SH.list = list.slice(); SH.i = 0; SH.state = 'ready'; SH.err = ''; SH.key = 'find:' + topic.toLowerCase(); SH.resume = false;
+    SH.dOpen = false; SH.panel = false; shHideMsg(); shPaint();
+}
+function shLeaveFind() {
+    if (SH.mode !== 'find') return;
+    SH.dseq++; SH.dBusy = false;
+    if (SH.started) shPutAway();
+    SH.mode = 'mine'; SH.fq = ''; SH.seq++;
+    const m = SH.mine, key = SH.ch.map(c => c.id).join(','); SH.mine = null;
+    if (m && m.state === 'ready' && key && m.key === key) { SH.list = m.list; SH.i = m.i; SH.state = 'ready'; SH.err = ''; SH.key = m.key; SH.at = m.at; SH.resume = false; }
+    else { SH.list = []; SH.i = 0; SH.state = SH.ch.length ? 'loading' : 'empty'; SH.err = ''; SH.key = ''; shLoad(true); }
+    shPaint();
+}
+function shNoKeyText() {
+    if (accessMode === 'public') return "Couldn't reach the public key pool: the shared key list didn't load, or every key in it is failing right now. Try again in a bit, or add your own key in Settings.";
+    return apiKeys.some(k => !isKeyPublic(k.key)) ? 'Your keys are used up for today. They are tried again after midnight Pacific.' : 'No API key yet. Add your own key in Settings, or switch to Public mode.';
+}
+async function shFindDetails(raw) {
+    const r = await keyedJson(k => `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,status,statistics&id=${raw.map(v => v.id).join(',')}&key=${k}`);
+    if (r.failed) return { failed: r.failed };
+    const det = {}; (r.data.items || []).forEach(v => { det[v.id] = v; });
+    const out = [];
+    raw.forEach(v => {
+        const d = det[v.id]; if (!d) return;   // gone or private
+        const secs = shSecs((d.contentDetails || {}).duration), st = d.status || {};
+        if (!(secs > 0 && secs <= SH_MAX_SEC) || st.embeddable === false || (st.privacyStatus && st.privacyStatus !== 'public')) return;
+        out.push({ ...v, views: Number((d.statistics || {}).viewCount) || 0, secs });
+    });
+    return { list: out.filter(v => v.tagged).concat(out.filter(v => !v.tagged)) };   // Shorts that carry #shorts first: a short normal video is the usual look-alike
+}
+async function shFind() {
+    if (!SH.discover || SH.dBusy) return;
+    const topic = (shEl('shQ').value || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!topic) { shFindSay('Type a topic first, for example cats, cooking or guitar.'); return; }
+    const tk = topic.toLowerCase(), none = `None of the results for “${topic}” are Shorts that can be played here. Try other words.`, gone = `No Shorts found for “${topic}”. Try different words.`;
+    let c = SH.fcache.get(tk);
+    if (c && Date.now() - c.at >= SH_TTL) { SH.fcache.delete(tk); c = null; }
+    if (c && c.list) {
+        if (!c.list.length) { shFindSay(c.raw.length ? none : gone); return; }
+        shFindSay(''); shEnterFind(topic, c.list); showToast('Showing the Shorts found a moment ago (no search used)'); return;
+    }
+    const seq = ++SH.dseq; SH.dBusy = true; shPaint();
+    try {
+        if (!c) {
+            if (accessMode === 'public' && publicSearchesRemaining() <= 0) { shFindSay(`Daily public search limit reached (${S.PUBLIC_SEARCH_LIMIT}). It resets around midnight Pacific, or add your own key in Settings.`); return; }
+            shFindSay('Searching…');
+            let keyRef = await getWorkingKey(), data = null;
+            if (seq !== SH.dseq) return;
+            if (!keyRef) { shFindSay(shNoKeyText()); return; }
+            for (let tries = 0; ; tries++) {
+                data = await ytJson(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoDuration=short&maxResults=${S.SEARCH_COUNT}&q=${encodeURIComponent(topic + ' #shorts')}&key=${keyRef.key}`);
+                if (data.error) markKeyBad(keyRef, data.error); else markKeyOk(keyRef);   // the request happened, so it counts even if the person has moved on
+                if (seq !== SH.dseq) return;
+                if (!data.error) break;
+                if (!isKeyFault(data.error)) { shFindSay("YouTube didn't accept that search. Try different words."); return; }
+                const next = tries < 3 ? await getWorkingKey() : null;
+                if (seq !== SH.dseq) return;
+                if (!next) { shFindSay('No working key right now. Try again in a moment.'); return; }
+                keyRef = next;
+            }
+            const seen = new Set(), raw = [];
+            (data.items || []).forEach(it => {
+                const id = (it.id || {}).videoId || '', sn = it.snippet || {}, th = sn.thumbnails || {};
+                if (!isVid(id) || seen.has(id)) return; seen.add(id);
+                raw.push({ id, title: decodeEntities(sn.title || ''), thumb: (th.high || th.medium || th.default || {}).url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+                    when: sn.publishedAt || '', ch: CH_ID.test(sn.channelId || '') ? sn.channelId : '', chName: decodeEntities(sn.channelTitle || ''),
+                    tagged: /#shorts?\b/i.test((sn.title || '') + ' ' + (sn.description || '')) });
+            });
+            c = { at: Date.now(), raw, list: raw.length ? null : [] };
+            SH.fcache.set(tk, c); while (SH.fcache.size > 8) SH.fcache.delete(SH.fcache.keys().next().value);
+            if (!raw.length) { shFindSay(gone); return; }
+        }
+        if (!c.list) {   // the search is paid for; if only the details fail, pressing Find again repeats just this step
+            shFindSay('Loading the Shorts…');
+            const r = await shFindDetails(c.raw);
+            if (seq !== SH.dseq) return;
+            if (r.failed) { shFindSay((r.failed === 'keys' ? 'No working key right now.' : "The search worked, but the Shorts' details didn't load.") + ' Press Find again: it will not use another search.'); return; }
+            c.list = r.list;
+        }
+        if (!c.list.length) { shFindSay(none); return; }
+        shFindSay(''); shEnterFind(topic, c.list);
+    } catch (e) { if (seq === SH.dseq) shFindSay("Couldn't reach YouTube. Check your connection and try again."); }
+    finally { if (seq === SH.dseq) { SH.dBusy = false; shPaint(); } }
+}
 /* Leaving the screen, or another video starting, puts the Short away: it pauses and the next visit starts on the cover again. */
-function shPutAway() { if (SH.started) { SH.started = false; SH.resume = true; try { if (SH.player && SH.ready) SH.player.pauseVideo(); } catch (e) { /* already stopped */ } } }
+function shPutAway() { shSlideEnd(); if (SH.started) { SH.started = false; SH.resume = true; try { if (SH.player && SH.ready) SH.player.pauseVideo(); } catch (e) { /* already stopped */ } } }
 function shLeave() { shPutAway(); shHideMsg(); shPaint(); }
 function shStop() { if (SH.started) { shPutAway(); shPaint(); } }
 function shOpen() { SH.started = false; shHideMsg(); shSync(); shLoad(false); shPaint(); }
@@ -3447,6 +3677,8 @@ function bindShorts() {
     shEl('shPrev').onclick = () => shStep(-1); shEl('shNext').onclick = () => shStep(1);
     shEl('shMute').onclick = shToggleMute; shEl('shWL').onclick = shToggleWL;
     shEl('shChn').onclick = () => { const v = shCur(); if (v) openChannel(v.ch, v.chName, null); };
+    shEl('shAddCh').onclick = () => { const v = shCur(); if (v && CH_ID.test(v.ch || '')) { shToggleChannel(v.ch, v.chName); shSyncAddCh(); } };
+    shSyncPrefs();
     shEl('shCover').onclick = e => { if (e.target.closest('#shRetry')) return; shStart(); };
     shEl('shRetry').onclick = () => shLoad(true);
     document.addEventListener('keydown', e => {

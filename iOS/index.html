@@ -981,7 +981,7 @@ if (window !== window.parent && window.name === APP_FRAME && !window.vusApp && l
 }
 
 // ===================== Settings you may want to change =====================
-const VERSION = '3.6 (22.12.2026)';
+const VERSION = '3.7 (24.12.2026)';
 // Where the App Store gets its apps. jsDelivr first (what the user asked for), GitHub as backup.
 const SRC = {
   cdn: 'https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/apps.json',
@@ -3154,6 +3154,20 @@ function restartWeb(r) { r.el.textContent = ''; (NATIVE[r.key] || startWeb)(r); 
 // Phone and Messages are part of the phone (not in apps.json). They always have full access: microphone, saved data, location.
 const BUNDLED = { 'b:phone': 'Apps/Phone.html', 'b:messages': 'Apps/Messages.html' };
 const BUNDLED_REPO = 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/iOS/';
+// A bundled page can keep its code in several files: a script tag with data-parts="Phone/a.js,Phone/b.js" and nothing else in it (the folder is the page's own).
+// They are fetched from the same place as the page (never mixed with another copy), glued in the listed order and run as ONE script
+// inside one function, exactly as if they were a single file. A page without that tag is used as it is.
+async function withParts(html, base, path) {
+  const m = html.match(/<script data-parts="([^"]+)">[\s\S]*?<\/script>/);
+  if (!m) return html;
+  const dir = path.slice(0, path.lastIndexOf('/') + 1);
+  const js = (await Promise.all(m[1].split(',').map(n => n.trim()).filter(Boolean).map(async n => {
+    const t = await getText(base + dir + n);
+    if (/^\s*</.test(t)) throw new Error('not a script: ' + n);   // a server that answers every address with a web page
+    return t;
+  }))).join('\n').replace(/<\/script/gi, '<\\/script');
+  return html.replace(m[0], () => '<script>(function () {\n\'use strict\';\n' + js + '\n})();<\/script>');
+}
 async function bundledApp(r) {
   r.el.classList.add('web');
   const ifr = el('iframe', 'wf');
@@ -3165,8 +3179,8 @@ async function bundledApp(r) {
   // the copy next to index.html first, then GitHub (for a phone opened as a file)
   // (the marker is written in two pieces so this page never matches itself when a server answers every address with index.html)
   let html = null;
-  for (const u of [path, BUNDLED_REPO + path]) {
-    try { const t = await getText(u); if (t.includes('SUPABASE' + '_URL')) { html = t; break; } } catch (e) {}
+  for (const base of ['', BUNDLED_REPO]) {
+    try { const t = await withParts(await getText(base + path), base, path); if (t.includes('SUPABASE' + '_URL')) { html = t; break; } } catch (e) {}
   }
   if (running.get(r.key) !== r || r.ifr !== ifr) return;
   if (html != null) { showHtml(r, html, done, html); return; }
