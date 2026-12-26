@@ -64,9 +64,9 @@ function drawWaiting() {
   const r = el('div', 'cwb'), d = el('button', 'cwd', 'Decline'), a = el('button', 'cwa', 'End & Accept'); d.onclick = () => clearWaiting(true); a.onclick = waitAccept; r.append(d, a); w.append(r);
 }
 function clearWaiting(decline, missed) {
-  const w = waiting; if (!w) return; clearTimeout(w.t); waiting = null;
+  const w = waiting; if (!w) return; clearTimeout(w.t); waiting = null; markEnded(w.id, decline ? 'declined' : 'ended');
   if (decline) sig(w.peer.id, 'call-decline', { callId: w.id, busy: true });
-  if (missed) notify('Missed call', w.peer.name);
+  if (missed) missNote(w.peer);
   drawWaiting();
 }
 function waitAccept() {

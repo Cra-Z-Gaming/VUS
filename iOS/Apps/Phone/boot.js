@@ -8,6 +8,11 @@ $('#pw').onkeydown = $('#u').onkeydown = e => { if (e.key === 'Enter') doAuth();
 $('#acct').onclick = openAccount;
 $('#plus').onclick = openAdd;
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me && !call) refresh(); });
+addEventListener('message', e => {   // the phone tells the app when it is brought to the front
+  const d = e.data; if (e.source !== parent || !d || d.vusph !== 1 || d.a !== 'shown' || !me) return;
+  if (!call) refresh(); markLogsSeen(); realtimeCheck(false);
+});
+setInterval(() => { if (me) pollLogs(); }, 75000);
 
 (async function boot() {
   try {

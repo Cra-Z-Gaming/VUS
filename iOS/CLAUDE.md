@@ -54,6 +54,13 @@ alter table public.profiles add constraint number_format check (number ~ '^[2-9]
 * The `.sql` files named under Backend are no longer in this folder; only `delete-chat.sql` is.
 * While making these edits, `Phone.html` turned into a loader for the `Apps/Phone/*.js` modules. Edit the modules, not `Phone.html`.
 
+## Change password (26 Dec 2026, not run)
+
+* `passwordCard()` in `Phone/account.js` and `Messages.html`, in each account sheet. It checks the current password by signing in, then sends `PUT /auth/v1/user` with `password` and `current_password` (raw `fetch`, because the loaded supabase-js 2.49.1 predates the `currentPassword` option), then signs out the user's other devices. Five wrong tries lock the form for 5 minutes (in memory only; the real limit is Supabase's own).
+* Dashboard settings to turn on (Authentication > Sign In / Providers > Email): **Require current password when updating**, a longer minimum password length, and any password-strength option the plan offers. The owner may not have done this yet.
+* No password reset without an existing session (no real email). Owner resets by hand in Supabase if someone forgets.
+* The owner does not want number changes (needs number history) or account deletion for now. No reporting for now.
+
 ## Testing so far
 
 * Database rules were tested with fake users (25-message cap, strangers see nothing, forged sender rejected).
@@ -168,6 +175,14 @@ All in `Apps\Phone.html`; they sit in one block just before `function tone`, plu
 * Cause 2, by design but confusing: invites to someone who has not saved you as a contact (or accepted your chat) are dropped, and the caller sees "No answer" (see `can_call` above).
 * Cause 3, bring-to-front: `parent.openApp` did not exist, so Phone did not come to the front on a ring. Now uses `parent.vusPhone.open`.
 * To test: two accounts on two devices or browsers, each saved as a contact of the other, both signed in to Phone with microphone allowed. Call from one. If it rings but never connects, try the relay test above (`iceTransportPolicy: 'relay'`) to check the Metered login.
+
+## 26 Dec: calls on the Lock Screen, call reliability, message alerts (shell 3.8)
+
+* **Invite ack:** the caller resends `call-invite` until the other phone answers `call-ringing {callId, v:2}`; no ack shows a hint on the call screen. Signals go through `sig()` with retries; `subscribeCalls`, `realtimeCheck` and `watchRealtime` (online.js) keep the `call:<id>` channel joined. Missed calls are also found by polling the history (`pollLogs`, `checkMissed` in account.js).
+* **Shell and Phone contract:** Phone calls `parent.vusPhone.callUI(s)` (or null), `phoneReg({accept, decline, end})`, `ringMode()` ('shell', 'quiet' or 'own') and `quiet(k)`. The shell draws the ringing card on the Lock Screen, asks for the passcode to answer (setting `S.callCode`, default on), and posts `{vusph:1, a:'shown'}` to Phone and Messages when they come to the front.
+* **Do Not Disturb:** `dndQuiet(k)` in the shell. A silenced app gets no banner, no ring and no Lock Screen entry, but its notifications are still stored, so icon numbers stay.
+* **Messages:** per-chat mute is stored in the browser (`vusmsg.mute.<account>`); muted chats send no banner and do not count in the icon number.
+* **Never put passwords or keys in this file.** The call-connection tools are in Account: "Test call connection" and "Copy call log".
 
 ## Later
 

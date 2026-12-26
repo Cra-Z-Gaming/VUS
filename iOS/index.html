@@ -420,6 +420,24 @@ input[type=range]{accent-color:#fff;width:100%}
 /* ----- Do Not Disturb and stacks (3.1) ----- */
 .dndl{align-self:center;display:flex;gap:6px;align-items:center;border-radius:14px;background:rgba(20,22,30,.55);color:#fff;font-size:12.5px;font-weight:600;padding:6px 12px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .dndl svg{width:13px;height:13px}
+/* calls on the Lock Screen: the ringing screen (#lcall) and the small card while a call is on */
+#lcall{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:96px 28px 132px;background:rgba(8,10,18,.72);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);color:#fff;text-align:center;touch-action:manipulation;cursor:default}
+#lcall.on{display:flex;animation:lcin .25s var(--ease)}
+@keyframes lcin{from{opacity:0}to{opacity:1}}
+#lcall .lcw{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100%;min-width:0}
+#lcall .lcn{font-size:34px;font-weight:600;letter-spacing:-.5px;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lcall .lcs{font-size:17px;opacity:.75}
+#lcall .lcb{display:flex;gap:84px}
+#lcall .lcb div{display:flex;flex-direction:column;align-items:center;gap:9px;font-size:13px}
+#lcall .lcb button{width:70px;height:70px;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;cursor:pointer;padding:0}
+#lcall .lcb .no{background:#ff3b30}#lcall .lcb .yes{background:#30d158}
+#lcall .lcb svg{width:32px;height:32px}#lcall .lcb .no svg{transform:rotate(135deg)}
+#lcall .lcnote{font-size:12.5px;opacity:.6;margin-top:14px;min-height:15px}
+body.land #lcall{padding:34px 28px 40px}
+body.coding #lcall{visibility:hidden}
+.lnote.lcc{cursor:pointer}.lnote.lcc .lcs{opacity:.85}
+.lnote.lcc .lce{margin-left:auto;width:40px;height:40px;flex:none;border-radius:50%;border:0;background:#ff3b30;color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
+.lnote.lcc .lce svg{width:19px;height:19px;transform:rotate(135deg)}
 .lnote.stack{margin-bottom:8px;box-shadow:0 6px 0 -3px rgba(255,255,255,.3),0 11px 0 -6px rgba(255,255,255,.18)}
 .lnote.stack[data-tone=light]{box-shadow:0 6px 0 -3px rgba(0,0,0,.22),0 11px 0 -6px rgba(0,0,0,.12)}
 .lnote .rc{margin-left:auto;align-self:stretch;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:6px}
@@ -981,7 +999,7 @@ if (window !== window.parent && window.name === APP_FRAME && !window.vusApp && l
 }
 
 // ===================== Settings you may want to change =====================
-const VERSION = '3.7 (24.12.2026)';
+const VERSION = '3.8 (26.12.2026)';
 // Where the App Store gets its apps. jsDelivr first (what the user asked for), GitHub as backup.
 const SRC = {
   cdn: 'https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/apps.json',
@@ -1513,6 +1531,7 @@ function toast(app, title, sub) {
 
 // ===================== Lock screen =====================
 const lockEl = $('#lock');
+let callInfo = null, phoneHooks = null, lcallEl = null, ringI = 0, ringCtx = null, ringT = 0;   // calls on the Lock Screen (see "Calls on the Lock Screen")
 function swipeAway(n, fn) {   // tap, swipe up or slide left closes a notification
   let x, y; n.style.touchAction = 'none';
   n.addEventListener('pointerdown', e => { e.stopPropagation(); x = e.clientX; y = e.clientY; n.setPointerCapture(e.pointerId); });
@@ -1550,7 +1569,8 @@ function nfClean() {   // saved data is checked every time: a note of an app tha
 }
 // ===================== Do Not Disturb (3.1) =====================
 // S.dnd = { on: switched on by hand, sched: a schedule is set, from / to: "HH:MM", allow: apps that may still show banners, skip: the schedule window you switched off by hand }
-// While it is on, notifications still arrive (list on the Lock Screen, badges) but no banner drops in, except for the allowed apps.
+// While it is on, notifications still arrive (they count on the icons) but no banner drops in and the Lock Screen list stays empty of them, except for the allowed apps.
+// Phone calls do not ring either (they become missed calls) unless Phone is allowed.
 function dndFix() {
   let d = S.dnd; if (!d || typeof d !== 'object' || Array.isArray(d)) d = S.dnd = {};
   const ok = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -1570,6 +1590,7 @@ function dndWin(d, now) {   // the id (the day it began) of the schedule window 
   return '';
 }
 function dndAct(now) { const d = dndFix(), w = dndWin(d, now || new Date()); return d.on || (!!w && d.skip !== w); }
+const dndQuiet = k => dndAct() && !dndFix().allow.includes(k);   // true: this app is silenced right now
 function dndSet(v) {   // the switch (Control Center, Settings): turning it off during a schedule keeps it off until the next one
   const d = dndFix(), w = dndWin(d, new Date());
   if (v) { d.on = true; d.skip = ''; } else { d.on = false; if (w) d.skip = w; }
@@ -1590,13 +1611,13 @@ function notify(k, title, body, o = {}) {
   nfClean(); if (!nfAllowed(k)) return false;
   const cut = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
   title = cut(title, 60); body = cut(body, 160); if (!title && !body) return false;
-  const t = Date.now(), rt = (nfRate[k] = (nfRate[k] || []).filter(x => t - x < 60000)); if (rt.length >= 5) return false;   // 5 a minute per app
+  const t = Date.now(), rt = (nfRate[k] = (nfRate[k] || []).filter(x => t - x < 60000)); if (rt.length >= (k === 'b:phone' || k === 'b:messages' ? 20 : 5)) return false;   // 5 a minute per app (Phone and Messages: 20, a chat can be busy)
   rt.push(t);
   if (!o.force && !locked && mode === 'app' && cur === k) return true;   // the app is on screen: it shows its own things
   const tag = cut(o.tag, 40), n = { id: 'n' + t.toString(36) + Math.random().toString(36).slice(2, 6), k, title, body, t, tag };
   S.nf = S.nf.filter(x => !(tag && x.k === k && x.tag === tag)); S.nf.unshift(n);
   let c = 0; S.nf = S.nf.filter(x => x.k !== k || ++c <= NF_APP).slice(0, NF_MAX);
-  const quiet = dndAct() && !dndFix().allow.includes(k);   // Do Not Disturb: it waits in the list, no banner
+  const quiet = dndQuiet(k);   // Do Not Disturb: no banner and not on the Lock Screen; the number on the icon stays
   save(); drawBadge(); drawLockList(); if (!locked && S.nfBanner && !quiet) banner(n);
   return true;
 }
@@ -1604,6 +1625,11 @@ function nfClear(k) {   // one app's notifications (opening the app), or all of 
   const a = nfClean(), b = k == null ? [] : a.filter(x => x.k !== k);
   if (b.length !== a.length) { S.nf = b; save(); drawBadge(); drawLockList(); }
   if (nbCur && (k == null || nbCur.k === k)) hideBanner();
+}
+function nfClearSome(list) {   // Clear All on the Lock Screen: only what the list shows
+  const ids = new Set(list.map(x => x.id)), a = nfClean(), b = a.filter(x => !ids.has(x.id));
+  if (b.length !== a.length) { S.nf = b; save(); drawBadge(); drawLockList(); }
+  if (nbCur && ids.has(nbCur.id)) hideBanner();
 }
 function nfDrop(id) { S.nf = nfClean().filter(x => x.id !== id); save(); drawBadge(); drawLockList(); }
 function nfOpen(k) { nfClear(k); openApp(k); }
@@ -1717,14 +1743,15 @@ function nfGroups(all) {   // [{ k, items }]: one per app, in the order of each 
   return [...m.values()];
 }
 function drawLockList() {
-  const box = $('#lnl'); $$('.nc,.nmore,.nclr,.nghead,.dndl', box).forEach(x => x.remove());
-  const all = S.nfLock ? nfClean().slice() : [], out = [];
+  const box = $('#lnl'); $$('.nc,.nmore,.nclr,.nghead,.dndl,.lcc', box).forEach(x => x.remove());
+  const all = S.nfLock ? nfClean().filter(x => !dndQuiet(x.k)) : [], out = [];   // Do Not Disturb keeps the silenced apps off the list
   const groups = nfGroups(all); for (const k of [...nfOpenG]) if (!groups.some(g => g.k === k && g.items.length > 1)) nfOpenG.delete(k);
-  const max = (W > H ? 2 : 4) + (W > H && nfOpenG.size ? 1 : 0);   // places on the list (an open stack's header takes one place too; sideways it gets one more)
+  const cc = callCard(), max = (W > H ? 2 : 4) + (W > H && nfOpenG.size ? 1 : 0) - (cc ? 1 : 0);   // places on the list (an open stack's header takes one place too; sideways it gets one more)
   if (dndAct()) { const p = el('div', 'dndl' + (all.length > 1 ? ' pair' : '')); p.innerHTML = SVG.moon; p.append('Do Not Disturb'); out.push(p); }
   if (all.length > 1) {
-    const c = el('button', 'nclr', 'Clear All'); c.addEventListener('pointerdown', e => e.stopPropagation()); c.onclick = () => nfClear(); out.push(c);
+    const c = el('button', 'nclr', 'Clear All'); c.addEventListener('pointerdown', e => e.stopPropagation()); c.onclick = () => nfClearSome(all); out.push(c);
   }
+  if (cc) out.push(cc);
   const card = (n, app, many) => {
     const c = el('div', 'lnote nc' + (many ? ' stack' : '')), d = el('div', 'nt'), tm = el('div', 'tm', nfAgo(n.t));
     d.append(el('b', '', S.nfText ? n.title || app.name : app.name), el('span', '', S.nfText ? n.body : 'Notification'));
@@ -1846,7 +1873,7 @@ function unlock() {
   if (!locked) return;
   setTimeout(startQuiet, 900);
   const go = pendingOpen; closeLockPad();   // go: a notification was tapped, its app opens now
-  locked = false; setBody();
+  locked = false; setBody(); drawLockCall();
   lockEl.style.transition = ''; lockEl.style.transform = 'translateY(-100%)';
   clearTimeout(goneT); goneT = setTimeout(() => { if (!locked) lockEl.classList.add('gone'); }, 430);
   if (go) setTimeout(() => { if (!locked) nfOpen(go); }, 180);
@@ -1857,12 +1884,101 @@ function lockPhone(resume) {
   closeLockPad(); lockToday(false, true); $$('.ask,.wsheet', scr).forEach(x => x.remove());   // a "Delete App" question would sit above the Lock Screen
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   const mid = resume === true, shown = locked && !lockEl.classList.contains('gone');
-  clearTimeout(goneT); locked = true; setBody(); nbQ = []; hideBanner(); drawLockList();
+  clearTimeout(goneT); locked = true; setBody(); nbQ = []; hideBanner(); drawLockList(); drawLockCall();
   lockEl.classList.remove('gone');
   if (!mid && !shown) { lockEl.style.transition = 'none'; lockEl.style.transform = 'translateY(-100%)'; void lockEl.offsetWidth; }   // slide in from the top
   lockEl.style.transition = ''; lockEl.style.transform = 'none';
   $('#lockin').style.transform = '';
 }
+// ===================== Calls on the Lock Screen (3.8) =====================
+// Phone (a page inside this phone) reports its call with callUI(s) and hands over what the buttons do with phoneReg({ accept, decline, end }).
+// s = { id, name, video, dir: 'in' | 'out', st: 'calling' | 'ringing' | 'connecting' | 'live', secs, recon, acked } or null.
+// An incoming call rings from here, so it also rings while Phone is behind another app, and with the phone locked it takes over the Lock Screen:
+// Decline, and Accept, which asks for the passcode when one is set (Settings > Lock Screen can turn that off). While a call is on, a small card
+// with End sits in the Lock Screen list. Do Not Disturb: no ring and no card; the call becomes a missed call with a number on the icon.
+const ringMode = () => dndQuiet('b:phone') ? 'quiet' : 'shell';
+const callRinging = c => !!c && c.dir === 'in' && c.st === 'ringing';
+const phoneAlive = () => { const r = running.get('b:phone'); return !!(r && r.ifr && r.ifr.isConnected); };
+const lockCallOn = () => locked && callRinging(callInfo) && ringMode() === 'shell' && phoneAlive();
+const callCardOn = () => locked && !!callInfo && callInfo.st !== 'ringing' && phoneAlive();
+const passGate = () => !!passcode() && S.callCode !== false;
+const callKey = () => callInfo ? [callInfo.id, callInfo.st, callInfo.recon, callInfo.acked].join('|') : '';
+const phoneDo = what => { try { if (phoneHooks && typeof phoneHooks[what] === 'function') phoneHooks[what](); } catch (e) {} };
+const HANDSET = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>';
+const callSub = c => c.st === 'calling' ? (c.acked ? 'Ringing\u2026' : 'Calling\u2026') : c.st === 'connecting' ? (c.recon ? 'Reconnecting\u2026' : 'Connecting\u2026')
+  : c.st === 'live' ? (c.recon ? 'Reconnecting\u2026' : (c.video ? 'FaceTime ' : 'On call ') + Math.floor(c.secs / 60) + ':' + String(c.secs % 60).padStart(2, '0')) : '';
+function ringBeep() {
+  try {
+    ringCtx = ringCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ringCtx.state === 'suspended') ringCtx.resume().catch(() => {});
+    const v = clamp((S.vol == null ? 100 : S.vol) / 100, 0, 1), o = ringCtx.createOscillator(), g = ringCtx.createGain();
+    o.frequency.value = 880; g.gain.value = .07 * v; o.connect(g); g.connect(ringCtx.destination); o.start(); o.stop(ringCtx.currentTime + .35);
+  } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
+}
+function ringStart() { if (ringI) return; ringBeep(); ringI = setInterval(ringBeep, 2000); clearTimeout(ringT); ringT = setTimeout(ringStop, 70000); }
+function ringStop() { clearInterval(ringI); ringI = 0; clearTimeout(ringT); }
+const primeRing = () => { try { ringCtx = ringCtx || new (window.AudioContext || window.webkitAudioContext)(); ringCtx.resume().catch(() => {}); } catch (e) {} };   // a browser starts sound only after a touch
+addEventListener('pointerdown', primeRing, { once: true, capture: true }); addEventListener('keydown', primeRing, { once: true, capture: true });
+function callUI(s) {
+  callInfo = s && typeof s === 'object' ? { id: String(s.id || ''), name: String(s.name || 'Unknown').slice(0, 60), video: !!s.video, dir: s.dir === 'in' ? 'in' : 'out', st: String(s.st || ''), secs: Math.max(0, s.secs | 0), recon: !!s.recon, acked: !!s.acked } : null;
+  if (callRinging(callInfo) && ringMode() === 'shell') ringStart(); else ringStop();
+  if (!callRinging(callInfo)) {   // not ringing any more: the "Incoming call" notification has done its job, and a passcode question for it has no point
+    const a = nfClean(), b = a.filter(x => !(x.k === 'b:phone' && x.tag === 'call'));
+    if (b.length !== a.length) { S.nf = b; save(); drawBadge(); drawLockList(); }
+    if (nbCur && nbCur.k === 'b:phone' && nbCur.tag === 'call') hideBanner();
+    if (lockPad && lockPad.forCall) closeLockPad();
+  } else if (lockCallOn() && lockPad && !lockPad.forCall) closeLockPad();   // a call comes before an unlock in progress
+  drawLockCall();
+}
+function callCard() {   // the small card in the Lock Screen list while a call is on
+  if (!callCardOn()) return null;
+  const c = callInfo, card = el('div', 'lnote lcc'), d = el('div', 'nt'), end = el('button', 'lce');
+  d.append(el('b', '', c.name), el('span', 'lcs', callSub(c)));
+  end.type = 'button'; end.innerHTML = HANDSET; end.setAttribute('aria-label', 'End call');
+  end.addEventListener('pointerdown', e => e.stopPropagation());
+  end.onclick = e => { e.stopPropagation(); phoneDo('end'); };
+  card.append(iconEl(appOf('b:phone')), d, end); card.dataset.key = callKey(); card.tabIndex = 0; card.setAttribute('role', 'button');
+  card.setAttribute('aria-label', c.name + ', ' + callSub(c) + '. Open Phone');
+  card.addEventListener('pointerdown', e => e.stopPropagation());
+  card.addEventListener('click', () => { pendingOpen = 'b:phone'; askUnlock(); });
+  return card;
+}
+let lcKey = '';
+function drawLockCall() {
+  if (!lcallEl) {
+    lcallEl = el('div'); lcallEl.id = 'lcall'; lcallEl.setAttribute('role', 'alertdialog'); lcallEl.setAttribute('aria-label', 'Incoming call');
+    for (const t of ['pointerdown', 'pointerup']) lcallEl.addEventListener(t, e => e.stopPropagation());   // a swipe here must not unlock
+    lockEl.append(lcallEl);
+  }
+  const on = lockCallOn(), c = callInfo, key = on ? [c.id, c.video, passGate()].join('|') : '';
+  lcallEl.classList.toggle('on', on);
+  if (key !== lcKey) {
+    lcKey = key; lcallEl.textContent = '';
+    if (on) {
+      const top = el('div', 'lcw'), btns = el('div', 'lcb');
+      top.append(el('div', 'lcn', c.name), el('div', 'lcs', c.video ? 'Incoming FaceTime video' : 'Incoming call'));
+      const mk = (cls, label, fn) => { const w = el('div'), b = el('button'); b.type = 'button'; b.className = cls; b.innerHTML = HANDSET; b.setAttribute('aria-label', label); b.onclick = fn; w.append(b, el('span', '', label)); return w; };
+      btns.append(mk('no', 'Decline', () => phoneDo('decline')), mk('yes', 'Accept', acceptFromLock));
+      lcallEl.append(top, el('div'), btns, el('div', 'lcnote', passGate() ? 'Passcode needed to answer' : ''));
+      lcallEl.style.justifyContent = 'space-between';
+    }
+  }
+  const have = $('#lnl .lcc'), want = callCardOn() ? callKey() : '';
+  if ((have ? have.dataset.key : '') !== want) drawLockList();
+  else if (have) { const s = $('.lcs', have), t = callSub(callInfo); if (s && s.textContent !== t) s.textContent = t; }
+}
+function acceptFromLock() {   // Accept on the Lock Screen
+  if (!lockCallOn() || lockPad) return;
+  const c = passcode();
+  const answer = openIt => { phoneDo('accept'); if (openIt) { pendingOpen = 'b:phone'; unlock(); } };
+  if (!c) { answer(true); return; }
+  if (S.callCode === false) { answer(false); return; }   // answered, and the phone stays locked: the call card with End is on the Lock Screen
+  closeCC(); $('#toast').classList.remove('show'); nbQ = []; hideBanner();
+  const pad = codePad({ title: 'Enter Passcode to Answer', note: 'Call from ' + (callInfo ? callInfo.name : ''), len: c.len, check: true, erase: false, cancel: closeLockPad, done(v, p) { if (tryCode(v)) { closeLockPad(); answer(true); } else p.fail(); } });
+  pad.forCall = true; lockPad = pad; lockEl.append(pad.el); document.body.classList.add('coding');
+}
+setInterval(() => { if (callInfo && !phoneAlive()) callUI(null); }, 2000);   // Phone was closed or restarted in the middle of a call
 // Today View beside the Lock Screen: swipe right on the Lock Screen (or press the right arrow key); swipe left to come back.
 let lockOpen = false;
 const lockPan = $('#lockpan'), lockTodayEl = $('#locktoday');
@@ -3023,6 +3139,7 @@ function showApp(r, from) {
   e.style.transform = ''; e.style.opacity = ''; e.style.borderRadius = '';
   setBody();
   if (r.onShow) r.onShow();
+  if (BUNDLED[r.key] && r.ifr) { try { r.ifr.contentWindow.postMessage({ vusph: 1, a: 'shown' }, '*'); } catch (e) {} }   // Phone and Messages refresh when they come to the front
   if (r.focus) setTimeout(r.focus, 350);
 }
 function goHome() {
@@ -3048,6 +3165,7 @@ function goHome() {
 function closeApp(k, quiet) {
   const r = running.get(k); if (!r) return;
   running.delete(k);
+  if (k === 'b:phone') { phoneHooks = null; callUI(null); }   // its call (and ring) went with it
   if (r.dispose) r.dispose();
   if (r.blob) setTimeout(() => URL.revokeObjectURL(r.blob), 1000);
   if (!quiet && mode === 'sw') {
@@ -4194,17 +4312,17 @@ function settingsApp(r) {
         row.append(el('div', 'gr', label), i); return row;
       };
       return [
-        grp('', toggle('Do Not Disturb', 'No banners. Notifications wait in the list and the badges stay.', dndAct(), v => dndSet(v))),
+        grp('', toggle('Do Not Disturb', 'No banners, nothing on the Lock Screen and no ringing. The numbers on icons stay.', dndAct(), v => dndSet(v))),
         foot(grp('Schedule', toggle('Scheduled', 'Turns itself on and off', d.sched, v => { d.sched = v; d.skip = ''; save(); dndSync(true); draw(); }), ...(d.sched ? [time('From', 'from'), time('To', 'to')] : [])),
           'Turn it off by hand during a scheduled time and it stays off until the next one starts. Turned on by hand, it stays on until you turn it off.'),
-        foot(grp('Allowed apps', ...apps.map(k => toggle(appOf(k).name, '', d.allow.includes(k), v => dndAllow(k, v)))), 'These can still show a banner while Do Not Disturb is on.')
+        foot(grp('Allowed apps', ...apps.map(k => toggle(appOf(k).name, '', d.allow.includes(k), v => dndAllow(k, v)))), 'These still show banners and notifications on the Lock Screen while Do Not Disturb is on. Phone rings only if it is allowed here.')
       ];
     } },
     notif: { title: 'Notifications', build() {
       nfClean();
       const apps = ['b:phone', 'b:messages', 'b:store', 'b:settings', ...S.installed.filter(k => S.apps[k] && nfCan(k))];
       const rows = apps.map(k => toggle(appOf(k).name, !BUILTIN[k] && S.nfApp[k] === undefined ? 'Has not asked yet' : '', nfAllowed(k), v => setNotify(k, v)));
-      const test = act('Send a test notification', () => { if (!notify('b:settings', 'Test notification', 'This is how a notification looks.', { force: true })) toast(BUILTIN['b:settings'], 'Settings', 'Notifications from Settings are off'); else if (dndAct() && !dndFix().allow.includes('b:settings')) toast(BUILTIN['b:settings'], 'Settings', 'Do Not Disturb is on: no banner, it is in the list'); });
+      const test = act('Send a test notification', () => { if (!notify('b:settings', 'Test notification', 'This is how a notification looks.', { force: true })) toast(BUILTIN['b:settings'], 'Settings', 'Notifications from Settings are off'); else if (dndAct() && !dndFix().allow.includes('b:settings')) toast(BUILTIN['b:settings'], 'Settings', 'Do Not Disturb is on: no banner and not on the Lock Screen'); });
       return [
         grp('', toggle('Banners', 'A banner at the top when an app sends something', S.nfBanner, v => { S.nfBanner = v; save(); if (!v) { nbQ = []; hideBanner(); } }),
           toggle('Show on Lock Screen', 'The list of notifications under the clock', S.nfLock, v => { S.nfLock = v; save(); drawLockList(); }),
@@ -4220,11 +4338,11 @@ function settingsApp(r) {
       const c = passcode();
       const first = c ? item('Lock when VUS Phone opens', 'Always', 'Because a passcode is set') : toggle('Lock screen when VUS Phone opens', '', S.lockOnStart, v => { S.lockOnStart = v; save(); });
       const rows = c
-        ? [item('Passcode', c.len + ' digits'), act('Change to a 4-digit code', () => askCode(() => newCode(4))), act('Change to a 6-digit code', () => askCode(() => newCode(6))),
+        ? [item('Passcode', c.len + ' digits'), toggle('Passcode to answer calls', 'Accept on the Lock Screen asks for it. Decline and End never do', S.callCode !== false, v => { S.callCode = v; save(); }), act('Change to a 4-digit code', () => askCode(() => newCode(4))), act('Change to a 6-digit code', () => askCode(() => newCode(6))),
           act('Turn Passcode Off', () => askCode(() => { LS.del(K.code); draw(); toast(BUILTIN['b:settings'], 'Passcode', 'The passcode is off'); }), true)]
         : [act('Turn on with 4 digits', () => newCode(4)), act('Turn on with 6 digits', () => newCode(6))];
       return [grp('', first, act('Lock now', lockPhone)),
-        foot(grp('Passcode', ...rows), "This only locks the screen. An app you gave full access, or anyone using the browser's developer tools, can get around it, so don't reuse a PIN that protects something important.")];
+        foot(grp('Passcode', ...rows), "Calls ring on the Lock Screen. With the answer passcode off, Accept answers without it and the call stays on the Lock Screen until you unlock. This only locks the screen. An app you gave full access, or anyone using the browser's developer tools, can get around it, so don't reuse a PIN that protects something important.")];
     } },
     privacy: { title: 'Privacy & Security', build() {
       const rows = S.installed.filter(k => kindOf(S.apps[k]) !== 'tab').map(k =>
@@ -5752,7 +5870,7 @@ addEventListener('keydown', e => {
   if (k === 'Escape' && LIGHT.on && !ccEl.classList.contains('open')) { lightSet(false); return; }
   if (locked) {
     if (lockPad) { if (lockPad.key(e)) e.preventDefault(); }
-    else if (!typing && (k === 'ArrowUp' || k === 'Enter' || k === ' ')) { e.preventDefault(); askUnlock(); }
+    else if (!typing && (k === 'ArrowUp' || k === 'Enter' || k === ' ')) { e.preventDefault(); if (lockCallOn()) acceptFromLock(); else askUnlock(); }
     else if (!typing && (k === 'ArrowRight' || k === 'ArrowLeft')) { e.preventDefault(); lockToday(k === 'ArrowRight'); }
     return;
   }
@@ -5799,7 +5917,7 @@ refreshStore(); dndSync(true); tmBoot();
 setInterval(() => { if (!document.hidden && Date.now() - S.lastCheck > 20 * 60000) checkUpdates(); }, 5 * 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.lastCheck > 10 * 60000) checkUpdates(); });
 // read-only peek at the phone's state (handy for testing)
-window.vusPhone = { version: VERSION, open: k => { if (!locked && BUILTIN[k]) openApp(k); }, get state() { return { mode, cur, locked, edit, page, running: [...running.keys()], installed: [...S.installed], pos: S.pos, hw: S.hw, noTop: !!S.noTop, folders: S.folders, fopen: fOpen, spot: spotOn, dnd: dndAct(), dndS: S.dnd, grp: S.nfGroup !== false, net: NET.kind, vol: S.vol, bright: S.bright, cc: ccList(), light: LIGHT.on, timer: S.timer ? Object.assign({}, S.timer) : null, tmLast: S.tmLast, tmAlert: !!TM.alert, tmSheet: !!TM.sheet, spq: spIn.value, nf: S.nf, nfApp: S.nfApp, abadge: S.abadge, banner: nbCur ? nbCur.id : null, store: STORE.state, storeCount: STORE.apps.length, storeFrom: STORE.from, wall: S.wall, upd: Object.keys(S.upd), ver: S.ver }; } };
+window.vusPhone = { version: VERSION, callUI, phoneReg: h => { phoneHooks = h && typeof h === 'object' ? h : null; }, ringMode, quiet: dndQuiet, open: k => { if (!locked && BUILTIN[k]) openApp(k); }, get state() { return { mode, cur, locked, edit, page, running: [...running.keys()], installed: [...S.installed], pos: S.pos, hw: S.hw, noTop: !!S.noTop, folders: S.folders, fopen: fOpen, spot: spotOn, dnd: dndAct(), dndS: S.dnd, grp: S.nfGroup !== false, net: NET.kind, vol: S.vol, bright: S.bright, cc: ccList(), light: LIGHT.on, timer: S.timer ? Object.assign({}, S.timer) : null, tmLast: S.tmLast, tmAlert: !!TM.alert, tmSheet: !!TM.sheet, spq: spIn.value, nf: S.nf, nfApp: S.nfApp, abadge: S.abadge, banner: nbCur ? nbCur.id : null, store: STORE.state, storeCount: STORE.apps.length, storeFrom: STORE.from, wall: S.wall, upd: Object.keys(S.upd), ver: S.ver, call: callInfo, lcall: lockCallOn(), ring: !!ringI }; } };
 })();
 </script>
 </body>

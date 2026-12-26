@@ -66,21 +66,54 @@ async function enter(user) {
 function leave() {
   if (call) endLocal('Signed out');
   if (ch) { try { sb.removeChannel(ch); } catch (e) {} ch = null; }
-  stopOnline(); online = new Set();
+  stopOnline(); online = new Set(); clearInterval(chWatch); clearTimeout(chRetryT); logSeed = false; noted.clear(); try { navigator.setAppBadge && navigator.setAppBadge(0); } catch (e) {}
   me = null; contacts = []; logs = []; $('#sheets').textContent = ''; showAuth();
 }
 
 // ---------- data ----------
+const LOG_SEL = 'id,caller_id,callee_id,status,video,started_at,duration_seconds,caller:profiles!call_logs_caller_id_fkey(id,username,display_name),callee:profiles!call_logs_callee_id_fkey(id,username,display_name)';
 async function refresh() {
   const [c, l] = await Promise.all([
     sb.from('contacts').select('contact_id,nickname,favorite,p:profiles!contacts_contact_id_fkey(id,username,display_name)').eq('owner_id', me.id),
-    sb.from('call_logs').select('id,caller_id,callee_id,status,video,started_at,duration_seconds,caller:profiles!call_logs_caller_id_fkey(id,username,display_name),callee:profiles!call_logs_callee_id_fkey(id,username,display_name)').order('started_at', { ascending: false }).limit(50)
+    sb.from('call_logs').select(LOG_SEL).order('started_at', { ascending: false }).limit(50)
   ]);
   if (c.error) toast('Could not load contacts', c.error.message);
   else contacts = (c.data || []).filter(x => x.p).map(x => ({ id: x.p.id, username: x.p.username, display_name: x.p.display_name, nickname: x.nickname, favorite: x.favorite }));
   if (!l.error) logs = l.data || [];
-  render();
+  checkMissed(); render();
   if (seenMode === true) seenPoll();
+}
+// every so often, a look at the call history alone: a call that never rang here (page asleep, signal lost) still shows up as "Missed call"
+async function pollLogs() {
+  if (!me || call) return;
+  try {
+    const l = await sb.from('call_logs').select(LOG_SEL).order('started_at', { ascending: false }).limit(50);
+    if (l.error || !me) return;
+    const was = logs.length ? logs[0].id : null; logs = l.data || [];
+    checkMissed(); if ((logs.length ? logs[0].id : null) !== was) render(); else paintBadge();
+  } catch (e) {}
+}
+// missed calls: the red number on the Phone icon counts the ones you have not looked at in Recents
+let logSeed = false; const noted = new Set();
+const seenLogKey = () => 'phone_seenlog_' + (me ? me.id : '');
+const isMiss = l => l.callee_id === me.id && (l.status === 'missed' || l.status === 'cancelled');
+function missedNew() {
+  if (!me) return 0;
+  let t = ls.get(seenLogKey()); if (t == null) { t = String(Date.now()); ls.set(seenLogKey(), t); }
+  return logs.filter(l => isMiss(l) && Date.parse(l.started_at) > +t).length;
+}
+function paintBadge() { try { if (!me || !navigator.setAppBadge) return; navigator.setAppBadge(tab === 'recents' && isShown() ? 0 : missedNew()); } catch (e) {} }
+function markLogsSeen() { if (me && tab === 'recents' && isShown()) ls.set(seenLogKey(), String(Date.now())); paintBadge(); }
+function checkMissed() {   // a missed call in the history that nothing rang for: tell the phone (once)
+  if (!me) return;
+  const miss = logs.filter(isMiss);
+  if (!logSeed) { logSeed = true; miss.forEach(l => noted.add(l.id)); return; }
+  for (const l of miss) {
+    if (noted.has(l.id)) continue; noted.add(l.id);
+    if (Date.now() - Date.parse(l.started_at) > 10 * 60000) continue;
+    if (missAt[l.caller_id] && Date.now() - missAt[l.caller_id] < 120000) continue;   // already announced when it rang
+    plog('missed call found in the history (nothing rang here)'); missNote(l.caller ? { id: l.caller_id, name: contactName(l.caller) } : { id: l.caller_id, name: 'Someone' });
+  }
 }
 
 // ---------- tabs + lists ----------
@@ -107,7 +140,7 @@ function render() {
       const missed = !out && (l.status === 'missed' || l.status === 'cancelled');
       let sub = (l.video ? 'FaceTime ' : '') + (out ? 'Outgoing' : 'Incoming');
       if (l.status === 'answered' && l.duration_seconds) sub += ' \u00b7 ' + mmss(l.duration_seconds);
-      else if (missed) sub = 'Missed'; else if (l.status === 'declined') sub = out ? 'Declined' : 'Declined by you'; else if (out) sub = 'No answer';
+      else if (missed) sub = contacts.some(c => c.id === other.id) ? 'Missed' : 'Missed \u00b7 save as a contact so their calls ring'; else if (l.status === 'declined') sub = out ? 'Declined' : 'Declined by you'; else if (out) sub = 'No answer';
       const r = personRow(other, sub, fmtTime(l.started_at), () => openPerson(other), false);
       if (missed) r.querySelector('.nm').classList.add('red');
       body.append(r);
@@ -120,6 +153,7 @@ function render() {
     if (!contacts.length) body.append(el('div', 'empty', 'No contacts yet.\nTap + to add someone by username.'));
     [...contacts].sort((a, b) => contactName(a).localeCompare(contactName(b))).forEach(u => body.append(personRow(u, '@' + u.username, '', () => openPerson(u), false)));
   } else if (tab === 'search') renderSearch(body); else renderDial(body);
+  markLogsSeen();
 }
 let dialed = '';
 function renderDial(body) {
@@ -250,6 +284,72 @@ async function blockedSheet() {
     row.append(el('span', '', (u.display_name || u.username) + ' @' + u.username), un); S.body.append(row);
   }
 }
+// ---------- change password ----------
+let pwFails = 0, pwLock = 0;
+function passwordCard() {
+  const card = el('div', 'card'), mk = (ph, ac) => { const i = el('input', 'field'); i.type = 'password'; i.placeholder = ph; i.autocomplete = ac; i.maxLength = 72; return i; };
+  const cur = mk('Current password', 'current-password'), nw = mk('New password (8+ characters)', 'new-password'), cf = mk('New password again', 'new-password');
+  const msg = el('div', 'dim'), go = el('button', 'bigbtn', 'Change password'), say = t => { msg.textContent = t; };
+  go.onclick = async () => {
+    const c = cur.value, n = nw.value, low = n.toLowerCase();
+    if (Date.now() < pwLock) return say('Too many wrong attempts. Try again in a few minutes.');
+    if (!c || !n) return say('Fill in every box.');
+    if (n !== cf.value) return say('The new passwords don\u2019t match.');
+    if (n.length < 8) return say('Use at least 8 characters.');
+    if (n === c) return say('Pick a password you haven\u2019t used.');
+    if (low.includes(me.username) || /^(.)\1+$/.test(n) || ['password', '12345678', 'qwertyui', 'iloveyou'].some(w => low.includes(w))) return say('That password is too easy to guess.');
+    go.disabled = true; say('Checking\u2026');
+    try {
+      // 1. prove you know the current password  2. change it (the server checks it again)  3. sign out every other device
+      const v = await sb.auth.signInWithPassword({ email: EMAIL_USER + '+' + me.username + '@' + EMAIL_DOMAIN, password: c });
+      if (v.error) { if (++pwFails >= 5) { pwLock = Date.now() + 300000; pwFails = 0; } return say('Your current password is wrong.'); }
+      const r = await fetch(SUPABASE_URL + '/auth/v1/user', { method: 'PUT', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + v.data.session.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: n, current_password: c }) });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); return say(j.msg || j.message || 'Couldn\u2019t change the password.'); }
+      await sb.auth.signOut({ scope: 'others' });
+      pwFails = 0; cur.value = nw.value = cf.value = ''; say('Password changed. Other devices were signed out.'); toast('Password changed');
+    } catch (e) { say('Couldn\u2019t reach the server. Try again.'); } finally { go.disabled = false; }
+  };
+  const note = el('div', 'dim', 'You need your current password to change it. A forgotten password can\u2019t be reset from here, so make sure you remember the new one.'); note.style.cssText = 'font-size:12.5px;line-height:1.35;padding:2px 2px 8px';
+  card.append(note, cur, nw, cf, go, msg); return card;
+}
+// ---------- calls: is this phone ready, does the relay work, what happened ----------
+async function testConnection(out) {
+  out.textContent = 'Testing\u2026 (about 10 seconds)';
+  const res = {}, errs = []; let pc;
+  try {
+    pc = new RTCPeerConnection({ iceServers: ICE }); pc.createDataChannel('t');
+    pc.onicecandidate = e => { if (e.candidate) { const m = / typ (\w+)/.exec(e.candidate.candidate || ''); if (m) res[m[1]] = (res[m[1]] || 0) + 1; } };
+    pc.onicecandidateerror = e => { if (/^turns?:/.test(e.url || '')) errs.push(String(e.errorCode) + ' ' + e.url); };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(r => { const t = setTimeout(r, 9000); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; });
+  } catch (e) { errs.push(e && e.message); }
+  try { if (pc) pc.close(); } catch (e) {}
+  const lines = ['Found by this phone: ' + ctStr(res) + '.'];
+  lines.push(res.srflx ? 'Direct connection (STUN): works.' : 'Direct connection (STUN): no answer. This network may block it.');
+  if (res.relay) lines.push('Relay (TURN): works. Calls can connect even between networks that block direct connections.');
+  else if (errs.some(x => /^40[13] /.test(x))) lines.push('Relay (TURN): refused the login (' + errs.filter(x => /^40[13] /.test(x))[0] + '). The relay login is wrong or its free data is used up. Calls between different networks will often fail.');
+  else lines.push('Relay (TURN): no answer. Either this network blocks it, or the relay is down or out of data. Calls between different networks will often fail.');
+  plog('connection test: ' + lines.join(' '));
+  out.textContent = lines.join('\n');
+}
+function callsCard() {
+  const wrap = el('div'); wrap.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+  const card = el('div', 'card'), row = el('div', 'it'), st = el('span', 'dim');
+  row.append(el('span', '', 'Calls on this phone'), st); card.append(row);
+  const paint = () => { const ok = callsReady(); st.textContent = ok ? 'Ready' : chStatus === 'joining' ? 'Connecting\u2026' : 'Not connected'; st.style.color = ok ? '#30d158' : '#ff9f0a'; };
+  const draw = () => { if (!st.isConnected) { readyCbs.delete(draw); return; } paint(); };   // (when the sheet is gone, this stops listening)
+  readyCbs.add(draw); paint();
+  const rc = el('button', 'it', 'Connect again'); rc.onclick = () => { subscribeCalls('manual'); toast('Connecting calls\u2026'); }; card.append(rc);
+  const tb = el('button', 'it', 'Test call connection'), out = el('div', 'dim'); out.style.cssText = 'white-space:pre-line;font-size:13px;line-height:1.4';
+  tb.onclick = () => { tb.disabled = true; testConnection(out).then(() => { tb.disabled = false; }); }; card.append(tb);
+  let last = null; try { last = JSON.parse(ls.get('phone_last') || 'null'); } catch (e) {}
+  const lt = el('div', 'dim', last ? 'Last call: ' + (last.dir === 'out' ? 'to ' : 'from ') + last.who + ' \u00b7 ' + last.how + (last.live ? ' \u00b7 ' + mmss(last.live) : '') : 'No calls yet on this phone.'); lt.style.cssText = 'font-size:12.5px;line-height:1.35';
+  const lg = el('textarea'); lg.readOnly = true; lg.value = LOG.join('\n'); lg.style.cssText = 'width:100%;height:120px;background:#2c2c2e;border-radius:10px;padding:8px;font:11px/1.35 ui-monospace,Menlo,monospace;color:#d1d1d6;resize:none;border:0;outline:0';
+  const cp = el('button', 'link', 'Copy call log');
+  cp.onclick = async () => { try { await navigator.clipboard.writeText(lg.value); toast('Call log copied'); } catch (e) { lg.focus(); lg.select(); try { document.execCommand('copy'); toast('Call log copied'); } catch (e2) { toast('Select the text and copy it'); } } };
+  const nt = el('div', 'dim', 'A call can only ring while this phone is open in the browser (Phone runs in the background after you unlock). If calls do not ring or do not connect, test the connection on both phones and send the call log.'); nt.style.cssText = 'font-size:12.5px;line-height:1.35';
+  wrap.append(card, out, lt, lg, cp, nt); return wrap;
+}
 function openAccount() {
   const S = openSheet('Account'), b = S.body;
   const blk = el('button', 'link', 'Blocked people'); blk.onclick = blockedSheet; b.append(blk);
@@ -268,5 +368,6 @@ function openAccount() {
     const au = el('div', 'card'), ai = el('div', 'it'), ac = el('input'); ac.type = 'checkbox'; ac.checked = ls.get('phone_auto') !== 'off'; ac.style.cssText = 'width:22px;height:22px;accent-color:#30d158;flex:none';
   ac.onchange = () => ls.set('phone_auto', ac.checked ? 'on' : 'off');
   ai.append(el('span', '', 'Lower video quality on a poor connection'), ac); au.append(ai);
-  b.append(who, dn, save, vq, vn, au, out);
+  b.append(who, dn, save, callsCard(), vq, vn, au, passwordCard(), out);
 }
+

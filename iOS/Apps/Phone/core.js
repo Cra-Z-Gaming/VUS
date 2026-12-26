@@ -11,17 +11,21 @@ const LIB_URLS = [
 ];
 // Calls use free Google STUN servers. Strict networks (many schools) need a TURN relay as well.
 // Paste yours here, e.g. { urls: ['turn:your.host:443?transport=tcp', 'turns:your.host:443?transport=tcp'], username: '...', credential: '...' }
+// Metered's free plan only offers the "standard" address (the "global" one is for paid plans), so both are listed with the same login:
+// whichever the account may use, answers.
 const TURN = [{
   urls: [
-    'turn:global.relay.metered.ca:80',
-    'turn:global.relay.metered.ca:80?transport=tcp',
+    'turn:standard.relay.metered.ca:80',
+    'turn:standard.relay.metered.ca:80?transport=tcp',
+    'turn:standard.relay.metered.ca:443',
+    'turns:standard.relay.metered.ca:443?transport=tcp',
     'turn:global.relay.metered.ca:443',
     'turns:global.relay.metered.ca:443?transport=tcp'
   ],
   username: '4723b8d844212fbbdb20d02a',
   credential: 'J+YeiA3813Ibn2qJ'
 }];
-const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }].concat(TURN);
+const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }].concat(TURN);
 const RING_TIMEOUT = 45000;
 
 // ---------- helpers ----------
@@ -56,7 +60,21 @@ function toast(title, sub) {
   t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3500);
 }
 function fail(e) { toast('Something went wrong', (e && e.message) || String(e)); }
-function notify(title, body) { try { if (window.Notification && Notification.permission === 'granted') new Notification(title, { body }); } catch (e) {} }
+function notify(title, body, tag) { try { if (window.Notification && Notification.permission === 'granted') new Notification(title, { body, tag: tag || '' }); } catch (e) {} }
+// the phone around this app (the VUS iOS shell), when there is one: Lock Screen call card, Do Not Disturb, ringing
+function shell() { try { return window.parent !== window && parent.vusPhone ? parent.vusPhone : null; } catch (e) { return null; } }
+// who rings: 'shell' (the phone rings and shows the call on the Lock Screen), 'quiet' (Do Not Disturb: no ring, no screen), 'own' (no phone around: this page rings)
+function ringMode() { const sh = shell(); if (!sh || !sh.callUI || !sh.ringMode) return 'own'; try { return sh.ringMode(); } catch (e) { return 'own'; } }
+// is this app on the screen right now (not behind another app, not a hidden tab)?
+function isShown() { try { return !document.hidden && (!window.frameElement || !frameElement.checkVisibility || frameElement.checkVisibility({ visibilityProperty: true, opacityProperty: true })); } catch (e) { return true; } }
+// a short log of what the calls did (kept on this device, copied from Account), to find out why a call did not work
+const LOGK = 'phone_log'; let LOG = [], logT = 0;
+try { LOG = JSON.parse(ls.get(LOGK) || '[]') || []; if (!Array.isArray(LOG)) LOG = []; } catch (e) { LOG = []; }
+function plog(msg) {
+  LOG.push(new Date().toTimeString().slice(0, 8) + ' ' + String(msg).slice(0, 300)); if (LOG.length > 160) LOG.splice(0, LOG.length - 160);
+  clearTimeout(logT); logT = setTimeout(() => ls.set(LOGK, JSON.stringify(LOG)), 800);
+}
+plog('---- Phone opened ' + new Date().toLocaleString() + ' · ' + (navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/) || ['?'])[0]);
 const ICONS = {
   search: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>',
   star: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.2l-5.7 3.1 1.1-6.3L2.8 9.5l6.4-.9z"/></svg>',
@@ -134,3 +152,4 @@ function pickNumber(canCancel) {
     document.body.append(o); roll();
   });
 }
+
