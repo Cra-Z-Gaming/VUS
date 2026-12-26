@@ -45,6 +45,15 @@ alter table public.profiles add constraint number_format check (number ~ '^[2-9]
 * Phone starts quietly after unlock (`startQuiet` in `index.html`), so it can ring without being opened first. If the user closes Phone in the app switcher, it stops listening until opened again. An incoming call brings Phone to the front through `window.vusPhone.open('b:phone')` (added to `index.html` 22 Dec; the old `parent.openApp` did not exist because the shell is wrapped in a function).
 * **Who can ring whom:** the database drops a `call-invite` silently unless the person being called has saved the caller as a contact, or has accepted a DM with them (`can_call`). The caller just sees "No answer". When testing, make both accounts save each other as contacts first.
 
+## 26 Dec 2026: Messages chat tools, blocked list, caller ID (parses, not run)
+
+* Messages: press and hold any message for **Reply** (and Unsend on your own). A reply is sent as a `[[r:quoted text]]` first line, which Messages draws as a quote and strips from previews and banners (older copies would show the raw line). The `\u22ef` button in a chat header opens: search in chat, pin, **Clear chat** (this device only; saved messages stay) and **Delete chat** (hides it on this device until a newer message arrives; optionally unsends all your own messages for everyone). Pins, clears and hides are stored per account in the browser (`vusmsg.pin.`, `vusmsg.clear.`, `vusmsg.hide.`).
+* "Delete for everyone" needs `delete-chat.sql` (`unsend_all`) run once. It only removes the user's own messages, never the other person's.
+* **Blocked people** screen in Messages account settings and in Phone's account sheet (`blockedSheet`, in `Phone/account.js`).
+* **Caller ID**: the call screen shows the caller's number, looked up from `profiles` (`withNumber` in `Phone/calls.js`), not taken from the call signal.
+* The `.sql` files named under Backend are no longer in this folder; only `delete-chat.sql` is.
+* While making these edits, `Phone.html` turned into a loader for the `Apps/Phone/*.js` modules. Edit the modules, not `Phone.html`.
+
 ## Testing so far
 
 * Database rules were tested with fake users (25-message cap, strangers see nothing, forged sender rejected).

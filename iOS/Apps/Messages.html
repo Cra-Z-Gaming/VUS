@@ -381,7 +381,7 @@ function onIncoming(p) {
   const mine = p.sender_id === me.id;
   if (openId === c.id) { renderChat(); if (!mine) markRead(c); }
   else if (!mine && !c.pending) {
-    const line = (c.is_group ? p.sender_name + ': ' : '') + p.body;
+    const line = (c.is_group ? p.sender_name + ': ' : '') + plain(p.body);
     toast(title(c), line, () => openChat(c.id)); notify(title(c), line, 'c' + c.id);
   }
   renderList();
@@ -397,7 +397,7 @@ function markRead(c) {
 // ---------- list ----------
 function renderList() {
   const q = $('#q').value.trim().toLowerCase(), box = $('#rows'); box.textContent = '';
-  const rows = [...convs.values()].map(c => { const l = allMsgs(c).pop(); return { c, l, t: Date.parse(l ? l.created_at : c.created_at) }; }).sort((a, b) => (!!b.c.pending - !!a.c.pending) || b.t - a.t);
+  const rows = [...convs.values()].filter(c => !isHidden(c)).map(c => { const l = allMsgs(c).pop(); return { c, l, t: Date.parse(l ? l.created_at : c.created_at) }; }).sort((a, b) => (!!b.c.pending - !!a.c.pending) || (isPinned(b.c) - isPinned(a.c)) || b.t - a.t);
   let n = 0;
   for (const { c, l } of rows) {
     const nm = title(c);
@@ -410,9 +410,10 @@ function renderList() {
     if (!unread) row.firstChild.style.cssText = 'width:10px;flex:none;margin-left:-4px';
     const mid = el('div', 'mid'), l1 = el('div', 'l1');
     l1.append(el('div', 'nm', nm), el('div', 'tm', l ? fmtTime(l.created_at) : ''));
-    let pv = l ? l.body : 'No messages yet';
+    let pv = l ? plain(l.body) : 'No messages yet';
     if (l && c.is_group) pv = (l.sender_id === me.id ? 'You' : senderName(c, l)) + ': ' + pv;
     if (c.pending) pv = 'Message request \u00b7 ' + pv;
+    if (isPinned(c)) pv = '\u{1F4CC} ' + pv;
     const pe = el('div', 'pv', pv); if (unread) pe.style.color = '#fff';
     mid.append(l1, pe); row.append(mid);
     row.onclick = () => openChat(c.id);
@@ -569,11 +570,13 @@ const holdCss = el('style'); holdCss.textContent = '#msgs .b.me{user-select:none
 let holdT, heldAt = 0, holdX = 0, holdY = 0;
 const stopHold = () => clearTimeout(holdT);
 $('#msgs').addEventListener('pointerdown', e => {
-  const b = e.target.closest('.b.me'); stopHold(); if (!b) return;
+  const b = e.target.closest('.b'); stopHold(); if (!b) return;
   holdX = e.clientX; holdY = e.clientY;
   holdT = setTimeout(async () => {
-    const cid = openId, mid = b.dataset.id, yes = confirm('Unsend this message for everyone?'); heldAt = Date.now();
-    if (!yes) return;
+    const cid = openId, mid = b.dataset.id; heldAt = Date.now();
+    const act = await pickAction(b.classList.contains('me')); heldAt = Date.now();
+    if (act === 'reply') { setReply(cid, mid); return; }
+    if (act !== 'unsend') return;
     const r = await sb.rpc('unsend', { mid });
     if (r.error) return fail(r.error);
     dropMessage(cid, mid); renderChat(); renderList();
@@ -583,6 +586,104 @@ $('#msgs').addEventListener('pointermove', e => { if (Math.hypot(e.clientX - hol
 ['pointerup', 'pointercancel', 'scroll'].forEach(n => $('#msgs').addEventListener(n, stopHold));
 $('#msgs').addEventListener('click', e => { if (Date.now() - heldAt < 800) e.stopPropagation(); }, true);
 $('#msgs').addEventListener('contextmenu', e => { if (e.target.closest('.b.me')) e.preventDefault(); });
+
+// ---------- reply, search, pin, delete, clear ----------
+const jget = k => { try { return JSON.parse(ls.get(k + me.id)) || {}; } catch (e) { return {}; } };
+const jset = (k, v) => ls.set(k + me.id, JSON.stringify(v));
+const plain = s => String(s).replace(/^\[\[r:[^\]]*\]\]\n/, '');
+const isPinned = c => !!jget('vusmsg.pin.')[c.id];
+const lastT = c => Math.max(0, ...[...c.msgs.values()].map(m => Date.parse(m.created_at)));
+const isHidden = c => { const h = jget('vusmsg.hide.')[c.id]; return !!h && !(lastT(c) > h); };
+const menuBtn = (S, text, fn) => { const b = el('button', 'it', text); b.onclick = () => { S.close(); fn(); }; S.body.append(b); };
+
+const allMsgsBase = allMsgs;
+allMsgs = c => { const t = jget('vusmsg.clear.')[c.id] || 0, sv = savedMap[c.id] || {}; return allMsgsBase(c).filter(m => Date.parse(m.created_at) > t || sv[m.id]); };
+
+function pickAction(mine) {
+  return new Promise(res => {
+    const S = openSheet('Message');
+    menuBtn(S, 'Reply', () => res('reply'));
+    if (mine) menuBtn(S, 'Unsend for everyone', () => res('unsend'));
+  });
+}
+function setReply(cid, mid) {
+  const c = convs.get(cid), m = c && allMsgs(c).find(x => String(x.id) === String(mid)); if (!m) return;
+  c.reply = plain(m.body).replace(/\s+/g, ' ').replace(/[\[\]]/g, '').slice(0, 50);
+  drawReply(); $('#ta').focus();
+}
+function drawReply() {
+  const c = convs.get(openId); let bar = $('#replybar');
+  if (!bar) { bar = el('div', 'dim'); bar.id = 'replybar'; bar.style.cssText = 'padding:6px 14px;font-size:13px;display:flex;justify-content:space-between;flex:none'; document.querySelector('#chat .comp').before(bar); }
+  bar.style.display = c && c.reply ? 'flex' : 'none'; bar.textContent = '';
+  if (c && c.reply) { const x = el('button', 'link', '\u2715'); x.onclick = () => { c.reply = null; drawReply(); }; bar.append(el('span', '', 'Replying to: ' + c.reply), x); }
+}
+const baseSend = send;
+send = async function () {
+  const c = convs.get(openId), ta = $('#ta');
+  if (c && c.reply && ta.value.trim()) { ta.value = '[[r:' + c.reply + ']]\n' + ta.value.trim(); c.reply = null; drawReply(); }
+  return baseSend();
+};
+
+const chatRender2 = renderChat;
+renderChat = function (force) {
+  chatRender2(force);
+  const c = convs.get(openId); if (!c) return;
+  const box = $('#msgs');
+  box.querySelectorAll('.b').forEach(b => {
+    const m = /^\[\[r:([^\]]*)\]\]\n([\s\S]*)$/.exec(b.textContent); if (!m) return;
+    b.textContent = m[2];
+    const q = el('div', '', m[1]); q.style.cssText = 'font-size:13px;opacity:.7;border-left:3px solid rgba(255,255,255,.5);padding-left:8px;margin-bottom:4px';
+    b.prepend(q);
+  });
+  const apply = v => box.querySelectorAll('.b').forEach(b => { b.style.display = !v || b.textContent.toLowerCase().includes(v) ? '' : 'none'; });
+  if (c.searching) {
+    const i = el('input', 'field'); i.placeholder = 'Search this chat'; i.value = c.q || ''; i.style.cssText = 'position:sticky;top:0;z-index:2';
+    i.oninput = () => { c.q = i.value.trim().toLowerCase(); apply(c.q); };
+    box.prepend(i); apply(c.q);
+  }
+  drawReply();
+};
+
+const chatMenu = el('button', 'link', '\u22ef'); chatMenu.style.cssText = 'font-size:26px;padding:0 12px;flex:none';
+$('#ctitle').after(chatMenu);
+chatMenu.onclick = () => {
+  const c = convs.get(openId); if (!c) return;
+  const S = openSheet('Chat'), pins = jget('vusmsg.pin.');
+  menuBtn(S, c.searching ? 'Stop searching' : 'Search in chat', () => { c.searching = !c.searching; c.q = ''; renderChat(); });
+  menuBtn(S, pins[c.id] ? 'Unpin chat' : 'Pin chat', () => { if (pins[c.id]) delete pins[c.id]; else pins[c.id] = 1; jset('vusmsg.pin.', pins); renderList(); });
+  menuBtn(S, 'Clear chat (only for you)', () => {
+    if (!confirm('Clear this chat on this device? Saved messages stay.')) return;
+    const t = jget('vusmsg.clear.'); t[c.id] = lastT(c) || Date.now(); jset('vusmsg.clear.', t); renderChat(); renderList();
+  });
+  menuBtn(S, 'Delete chat', async () => {
+    if (!confirm('Delete this chat from your list? It comes back if they message you.')) return;
+    if (confirm('Also unsend all YOUR messages in it for everyone?\n\nOK = yes, Cancel = only delete it for me')) {
+      const r = await sb.rpc('unsend_all', { cid: String(c.id) }); if (r.error) return fail(r.error);
+    }
+    const t = jget('vusmsg.clear.'), h = jget('vusmsg.hide.'); t[c.id] = h[c.id] = lastT(c) || Date.now();
+    jset('vusmsg.clear.', t); jset('vusmsg.hide.', h); closeChat();
+  });
+};
+
+const baseOnChat = onChat;
+onChat = function (p) {
+  if (p.kind !== 'unsendall') return baseOnChat(p);
+  const c = [...convs.values()].find(x => String(x.id) === p.cid); if (!c) return;
+  for (const m of [...c.msgs.values()]) if (m.sender_id === p.uid) dropMessage(c.id, m.id);
+  for (const [k, m] of Object.entries(savedMap[c.id] || {})) if (m.sender_id === p.uid) dropMessage(c.id, k);
+  renderChat(); renderList();
+};
+
+async function blockedSheet() {
+  const S = openSheet('Blocked people'), r = await sb.from('blocks').select('blocked'), ids = (r.data || []).map(x => x.blocked);
+  if (!ids.length) { S.body.append(el('div', 'empty', 'No one is blocked.')); return; }
+  const p = await sb.from('profiles').select('id,username,display_name').in('id', ids);
+  for (const u of p.data || []) {
+    const row = el('div', 'dim'), un = el('button', 'link', 'Unblock'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:8px 0';
+    un.onclick = async () => { const x = await sb.from('blocks').delete().eq('blocker', me.id).eq('blocked', u.id); if (x.error) return fail(x.error); row.remove(); loadAll(); };
+    row.append(el('span', '', (u.display_name || u.username) + ' @' + u.username), un); S.body.append(row);
+  }
+}
 
 // ---------- sheets ----------
 function openSheet(ttl, doneLabel) {
@@ -674,6 +775,7 @@ function openAccount() {
   if (count) { const cl = el('button', 'it red', 'Clear saved messages'); cl.onclick = () => { if (!confirm('Remove all saved messages from this device?')) return; savedMap = {}; persistSaved(); S.close(); renderList(); if (openId) renderChat(); }; sv.append(cl); }
   const rc = el('div', 'card'), rb = el('button', 'it'), drawRc = () => { rb.textContent = 'Read receipts and typing: ' + (shareOn() ? 'On' : 'Off'); };
   rb.onclick = () => { ls.set('msg_share_' + me.id, shareOn() ? '0' : '1'); drawRc(); renderChat(); }; drawRc(); rc.append(rb);
+  const bb = el('button', 'it', 'Blocked people'); bb.onclick = blockedSheet; rc.append(bb);
   const out = el('div', 'card'), ob = el('button', 'it red', 'Sign out');
   ob.onclick = async () => { S.close(); await sb.auth.signOut(); leave(); }; out.append(ob);
   b.append(who, dn, save, sv, rc, out);

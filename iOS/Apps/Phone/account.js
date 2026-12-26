@@ -240,8 +240,19 @@ function openPerson(u) {
     ad.onclick = async () => { const r = await sb.from('contacts').insert({ owner_id: me.id, contact_id: u.id }); if (r.error) { fail(r.error); return; } S.close(); refresh(); }; b.append(ad);
   }
 }
+async function blockedSheet() {
+  const S = openSheet('Blocked people'), r = await sb.from('blocks').select('blocked'), ids = (r.data || []).map(x => x.blocked);
+  if (!ids.length) { S.body.append(el('div', 'empty', 'No one is blocked.')); return; }
+  const p = await sb.from('profiles').select('id,username,display_name').in('id', ids);
+  for (const u of p.data || []) {
+    const row = el('div', 'dim'), un = el('button', 'link', 'Unblock'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:8px 0';
+    un.onclick = async () => { const x = await sb.from('blocks').delete().eq('blocker', me.id).eq('blocked', u.id); if (x.error) return fail(x.error); row.remove(); };
+    row.append(el('span', '', (u.display_name || u.username) + ' @' + u.username), un); S.body.append(row);
+  }
+}
 function openAccount() {
   const S = openSheet('Account'), b = S.body;
+  const blk = el('button', 'link', 'Blocked people'); blk.onclick = blockedSheet; b.append(blk);
   const who = el('div', 'card'), it = el('div', 'it'); it.append(el('span', '', 'Username'), el('span', 'dim', '@' + me.username)); who.append(it);
   const dn = el('input', 'field'); dn.value = me.display_name || ''; dn.maxLength = 40; dn.placeholder = 'Display name';
   const save = el('button', 'bigbtn', 'Save display name');

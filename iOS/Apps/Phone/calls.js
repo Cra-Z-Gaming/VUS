@@ -14,10 +14,15 @@ async function getMic() {
   try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
   catch (e) { throw new Error('Microphone blocked. Allow it in the browser, and give this app full access in the phone\u2019s settings (apps are walled off by default).'); }
 }
+// caller ID: the number comes from the database, so a caller can't fake it
+function withNumber(cl) {
+  sb.from('profiles').select('number').eq('id', cl.peer.id).single().then(r => { if (r.data && r.data.number) { cl.peer.number = r.data.number; if (call === cl) ui(); } });
+}
 function ui() {
   const c = call, on = !!c; $('#callui').classList.toggle('on', on); if (!on) return;
   $('#cav').textContent = ''; $('#cav').append(avatar(c.peer.name, c.peer.username, 110));
   $('#cwho').textContent = c.peer.name;
+  if (c.peer.number) { const n = el('div', '', fmtNum(c.peer.number)); n.style.cssText = 'font-size:17px;opacity:.7;font-weight:400;margin-top:4px'; $('#cwho').append(n); }
   if (c.label) unwake(); else wake();
   $('#cst').textContent = c.label || ({ calling: 'calling\u2026', ringing: 'VUS Phone audio', connecting: 'connecting\u2026', live: c.recon ? 'reconnecting\u2026' : mmss(c.secs || 0) })[c.state] || '';
   const cu = $('#callui'), lv = $('#lvid');
@@ -56,6 +61,7 @@ async function startCall(user, video) {
   call = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()), peer: { id: user.id, username: user.username, name: contactName(user) }, dir: 'out', state: 'calling', stream, cam, facing: 'user', video: !!cam, usedVideo: !!cam, pending: [], at: Date.now() };
   ui(); tone(true, false);
   sb.rpc('start_dm', { other_username: user.username }).then(() => {});   // the call also creates a chat in Messages
+  withNumber(call);
   sig(user.id, 'call-invite', { callId: call.id, name: nameOf(me), video: !!cam });
   const cl = call; cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'calling') { sig(cl.peer.id, 'call-cancel', { callId: cl.id }); cl.outcome = 'missed'; finish(cl, 'No answer'); } }, RING_TIMEOUT);
 }
@@ -136,7 +142,7 @@ async function onSignal(p) {
     const known = contacts.find(c => c.id === p.from);
     const peer = { id: p.from, username: p.from_username, name: (known && known.nickname) || d.name || p.from_username };
     const cl = call = { id: d.callId, peer, dir: 'in', state: 'ringing', video: !!d.video, facing: 'user', pending: [], at: Date.now() };
-    ui(); tone(true, true); notify(d.video ? 'Incoming FaceTime' : 'Incoming call', peer.name);
+    ui(); tone(true, true); notify(d.video ? 'Incoming FaceTime' : 'Incoming call', peer.name); withNumber(cl);
     try { if (window.parent !== window && parent.vusPhone && parent.vusPhone.open) parent.vusPhone.open('b:phone'); } catch (e) {}   // bring Phone to the front
     cl.timeout = setTimeout(() => { if (call === cl && cl.state === 'ringing') finish(cl, 'Missed call'); }, RING_TIMEOUT + 8000);
     return;
