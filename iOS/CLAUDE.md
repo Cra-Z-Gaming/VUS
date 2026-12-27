@@ -184,6 +184,13 @@ All in `Apps\Phone.html`; they sit in one block just before `function tone`, plu
 * **Messages:** per-chat mute is stored in the browser (`vusmsg.mute.<account>`); muted chats send no banner and do not count in the icon number.
 * **Never put passwords or keys in this file.** The call-connection tools are in Account: "Test call connection" and "Copy call log".
 
+## Profile pictures (27 Dec)
+
+* Table `public.avatars` (SQL in `avatars.sql`, run once in Supabase). Picture = 256 x 256 JPEG data URL plus a version number `v`.
+* Shared cache in IndexedDB `vus-avatars` (+ `BroadcastChannel('vus-avatars')`). The block between `AVLIB begin` and `AVLIB end` is the same text in `Apps/Phone/avatar.js` and `Apps/Messages.html`: change both together.
+* A picture is fetched once per person. It is checked again only when that person's contact is opened (`avRefresh`), and for your own picture at sign-in.
+* The editor lives only in Phone (`Apps/Phone/avatar.js`, listed in the parts of `Apps/Phone.html`). Messages shows pictures and links to Phone to change yours.
+
 ## Later
 
 * Check on a real phone that `startQuiet` makes a call ring when Phone was never opened (the Dec 21 test was before this existed).

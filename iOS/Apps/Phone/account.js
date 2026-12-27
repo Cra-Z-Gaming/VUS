@@ -59,7 +59,7 @@ async function enter(user) {
     if (s.error) toast(s.error.message); else me.number = n;
   }
   $('#auth').classList.add('hidden'); $('#main').classList.remove('hidden');
-  $('#acct').textContent = nameOf(me).charAt(0).toUpperCase();
+  await avLoad(); paintAcct(); avRefresh(me.id);   // my own picture: the one on this phone may be old (changed on another device)
   sb.rpc('touch').then(() => {});
   drawTabs(); await refresh(); startRealtime();
 }
@@ -123,7 +123,7 @@ function drawTabs() {
   TABS.forEach(([k, label, ic]) => { const b = el('button', k === tab ? 'on' : ''); b.innerHTML = ICONS[ic]; b.append(el('span', '', label)); b.onclick = () => { tab = k; drawTabs(); render(); }; t.append(b); });
 }
 function personRow(u, sub, right, onTap, callBtn) {
-  const row = el('div', 'row'); row.append(withDot(avatar(contactName(u), u.username, 42), u.id));
+  const row = el('div', 'row'); row.append(withDot(avatar(contactName(u), u.username, 42, u.id), u.id));
   const mid = el('div', 'mid'); mid.append(el('div', 'nm', contactName(u)), el('div', 'sm', sub)); row.append(mid);
   if (right) row.append(el('div', 'tm', right));
   if (callBtn) { const g = el('button', 'go'); g.innerHTML = ICONS.phone; g.onclick = e => { e.stopPropagation(); startCall(u); }; row.append(g); }
@@ -222,7 +222,7 @@ function searchUsers(q, cb) {
   }, 250);
 }
 function resultRow(u, onPick) {
-  const r = el('div', 'res'); r.append(avatar(nameOf(u), u.username, 38));
+  const r = el('div', 'res'); r.append(avatar(nameOf(u), u.username, 38, u.id));
   const t = el('div'); t.append(el('div', 't1', nameOf(u)), el('div', 't2', '@' + u.username)); r.append(t); r.onclick = () => onPick(u); return r;
 }
 function openSheet(ttl, doneLabel) {
@@ -247,8 +247,9 @@ function openAdd() {
 function openPerson(u) {
   const S = openSheet('Contact'), b = S.body, c = contacts.find(x => x.id === u.id);
   seenWatch.add(u.id); if (seenMode === true) seenPoll();
+  avRefresh(u.id);   // their picture may have changed: this is the one time it is looked at again
   const p = el('div', 'person'); const ol = el('div', 'olt', online.has(u.id) ? 'Online' : ''); ol.dataset.u = u.id;
-  p.append(withDot(avatar(contactName(u), u.username, 84), u.id), el('div', 'n', contactName(u)), el('div', 'dim', '@' + u.username), ol); b.append(p);
+  p.append(withDot(avatar(contactName(u), u.username, 84, u.id), u.id), el('div', 'n', contactName(u)), el('div', 'dim', '@' + u.username), ol); b.append(p);
   const blk = el('button', 'link', '\u2026'); b.append(blk);
   const drawBlk = async () => {
     const r = await sb.from('blocks').select('blocked').eq('blocked', u.id), on = !!(r.data && r.data.length);
@@ -356,7 +357,7 @@ function openAccount() {
   const who = el('div', 'card'), it = el('div', 'it'); it.append(el('span', '', 'Username'), el('span', 'dim', '@' + me.username)); who.append(it);
   const dn = el('input', 'field'); dn.value = me.display_name || ''; dn.maxLength = 40; dn.placeholder = 'Display name';
   const save = el('button', 'bigbtn', 'Save display name');
-  save.onclick = async () => { const v = dn.value.trim(); if (!v) return; const r = await sb.from('profiles').update({ display_name: v }).eq('id', me.id); if (r.error) { fail(r.error); return; } me.display_name = v; $('#acct').textContent = v.charAt(0).toUpperCase(); toast('Saved'); };
+  save.onclick = async () => { const v = dn.value.trim(); if (!v) return; const r = await sb.from('profiles').update({ display_name: v }).eq('id', me.id); if (r.error) { fail(r.error); return; } me.display_name = v; paintAcct(); toast('Saved'); };
   const out = el('div', 'card'), ob = el('button', 'it red', 'Sign out'); ob.onclick = async () => { S.close(); await sb.auth.signOut(); leave(); }; out.append(ob);
   const vq = el('div', 'card'), vi = el('div', 'it'), vs = el('select');
   Object.keys(VQ).forEach(k => vs.append(new Option(VQ[k].label, k))); vs.value = vqKey();
@@ -368,6 +369,7 @@ function openAccount() {
     const au = el('div', 'card'), ai = el('div', 'it'), ac = el('input'); ac.type = 'checkbox'; ac.checked = ls.get('phone_auto') !== 'off'; ac.style.cssText = 'width:22px;height:22px;accent-color:#30d158;flex:none';
   ac.onchange = () => ls.set('phone_auto', ac.checked ? 'on' : 'off');
   ai.append(el('span', '', 'Lower video quality on a poor connection'), ac); au.append(ai);
-  b.append(who, dn, save, callsCard(), vq, vn, au, passwordCard(), out);
+  const pr = el('div', 'person'), pe = el('button', 'link', avPic(me.id) ? 'Edit Picture' : 'Add Picture'); pe.dataset.picbtn = '1'; pe.onclick = openPicture; pr.append(avatar(nameOf(me), me.username, 84, me.id), pe);
+  b.append(who, dn, save, callsCard(), vq, vn, au, passwordCard(), out); b.prepend(pr);
 }
 

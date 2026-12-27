@@ -40,10 +40,10 @@ const ls = {
 const authStorage = { getItem: k => ls.get(k), setItem: (k, v) => ls.set(k, v), removeItem: k => ls.del(k) };
 const PAL = [['#ff9f0a', '#ff6a00'], ['#30d158', '#12a13a'], ['#0a84ff', '#0058d6'], ['#bf5af2', '#8e2de2'], ['#ff375f', '#d6003a'], ['#64d2ff', '#1e90c9'], ['#ffd60a', '#d4a600']];
 function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
-function avatar(name, key, size) {
+function avatar(name, key, size, uid) {
   const a = el('div', 'av'), p = PAL[hash(key || name || '?') % PAL.length];
   a.style.cssText = 'width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .42) + 'px;background:linear-gradient(160deg,' + p[0] + ',' + p[1] + ')';
-  a.textContent = (name || '?').trim().charAt(0).toUpperCase(); return a;
+  a.textContent = (name || '?').trim().charAt(0).toUpperCase(); return uid ? avDecorate(a, uid) : a;   // uid: show their picture (part "avatar")
 }
 function fmtTime(iso) {
   const d = new Date(iso), n = new Date();

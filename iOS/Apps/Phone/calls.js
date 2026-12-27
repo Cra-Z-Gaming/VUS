@@ -50,7 +50,7 @@ function withNumber(cl) {
 }
 function ui() {
   const c = call, on = !!c; $('#callui').classList.toggle('on', on); shellCall(c); if (!on) return;
-  $('#cav').textContent = ''; $('#cav').append(avatar(c.peer.name, c.peer.username, 110));
+  $('#cav').textContent = ''; $('#cav').append(avatar(c.peer.name, c.peer.username, 110, c.peer.id));
   $('#cwho').textContent = c.peer.name;
   if (c.peer.number) { const n = el('div', '', fmtNum(c.peer.number)); n.style.cssText = 'font-size:17px;opacity:.7;font-weight:400;margin-top:4px'; $('#cwho').append(n); }
   if (c.label) unwake(); else wake();

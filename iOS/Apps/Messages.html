@@ -172,13 +172,106 @@ const authStorage = { getItem: k => ls.get(k), setItem: (k, v) => ls.set(k, v), 
 const GROUP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.4"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 19c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5zM15.5 14c3 0 6 1.7 6 5h-4.2c0-2-.7-3.6-1.8-5z"/></svg>';
 const PAL = [['#ff9f0a', '#ff6a00'], ['#30d158', '#12a13a'], ['#0a84ff', '#0058d6'], ['#bf5af2', '#8e2de2'], ['#ff375f', '#d6003a'], ['#64d2ff', '#1e90c9'], ['#ffd60a', '#d4a600']];
 function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
-function avatar(name, key, size, isGroup) {
+function avatar(name, key, size, isGroup, uid) {
   const a = el('div', 'av'); const p = PAL[hash(key || name || '?') % PAL.length];
   a.style.cssText = 'width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .42) + 'px;background:linear-gradient(160deg,' + p[0] + ',' + p[1] + ')';
   if (isGroup) { a.style.background = 'linear-gradient(160deg,#8e8e93,#636366)'; a.innerHTML = GROUP_SVG; }
   else a.textContent = (name || '?').trim().charAt(0).toUpperCase();
+  return uid && !isGroup ? avDecorate(a, uid) : a;   // uid: show their picture
+}
+// AVLIB begin (same text as in Messages.html)
+// ---------- profile pictures: one cache for Phone and Messages (same code in both, same IndexedDB) ----------
+// A picture is downloaded once, the first time you see that person, and kept on this device. After that it is only checked again
+// when you open that person's contact (avRefresh), and then only downloaded if it changed.
+const AVDB = 'vus-avatars', AVMAX = 400;
+const AVC = new Map();   // id -> { id, v (version), img (a data URL, or null when that person has no picture), t (when it was fetched) }
+let avMode = 'on', avDbP = null, avReadyP = null, avBC = null, avT = 0; const avAsked = new Set(), avPend = new Set();
+function avOpen() {
+  if (avDbP) return avDbP;
+  return avDbP = new Promise(res => {
+    try {
+      const r = indexedDB.open(AVDB, 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('p', { keyPath: 'id' }); };
+      r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+function avLoad() {   // read the saved pictures into memory (once); the lists are drawn after this, so nothing flashes
+  return avReadyP || (avReadyP = (async () => {
+    const db = await avOpen();
+    if (db) await new Promise(res => {
+      try { const q = db.transaction('p').objectStore('p').getAll(); q.onsuccess = () => { (q.result || []).forEach(r => { if (r && r.id) AVC.set(r.id, r); }); res(); }; q.onerror = () => res(); } catch (e) { res(); }
+    });
+    try { avBC = new BroadcastChannel(AVDB); avBC.onmessage = e => { const r = e.data; if (r && r.id) { AVC.set(r.id, r); avPaint(r.id); } }; } catch (e) {}
+    if (AVC.size > AVMAX && db) {   // keep the newest ones
+      const old = [...AVC.values()].sort((a, b) => (a.t || 0) - (b.t || 0)).slice(0, AVC.size - AVMAX + 50);
+      try { const os = db.transaction('p', 'readwrite').objectStore('p'); old.forEach(r => { AVC.delete(r.id); os.delete(r.id); }); } catch (e) {}
+    }
+  })());
+}
+const avOk = s => typeof s === 'string' && s.length < 200000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(s) ? s : null;   // only real pictures are ever shown
+const avPic = id => { const r = AVC.get(id); return (r && r.img) || null; };
+function avMissing(err) { return /PGRST205|42P01|schema cache|does not exist|Could not find the table/i.test(((err && err.message) || '') + ' ' + ((err && err.code) || '')); }
+function avPut(rec) {   // remember a picture (or "none"), show it everywhere, tell the other app
+  AVC.set(rec.id, rec); avPaint(rec.id);
+  avOpen().then(db => { if (db) try { db.transaction('p', 'readwrite').objectStore('p').put(rec); } catch (e) {} });
+  if (avBC) try { avBC.postMessage(rec); } catch (e) {}
+}
+function avFill(a, img) {   // put the picture in a circle (or bring the letter back)
+  if (img) {
+    let im = a.firstElementChild && a.firstElementChild.tagName === 'IMG' ? a.firstElementChild : null;
+    if (!im) { a.textContent = ''; im = document.createElement('img'); im.className = 'avi'; im.alt = ''; im.draggable = false; a.append(im); }
+    if (im.getAttribute('src') !== img) im.src = img;
+  } else if (a.firstElementChild && a.firstElementChild.tagName === 'IMG') a.textContent = a.dataset.l || '';
+}
+function avPaint(id) { document.querySelectorAll('[data-pic]').forEach(a => { if (a.dataset.pic === id) avFill(a, avPic(id)); }); }
+function avDecorate(a, id) {   // a circle made by avatar(): shows the picture when there is one, asks for it the first time
+  if (!id) return a;
+  a.dataset.pic = id; if (a.dataset.l == null) a.dataset.l = a.textContent;
+  const r = AVC.get(id); if (r) { if (r.img) avFill(a, r.img); } else avWant(id);
   return a;
 }
+function avWant(id) {   // never seen this person: fetch them (with the others asked at the same moment)
+  if (avMode === 'off' || !id || !sb || AVC.has(id) || avAsked.has(id)) return;
+  avAsked.add(id); avPend.add(id); clearTimeout(avT); avT = setTimeout(avFlush, 120);
+}
+async function avFlush() {
+  await avLoad();
+  const ids = [...avPend].filter(i => !AVC.has(i)).slice(0, 20); ids.forEach(i => avPend.delete(i));
+  if (avPend.size) avT = setTimeout(avFlush, 60);
+  if (!ids.length || avMode === 'off' || !sb) return;
+  let r; try { r = await sb.from('avatars').select('user_id,v,img').in('user_id', ids); } catch (e) { r = { error: e }; }
+  if (r.error) {
+    if (avMissing(r.error)) { avMode = 'off'; return; }
+    ids.forEach(i => setTimeout(() => avAsked.delete(i), 60000)); return;   // no connection: try again in a minute, when it is drawn again
+  }
+  const got = new Map((r.data || []).map(x => [x.user_id, x]));
+  ids.forEach(id => { const x = got.get(id); avPut({ id, v: x ? +x.v : 0, img: x ? avOk(x.img) : null, t: Date.now() }); });
+}
+async function avRefresh(id) {   // opening a contact: has their picture changed? (a tiny question first, the picture only if it did)
+  if (avMode === 'off' || !sb || !id) return false;
+  await avLoad();
+  let r; try { r = await sb.from('avatars').select('user_id,v').eq('user_id', id); } catch (e) { return false; }
+  if (r.error) { if (avMissing(r.error)) avMode = 'off'; return false; }
+  const row = (r.data || [])[0], old = AVC.get(id);
+  if (!row) { if (!old || old.img) avPut({ id, v: 0, img: null, t: Date.now() }); return !!(old && old.img); }
+  if (old && old.img && +old.v === +row.v) return false;
+  let q; try { q = await sb.from('avatars').select('user_id,v,img').eq('user_id', id); } catch (e) { return false; }
+  const x = !q.error && (q.data || [])[0]; if (!x) return false;
+  avPut({ id, v: +x.v, img: avOk(x.img), t: Date.now() }); return true;
+}
+async function avProbe() {   // is the avatars table there? (false: the SQL step has not been done)
+  if (avMode === 'off') return false;
+  try { const r = await sb.from('avatars').select('user_id').limit(1); if (r.error && avMissing(r.error)) { avMode = 'off'; return false; } } catch (e) {}
+  return true;
+}
+// AVLIB end
+const peerId = c => c && !c.is_group ? ((c.members || []).find(m => m.id !== me.id) || {}).id : null;
+function paintAcct() {
+  const a = $('#acct'); if (!a || !me) return; const l = (me.display_name || me.username).charAt(0).toUpperCase(); a.dataset.l = l; a.dataset.pic = me.id;
+  const p = avPic(me.id); if (p) avFill(a, p); else a.textContent = l;
+}
+(() => { const st = document.createElement('style'); st.textContent = '.av{overflow:hidden}.av img.avi,.cbtn img.avi{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;-webkit-user-drag:none}.cbtn{overflow:hidden}.person{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 4px}'; document.head.append(st); })();
 function fmtTime(iso) {
   const d = new Date(iso), n = new Date();
   if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -315,7 +408,7 @@ async function enter(user) {
   me = r.data; savedMap = readSaved();
   try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   $('#auth').classList.add('hidden'); $('#list').classList.remove('hidden');
-  $('#acct').textContent = (me.display_name || me.username).charAt(0).toUpperCase();
+  await avLoad(); paintAcct(); avRefresh(me.id);
   sb.rpc('touch').then(() => {});
   await loadAll(); startRealtime(); toShell({ a: 'signedin' });
 }
@@ -406,7 +499,7 @@ function renderList() {
     if (q && !(byNum || nm.toLowerCase().includes(q) || (l && l.body.toLowerCase().includes(q)))) continue;
     n++;
     const row = el('div', 'row'), unread = isUnread(c);
-    row.append(el('span', unread ? 'udot' : ''), avatar(nm, c.is_group ? c.id : nm, 48, c.is_group));
+    row.append(el('span', unread ? 'udot' : ''), avatar(nm, c.is_group ? c.id : nm, 48, c.is_group, peerId(c)));
     if (!unread) row.firstChild.style.cssText = 'width:10px;flex:none;margin-left:-4px';
     const mid = el('div', 'mid'), l1 = el('div', 'l1');
     l1.append(el('div', 'nm', nm + (isMuted(c) ? ' \u{1F515}' : '')), el('div', 'tm', l ? fmtTime(l.created_at) : ''));
@@ -435,7 +528,7 @@ function renderChat(force) {
   const c = convs.get(openId); if (!c) return;
   $('#ctt').textContent = title(c);
   $('#css').textContent = c.is_group ? c.members.length + ' people' : '@' + ((c.members.find(m => m.id !== me.id) || {}).username || '');
-  const cav = $('#cav'); cav.textContent = ''; cav.append(avatar(title(c), c.is_group ? c.id : title(c), 40, c.is_group));
+  const cav = $('#cav'); cav.textContent = ''; cav.append(avatar(title(c), c.is_group ? c.id : title(c), 40, c.is_group, peerId(c)));
   const box = $('#msgs'), near = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
   box.textContent = '';
   box.append(el('div', 'note', 'Only the last ' + KEEP + ' messages are kept. Tap a message to save it. Press and hold your own to unsend it.'));
@@ -739,7 +832,7 @@ function searchUsers(q, cb, exclude) {
   }, 250);
 }
 function resultRow(u, onPick) {
-  const r = el('div', 'res'); r.append(avatar(u.display_name || u.username, u.username, 38));
+  const r = el('div', 'res'); r.append(avatar(u.display_name || u.username, u.username, 38, false, u.id));
   const t = el('div'); t.append(el('div', 't1', u.display_name || u.username), el('div', 't2', '@' + u.username)); r.append(t);
   r.onclick = () => onPick(u); return r;
 }
@@ -801,7 +894,7 @@ function openAccount() {
     const v = dn.value.trim(); if (!v) return;
     const r = await sb.from('profiles').update({ display_name: v }).eq('id', me.id);
     if (r.error) { fail(r.error); return; }
-    me.display_name = v; $('#acct').textContent = v.charAt(0).toUpperCase(); toast('Saved'); loadAll();
+    me.display_name = v; paintAcct(); toast('Saved'); loadAll();
   };
   const count = Object.values(savedMap).reduce((n, o) => n + Object.keys(o).length, 0);
   const sv = el('div', 'card'), si = el('div', 'it'); si.append(el('span', '', 'Saved messages on this device'), el('span', 'dim', String(count))); sv.append(si);
@@ -811,8 +904,11 @@ function openAccount() {
   const bb = el('button', 'it', 'Blocked people'); bb.onclick = blockedSheet; rc.append(bb);
   const out = el('div', 'card'), ob = el('button', 'it red', 'Sign out');
   ob.onclick = async () => { S.close(); await sb.auth.signOut(); leave(); }; out.append(ob);
-  b.append(who, dn, save, sv, rc, passwordCard(), out);
+  const pr = el('div', 'person'); pr.append(avatar(me.display_name || me.username, me.username, 84, false, me.id));
+  const ph = shellPhone(); if (ph && ph.open) { const go = el('button', 'link', 'Change Picture in Phone'); go.onclick = () => { S.close(); try { ph.open('b:phone'); } catch (e) {} }; pr.append(go); } else pr.append(el('div', 'dim', 'Change your picture in the Phone app.'));
+  b.append(who, dn, save, sv, rc, passwordCard(), out); b.prepend(pr);
 }
+function shellPhone() { try { return window.parent !== window && parent.vusPhone ? parent.vusPhone : null; } catch (e) { return null; } }
 
 // ---------- hide alerts (the bell in the chat header) ----------
 const BELL = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>';

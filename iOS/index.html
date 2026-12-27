@@ -1531,7 +1531,7 @@ function toast(app, title, sub) {
 
 // ===================== Lock screen =====================
 const lockEl = $('#lock');
-let callInfo = null, phoneHooks = null, lcallEl = null, ringI = 0, ringCtx = null, ringT = 0;   // calls on the Lock Screen (see "Calls on the Lock Screen")
+let callInfo = null, phoneHooks = null, lcallEl = null, ringI = 0, ringT = 0;   // calls on the Lock Screen (see "Calls on the Lock Screen")
 function swipeAway(n, fn) {   // tap, swipe up or slide left closes a notification
   let x, y; n.style.touchAction = 'none';
   n.addEventListener('pointerdown', e => { e.stopPropagation(); x = e.clientX; y = e.clientY; n.setPointerCapture(e.pointerId); });
@@ -1909,16 +1909,15 @@ const callSub = c => c.st === 'calling' ? (c.acked ? 'Ringing\u2026' : 'Calling\
   : c.st === 'live' ? (c.recon ? 'Reconnecting\u2026' : (c.video ? 'FaceTime ' : 'On call ') + Math.floor(c.secs / 60) + ':' + String(c.secs % 60).padStart(2, '0')) : '';
 function ringBeep() {
   try {
-    ringCtx = ringCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (ringCtx.state === 'suspended') ringCtx.resume().catch(() => {});
-    const v = clamp((S.vol == null ? 100 : S.vol) / 100, 0, 1), o = ringCtx.createOscillator(), g = ringCtx.createGain();
-    o.frequency.value = 880; g.gain.value = .07 * v; o.connect(g); g.connect(ringCtx.destination); o.start(); o.stop(ringCtx.currentTime + .35);
+    const c = tmAudio(); if (!c) throw 0;   // one sound engine for the whole phone (the Timer's)
+    const v = clamp((S.vol == null ? 100 : S.vol) / 100, 0, 1), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = 880; g.gain.value = .07 * v; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .35);
   } catch (e) {}
   try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
 }
 function ringStart() { if (ringI) return; ringBeep(); ringI = setInterval(ringBeep, 2000); clearTimeout(ringT); ringT = setTimeout(ringStop, 70000); }
 function ringStop() { clearInterval(ringI); ringI = 0; clearTimeout(ringT); }
-const primeRing = () => { try { ringCtx = ringCtx || new (window.AudioContext || window.webkitAudioContext)(); ringCtx.resume().catch(() => {}); } catch (e) {} };   // a browser starts sound only after a touch
+const primeRing = () => { try { tmAudio(); } catch (e) {} };   // a browser starts sound only after a touch
 addEventListener('pointerdown', primeRing, { once: true, capture: true }); addEventListener('keydown', primeRing, { once: true, capture: true });
 function callUI(s) {
   callInfo = s && typeof s === 'object' ? { id: String(s.id || ''), name: String(s.name || 'Unknown').slice(0, 60), video: !!s.video, dir: s.dir === 'in' ? 'in' : 'out', st: String(s.st || ''), secs: Math.max(0, s.secs | 0), recon: !!s.recon, acked: !!s.acked } : null;
