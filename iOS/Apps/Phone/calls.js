@@ -32,6 +32,11 @@ const iceDump = cl => 'candidates mine: ' + ctStr(cl.ct) + ' · theirs: ' + ctSt
 // the small grey line under the status: why a call is slow, in words
 function hintOf(c) {
   if (c.label) return '';
+  if (c.state === 'live') {
+    if (c.recon) return (navigator.onLine === false ? 'No internet. ' : '') + 'Trying to keep the call. It ends in ' + Math.max(0, Math.ceil((RECON_MAX - (Date.now() - c.reconAt)) / 1000)) + ' s if the connection does not come back.';
+    if (c.peerRecon && Date.now() - c.peerRecon < 9000) return c.peer.name + '\u2019s connection dropped. Waiting for them to come back\u2026';
+    return '';
+  }
   const age = Date.now() - (c.at || Date.now());
   if (c.state === 'calling' && !c.acked) {
     if (c.refused) return 'Their phone is not set to ring for you yet. Ask them to save you as a contact or accept your message.';
@@ -95,7 +100,7 @@ async function startCall(user, video) {
   ui(); tone(true, false);
   sb.rpc('start_dm', { other_username: user.username }).then(() => {});   // the call also creates a chat in Messages
   withNumber(call);
-  const cl = call; sendInvite(cl); inviteLoop(cl, 0); pulse(cl);
+  const cl = call; sendInvite(cl); inviteLoop(cl, 0); pulse(cl); rnWatch(cl);
   cl.timeout = setTimeout(() => {
     if (call === cl && cl.state === 'calling') {
       sig(cl.peer.id, 'call-cancel', { callId: cl.id }); cl.outcome = 'missed';
@@ -106,12 +111,22 @@ async function startCall(user, video) {
 }
 // the invite is sent again a few times until their phone says it is ringing (a signal sent while their phone was not listening is lost)
 function sendInvite(cl) {
-  sig(cl.peer.id, 'call-invite', { callId: cl.id, name: nameOf(me), video: !!cl.video, v: 2 }, (e, data) => {
+  const plain = () => sig(cl.peer.id, 'call-invite', { callId: cl.id, name: nameOf(me), video: !!cl.video, v: 2 }, (e, data) => {
     if (call !== cl) return;
     if (e) { cl.sigErr = e.message || 'try again'; if (cl.sigErr && /not allowed|blocked|denied/i.test(cl.sigErr)) cl.refused = true; }
     else { cl.sigErr = ''; if (data === false) cl.refused = true; }
     ui();
   });
+  if (rnMode === 'off') { plain(); return; }
+  // through the ringing table: the same live invite (the database sends it), plus a row the other phone can find if the live signal never reaches it
+  plog('send call-invite (ringing table)');
+  Promise.resolve(sb.rpc('ring_start', { p_call: cl.id, p_callee: cl.peer.id, p_video: !!cl.video, p_name: nameOf(me) })).then(r => {
+    if (call !== cl) return;
+    const d = r && r.data;
+    if (r && r.error && rnMissing(r.error)) { rnMode = 'off'; plog('ringing table not installed: plain invites'); }
+    if (r && !r.error && d && typeof d === 'object' && 'ok' in d) { cl.sigErr = ''; if (d.ok === false) cl.refused = true; ui(); return; }
+    plain();   // anything unexpected (no connection, an error): the plain signal, which retries and explains errors
+  }, () => { if (call === cl) plain(); });
 }
 const INVITE_AT = [2500, 5000, 8000, 12000, 17000, 23000, 30000, 38000];
 function inviteLoop(cl, i) {
@@ -129,7 +144,7 @@ async function accept() {
   try { cl.stream = await getMic(); } catch (e) { cl.accepting = false; plog('microphone: ' + (e && e.message)); fail(e); hangUp(); return; }
   if (cl.video) { try { cl.cam = await getCam('user'); cl.facing = 'user'; cl.usedVideo = true; } catch (e) { toast('Camera unavailable', 'Joining with audio only'); } }
   if (call !== cl) { cl.stream.getTracks().forEach(t => t.stop()); stopCam(cl); return; }
-  tone(false); clearTimeout(cl.timeout); cl.state = 'connecting'; cl.at = cl.at || Date.now(); ui();
+  tone(false); clearTimeout(cl.timeout); clearInterval(cl.rnT); cl.state = 'connecting'; cl.at = cl.at || Date.now(); ui(); rnEnd(cl.id, 'answered');
   makePC(cl); sendAccept(cl); watchConnect(cl); pulse(cl);
 }
 // "I answered" is sent again until the caller's offer arrives (a lost signal would leave both phones on "connecting" for ever)
@@ -183,17 +198,28 @@ function makePC(cl) {
   };
 }
 // ----- keeping a call alive when the network changes (Wi-Fi to mobile data, a dropped signal): restart the connection path, same call
+// The call is NOT dropped when the connection looks gone: for up to RECON_MAX (30 s) it keeps trying, the screen says so, and the other phone is told
+// ("call-recon", and the restart offers carry recon:true) so they see "their connection dropped, waiting" instead of a dead call. After 30 s it ends.
 function reconStart(cl) {
-  if (cl.recon || call !== cl) return; cl.recon = true; cl.reconAt = Date.now(); ui();
+  if (cl.recon || call !== cl) return; cl.recon = true; cl.reconAt = Date.now(); plog('connection trouble: keeping the call for up to ' + RECON_MAX / 1000 + ' s'); reconTell(cl, true); ui();
   const step = () => {
     if (call !== cl || !cl.recon) return;
+    const left = cl.reconAt + RECON_MAX - Date.now();
     if (cl.pc && cl.pc.connectionState === 'connected' && Date.now() - cl.reconAt > 6000) { reconDone(cl); ui(); return; }   // it has been fine for a while
-    if (Date.now() - cl.reconAt > 25000) { sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Connection lost'); return; }
-    restartIce(cl); cl.reconT = setTimeout(step, 4000);
+    if (left <= 0) { endNet(cl); return; }
+    reconTell(cl, true); restartIce(cl); cl.reconT = setTimeout(step, Math.max(250, Math.min(4000, left + 20)));
   };
   cl.reconT = setTimeout(step, 1200);
 }
-function reconDone(cl) { clearTimeout(cl.reconT); if (cl.recon) { cl.recon = false; cl.reconAt = 0; } }
+function reconDone(cl) { clearTimeout(cl.reconT); if (cl.recon) { cl.recon = false; cl.reconAt = 0; plog('the call is back'); reconTell(cl, false); } }
+function reconTell(cl, on) { if (call === cl) sig(cl.peer.id, 'call-recon', { callId: cl.id, on: !!on, v: 2 }); }
+function endNet(cl) {   // the connection did not come back within RECON_MAX
+  if (call !== cl) return; const off = navigator.onLine === false;
+  plog('connection lost for ' + Math.round((Date.now() - (cl.reconAt || Date.now())) / 1000) + ' s' + (off ? ' (this phone is offline)' : ''));
+  sig(cl.peer.id, 'call-end', { callId: cl.id, why: 'net' });
+  toast('Call ended', off ? 'This phone had no internet for ' + RECON_MAX / 1000 + ' seconds.' : 'The connection was lost for ' + RECON_MAX / 1000 + ' seconds.');
+  finish(cl, off ? 'No internet' : 'Connection lost');
+}
 async function restartIce(cl) {
   const pc = cl.pc; if (call !== cl || !pc || !pc.remoteDescription || cl.restarting || pc.connectionState === 'closed') return;
   cl.restarting = true;
@@ -203,7 +229,7 @@ async function restartIce(cl) {
     const off = await pc.createOffer({ iceRestart: true });
     if (call !== cl || pc.signalingState !== 'stable') return;
     await pc.setLocalDescription(off); cl.restartAt = Date.now();
-    sig(cl.peer.id, 'offer', { callId: cl.id, sdp: { type: off.type, sdp: off.sdp } });
+    sig(cl.peer.id, 'offer', { callId: cl.id, sdp: { type: off.type, sdp: off.sdp }, recon: !!cl.recon });
   } catch (e) { console.warn(e); }
   finally { cl.restarting = false; }
 }
@@ -228,7 +254,7 @@ async function onSignal(p) {
     if (waiting && waiting.id === id) { sig(p.from, 'call-ringing', { callId: id, v: 2 }); return; }
     if (call) {
       const cur = call;
-      if (waiting || cur.state === 'ringing' || p.from === cur.peer.id) { sig(p.from, 'call-decline', { callId: id, busy: true }); return; }
+      if (waiting || cur.state === 'ringing' || p.from === cur.peer.id) { sig(p.from, 'call-decline', { callId: id, busy: true }); rnEnd(id, 'declined'); return; }
       const wk = contacts.find(c => c.id === p.from);
       waiting = { id, video: !!d.video, peer: { id: p.from, username: p.from_username, name: (wk && wk.nickname) || d.name || p.from_username } };
       waiting.t = setTimeout(() => clearWaiting(true, true), 30000);
@@ -238,7 +264,7 @@ async function onSignal(p) {
     const known = contacts.find(c => c.id === p.from);
     const peer = { id: p.from, username: p.from_username, name: (known && known.nickname) || d.name || p.from_username };
     const cl = call = { id, peer, dir: 'in', state: 'ringing', video: !!d.video, facing: 'user', pending: [], at: Date.now(), ct: {}, rct: {} };
-    sig(p.from, 'call-ringing', { callId: id, v: 2 });   // tells the caller their phone is ringing
+    sig(p.from, 'call-ringing', { callId: id, v: 2 }); rnAck(id); rnWatch(cl);   // tells the caller their phone is ringing (also in the ringing table)
     const quiet = ringMode() === 'quiet';
     ui(); tone(true, true); notify(d.video ? 'Incoming FaceTime' : 'Incoming call', peer.name, 'call'); withNumber(cl);
     if (!quiet) { try { if (window.parent !== window && parent.vusPhone && parent.vusPhone.open) parent.vusPhone.open('b:phone'); } catch (e) {} }   // bring Phone to the front (the Lock Screen shows the call when the phone is locked)
@@ -257,7 +283,7 @@ async function onSignal(p) {
         cl.offerMsg = { callId: cl.id, sdp: { type: off.type, sdp: off.sdp } }; sig(cl.peer.id, 'offer', cl.offerMsg);
       } else if (cl.offerMsg && !cl.pc.remoteDescription) { plog('offer sent again'); sig(cl.peer.id, 'offer', cl.offerMsg); }   // they said "answered" again: they never got it
     } else if (kind === 'offer' && cl.pc && (cl.dir === 'in' || cl.pc.remoteDescription)) {   // the first offer, or a restart from either side
-      cl.gotOffer = true; clearTimeout(cl.acceptT);
+      cl.gotOffer = true; clearTimeout(cl.acceptT); if (d.recon) { cl.peerRecon = Date.now(); ui(); }
       const key = d.sdp && d.sdp.sdp;
       if (key && key === cl.lastOffer) { if (cl.answerMsg) sig(cl.peer.id, 'answer', cl.answerMsg); return; }   // a repeat of an offer we already answered
       if (cl.pc.signalingState === 'have-local-offer') { if (cl.dir === 'out') return; await cl.pc.setLocalDescription({ type: 'rollback' }); }   // both restarted at once: the caller wins
@@ -278,9 +304,10 @@ async function onSignal(p) {
       const m = / typ (\w+)/.exec(c.candidate || ''); if (m) { cl.rct = cl.rct || {}; cl.rct[m[1]] = (cl.rct[m[1]] || 0) + 1; }
       if (cl.pc && cl.pc.remoteDescription) { try { await cl.pc.addIceCandidate(c); } catch (e) {} } else cl.pending.push(c);
     }
+    else if (kind === 'call-recon') { cl.peerRecon = d.on ? Date.now() : 0; ui(); }
     else if (kind === 'call-decline') { cl.outcome = 'declined'; finish(cl, d.busy ? 'Busy' : 'Declined'); }
     else if (kind === 'call-cancel') { finish(cl, 'Missed call'); }
-    else if (kind === 'call-end') { finish(cl, 'Call ended'); }
+    else if (kind === 'call-end') { finish(cl, d.why === 'net' ? 'Connection lost' : 'Call ended'); }
   } catch (e) { plog('call error on ' + kind + ': ' + (e && e.message)); sig(cl.peer.id, 'call-end', { callId: cl.id }); finish(cl, 'Call failed'); console.warn(e); }
 }
 function hangUp() {
@@ -294,7 +321,8 @@ function endLocal(label) { if (call) finish(call, label); }
 function finish(cl, label) {
   if (call !== cl) return; call = null;
   tone(false); clearTimeout(cl.timeout); clearTimeout(cl.dcT); clearTimeout(cl.reconT); clearInterval(cl.tick); clearInterval(cl.qt); unwake(); drawQ(null); shareClear(cl);
-  clearTimeout(cl.inviteT); clearTimeout(cl.acceptT); clearTimeout(cl.connT); clearInterval(cl.pulse);
+  clearTimeout(cl.inviteT); clearTimeout(cl.acceptT); clearTimeout(cl.connT); clearInterval(cl.pulse); clearInterval(cl.rnT);
+  if (cl.state === 'calling') rnEnd(cl.id, 'cancelled'); else if (cl.state === 'ringing') rnEnd(cl.id, label === 'Declined' ? 'declined' : 'cancelled');
   markEnded(cl.id, label === 'Declined' && cl.dir === 'in' ? 'declined' : 'ended');
   plog('call over: ' + label + ' · ' + (cl.dir === 'out' ? 'to' : 'from') + ' @' + cl.peer.username + ' · ' + (cl.liveAt ? 'talked ' + Math.floor((Date.now() - cl.liveAt) / 1000) + ' s' : 'never live') + ' · ' + iceDump(cl));
   try { ls.set('phone_last', JSON.stringify({ t: Date.now(), dir: cl.dir, who: cl.peer.name, how: label, live: cl.liveAt ? Math.floor((Date.now() - cl.liveAt) / 1000) : 0, acked: !!cl.acked, relay: !!cl.relay, ice: iceDump(cl) })); } catch (e) {}

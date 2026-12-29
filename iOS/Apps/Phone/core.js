@@ -27,6 +27,7 @@ const TURN = [{
 }];
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }].concat(TURN);
 const RING_TIMEOUT = 45000;
+const RECON_MAX = 30000;   // a call that loses its connection is kept for up to this long (ms) while Phone tries to get it back; then it ends
 
 // ---------- helpers ----------
 const $ = s => document.querySelector(s);

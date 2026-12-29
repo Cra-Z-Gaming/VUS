@@ -22,19 +22,20 @@ async function subscribeCalls(why) {
     .subscribe((status, err) => {
       if (ch !== mine) return;
       chStatus = status; plog('calls channel: ' + status + (err ? ' (' + (err.message || err) + ')' : '') + (why ? ' [' + why + ']' : ''));
-      if (status === 'SUBSCRIBED') { chN = 0; clearTimeout(chRetryT); }
+      if (status === 'SUBSCRIBED') { chN = 0; clearTimeout(chRetryT); rnCheck('channel joined'); }
       else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { clearTimeout(chRetryT); chRetryT = setTimeout(() => subscribeCalls('retry'), Math.min(20000, 1500 * 2 ** Math.min(chN++, 4))); }
       readyChanged();
     });
 }
 function realtimeCheck(woke) {
   if (!me) return;
+  if (woke) rnCheck('page woke');
   const bad = !ch || ch.state !== 'joined', slept = !!woke && chHiddenAt && Date.now() - chHiddenAt > 25000;
   if (woke) chHiddenAt = 0;
   if (bad || slept) { plog('calls channel check: ' + (bad ? 'not joined (' + (ch ? ch.state : 'none') + ')' : 'page was asleep') + ', joining again'); subscribeCalls(bad ? 'check' : 'woke'); }
 }
 function watchRealtime() {
-  clearInterval(chWatch); chWatch = setInterval(() => realtimeCheck(false), 20000);
+  clearInterval(chWatch); chWatch = setInterval(() => { realtimeCheck(false); if (!document.hidden) rnCheck('timer'); }, 20000);
   if (chBound) return; chBound = true;
   document.addEventListener('visibilitychange', () => { if (document.hidden) chHiddenAt = Date.now(); else realtimeCheck(true); });
   addEventListener('online', () => realtimeCheck(true)); addEventListener('pageshow', () => realtimeCheck(true)); addEventListener('focus', () => realtimeCheck(false));
@@ -97,3 +98,43 @@ function sig(to, kind, data, cb) {
   go(0);
 }
 
+// ---------- "ringing now": a safety net under the live call invites ----------
+// Needs calls-ringing.sql in Supabase; without it everything below switches itself off and calls work as before.
+// The caller's invite is also written to a small table (ring_start). The live signal is still the fast way, but a phone that missed it
+// (channel not joined, page asleep, dead socket) finds the call in the table: when the channel joins, when the page wakes, and every 20 s.
+// Both phones also watch that row while it rings, so "their phone is ringing", "declined", "answered" and "hung up" get through even if
+// the live signals back are lost.
+let rnMode = 'on', rnBusy = false;
+const rnMissing = e => /PGRST202|PGRST205|42883|42P01|schema cache|does not exist|Could not find the function/i.test(((e && e.message) || '') + ' ' + ((e && e.code) || ''));
+async function rnCheck(why) {   // is a call ringing for me that the live channel never delivered?
+  if (rnMode === 'off' || !me || rnBusy) return; rnBusy = true; const who = me;
+  try {
+    const r = await sb.rpc('ring_pending');
+    if (me !== who) return;
+    if (r.error) { if (rnMissing(r.error)) { rnMode = 'off'; plog('ringing table: not installed (run calls-ringing.sql), live signals only'); } return; }
+    for (const x of (Array.isArray(r.data) ? r.data : [])) {
+      if (!x || !x.call_id || !x.from || ended.has(x.call_id) || (call && call.id === x.call_id) || (waiting && waiting.id === x.call_id)) continue;
+      plog('a call from @' + (x.username || '?') + ' was waiting in the ringing table (' + why + '): the live invite never arrived');
+      onSignal({ kind: 'call-invite', from: x.from, from_username: x.username, data: { callId: x.call_id, name: x.name, video: !!x.video, v: 2 } });
+    }
+  } catch (e) {} finally { rnBusy = false; }
+}
+function rnTell(fn, args) { if (rnMode === 'off' || !args.p_call) return; try { Promise.resolve(sb.rpc(fn, args)).then(r => { if (r && r.error && rnMissing(r.error)) rnMode = 'off'; }, () => {}); } catch (e) {} }
+const rnAck = id => rnTell('ring_ack', { p_call: id });
+const rnEnd = (id, state) => rnTell('ring_end', { p_call: id, p_state: state });
+function rnWatch(cl) {   // while it rings (caller: "calling", callee: "ringing"), look at the row every 3 s
+  clearInterval(cl.rnT); if (rnMode === 'off') return;
+  const mine = cl.dir === 'out' ? 'calling' : 'ringing';
+  cl.rnT = setInterval(async () => {
+    if (call !== cl || cl.state !== mine || rnMode === 'off') { clearInterval(cl.rnT); return; }
+    let r; try { r = await sb.rpc('ring_state', { p_call: cl.id }); } catch (e) { return; }
+    if (call !== cl || cl.state !== mine || !r) return;
+    if (r.error) { if (rnMissing(r.error)) rnMode = 'off'; return; }
+    const s = r.data && typeof r.data === 'object' ? r.data : {};
+    if (cl.dir === 'out') {
+      if (s.acked && !cl.acked) { cl.acked = true; cl.sigErr = ''; plog('their phone is ringing (seen in the ringing table)'); ui(); }
+      if (s.state === 'declined') { plog('declined (seen in the ringing table)'); cl.outcome = 'declined'; finish(cl, 'Declined'); }
+      else if (s.state === 'answered') { plog('answered (seen in the ringing table)'); onSignal({ kind: 'call-accept', from: cl.peer.id, data: { callId: cl.id, v: 2 } }); }
+    } else if (s.state === 'cancelled') { plog('the caller hung up (seen in the ringing table)'); finish(cl, 'Missed call'); }
+  }, 3000);
+}

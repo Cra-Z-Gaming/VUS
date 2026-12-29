@@ -184,6 +184,12 @@ All in `Apps\Phone.html`; they sit in one block just before `function tone`, plu
 * **Messages:** per-chat mute is stored in the browser (`vusmsg.mute.<account>`); muted chats send no banner and do not count in the icon number.
 * **Never put passwords or keys in this file.** The call-connection tools are in Account: "Test call connection" and "Copy call log".
 
+## Calls on a bad connection and the ringing table (28 Dec)
+
+* A live call whose connection looks gone is kept for up to `RECON_MAX` (30 s, `Phone/core.js`). `reconStart`, `endNet` and `hintOf` are in `Phone/calls.js`. The other phone is told with `call-recon` (and `recon:true` on restart offers) and shows "waiting for them". After 30 s the call ends with "No internet" or "Connection lost".
+* `send_signal` must pass the kind `call-recon` through.
+* `calls-ringing.sql` adds table `ringing` plus `ring_start`, `ring_pending`, `ring_ack`, `ring_state`, `ring_end`. Invites go through `ring_start` (it calls `send_signal`, so `can_call` still decides). A phone that missed the live invite finds it in the table (`rnCheck` in `Phone/online.js`: channel join, page wake, every 20 s). Without the SQL, Phone switches the table off by itself.
+
 ## Profile pictures (27 Dec)
 
 * Table `public.avatars` (SQL in `avatars.sql`, run once in Supabase). Picture = 256 x 256 JPEG data URL plus a version number `v`.
