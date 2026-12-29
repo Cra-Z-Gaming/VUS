@@ -317,7 +317,7 @@ body.land #wplus{top:3px;left:calc(50% - 96px);width:26px;height:26px;font-size:
 .srcsel{width:100%;border:0;padding:13px 14px;background:#1c1c1e;color:#fff;font:inherit}
 .ask{position:absolute;left:20px;right:20px;bottom:40px;z-index:90;display:flex;flex-direction:column;gap:1px;border-radius:22px;overflow:hidden;background:#3a3a3c;text-align:center;color:#fff}
 .ask>*{padding:14px;border:0;background:#1c1c1e;color:inherit;font:inherit}
-@supports (corner-shape:squircle){.ic{corner-shape:squircle;border-radius:calc(var(--is)*.36)}.widget,#dock,.lbox,#lib,.lnote,#toast,#nbanner,.ask{corner-shape:superellipse(1.5)}}
+@supports (corner-shape:squircle){.ic,.ic::after{corner-shape:squircle}.ic{border-radius:calc(var(--is)*.36)}.widget,#dock,.lbox,#lib,.lnote,#toast,#nbanner,.ask{corner-shape:superellipse(1.5)}}
 .nh{display:flex;align-items:center;justify-content:space-between;padding:6px 18px 8px}
 .nh h1{margin:0;font-size:33px;font-weight:700;letter-spacing:-.6px}
 .ib{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(118,118,128,.24);color:var(--blue);font-size:18px;font-weight:700}
