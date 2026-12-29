@@ -417,7 +417,7 @@ auth.onAuthStateChanged((u) => {
 
 // ===== Posts (metadata only; images load one at a time) =====
 function startPosts() {
-  db.ref('posts').orderByChild('createdAt').limitToLast(200).on('value', (snap) => {
+  db.ref('posts').orderByChild('createdAt').on('value', (snap) => {
     const val = snap.val() || {};
     allPosts = Object.keys(val).map(id => ({ id, ...val[id] })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     loadingState.classList.add('hidden');
