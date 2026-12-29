@@ -147,7 +147,7 @@ body.frameless .napp{padding-top:calc(50px + env(safe-area-inset-top,0px))}
 #home.inlib #dock,#home.inlib #dots{visibility:hidden}
 #home.inlib #pagesWrap{bottom:34px}
 #lib{order:1;flex:0 0 calc(100% - 16px);height:100%;margin:0 8px;padding:10px 8px 30px;border-radius:30px;background:rgba(12,14,24,.66);color:#fff;--is:56px}
-#lib input{width:100%;border:0;border-radius:14px;padding:10px 14px;margin-bottom:14px;background:rgba(255,255,255,.18);color:#fff;font:inherit}
+#lib input{width:100%;border:0;border-radius:14px;padding:10px 14px 10px 38px;margin-bottom:14px;background:rgba(255,255,255,.18) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-opacity='.62' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") no-repeat 13px center/16px 16px;color:#fff;font:inherit}
 #lib button{border:0;background:none;color:inherit;font:inherit;padding:0}
 .lgroups{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;text-align:center;font-size:12px;font-weight:600}
 .lbox{display:grid;grid-template-columns:1fr 1fr;gap:10px;justify-items:center;align-items:center;padding:12px;margin-bottom:6px;border-radius:24px;background:rgba(255,255,255,.14)}
@@ -464,6 +464,7 @@ body.land .dndl.pair{margin-bottom:-35px;transform:translateY(2px)}   /* sideway
 .cc-in{position:absolute;left:18px;right:18px;top:70px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .cc-t{aspect-ratio:1;border-radius:22px;background:rgba(255,255,255,.16);display:grid;place-items:center;text-align:center;font-size:11px;font-weight:600;padding:6px;line-height:1.15}
 .cc-t svg{width:26px;height:26px;margin:0 auto 4px}
+.cc-t:not(.cc-sl){align-content:start;padding-top:20%}
 .cc-sl{aspect-ratio:auto;grid-row:1 / span 2;position:relative;display:block;padding:0;overflow:hidden;touch-action:none;cursor:ns-resize;outline:none;-webkit-user-select:none;user-select:none;min-height:0}
 .cc-sl.br{grid-column:3}.cc-sl.vo{grid-column:4}
 .cc-sl .fl{position:absolute;left:0;right:0;bottom:0;background:#fff;overflow:hidden;transition:height .15s var(--ease)}
@@ -601,7 +602,7 @@ body.land #lib{flex-basis:calc(100% - 100px);margin:0 50px}
 body.land .lgroups{grid-template-columns:repeat(4,1fr)}body.land .lopen{grid-template-columns:repeat(8,1fr)}
 body.land #lockin{padding-top:34px}body.land #lockin .lt{font-size:72px}body.land #lnl{margin-bottom:46px;max-width:420px;max-height:calc(100% - 150px)}
 body.land .lnote.nc{padding:8px 12px}body.land .nclr{padding:6px 11px}
-body.land .cc-in{left:auto;right:50px;top:44px;width:300px;gap:10px}body.land .cc-hint{bottom:16px}body.land .cc-t:not(.cc-sl){font-size:10px;padding:3px}
+body.land .cc-in{left:auto;right:50px;top:44px;width:300px;gap:10px}body.land .cc-hint{bottom:16px}body.land .cc-t:not(.cc-sl){font-size:10px;padding:9px 3px 3px}
 body.land .napp{padding-top:36px}
 body.land .ckeys{width:200px;margin:0 auto;gap:6px}body.land .ckeys button{font-size:20px}body.land .ckeys .zero{padding-left:16px}body.land .cdisp{font-size:36px!important}
 body.land .ckeys{width:min(200px,calc((var(--sh) - 116px) * .78))}   /* short screens: smaller keys, so the number stays visible */

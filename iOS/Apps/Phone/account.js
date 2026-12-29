@@ -134,7 +134,7 @@ function render() {
   const body = $('#body'); body.textContent = ''; $('#h1').textContent = TABS.find(t => t[0] === tab)[1];
   $('#plus').classList.toggle('hidden', tab !== 'contacts'); $('#h1').classList.toggle('hidden', tab === 'dial');
   if (tab === 'recents') {
-    if (!logs.length) body.append(el('div', 'empty', 'No recent calls.\nFind someone in Contacts or Dial.'));
+    if (!logs.length) body.append(el('div', 'empty tab', 'No recent calls.\nFind someone in Contacts or Dial.'));
     for (const l of logs) {
       const out = l.caller_id === me.id, other = out ? l.callee : l.caller; if (!other) continue;
       const missed = !out && (l.status === 'missed' || l.status === 'cancelled');
@@ -147,10 +147,10 @@ function render() {
     }
   } else if (tab === 'favorites') {
     const f = contacts.filter(c => c.favorite);
-    if (!f.length) body.append(el('div', 'empty', 'No favorites yet.\nOpen a contact and tap Favorite.'));
+    if (!f.length) body.append(el('div', 'empty tab', 'No favorites yet.\nOpen a contact and tap Favorite.'));
     f.sort((a, b) => contactName(a).localeCompare(contactName(b))).forEach(u => body.append(personRow(u, '@' + u.username, '', () => openPerson(u), true)));
   } else if (tab === 'contacts') {
-    if (!contacts.length) body.append(el('div', 'empty', 'No contacts yet.\nTap + to add someone by username.'));
+    if (!contacts.length) body.append(el('div', 'empty tab', 'No contacts yet.\nTap + to add someone by username.'));
     [...contacts].sort((a, b) => contactName(a).localeCompare(contactName(b))).forEach(u => body.append(personRow(u, '@' + u.username, '', () => openPerson(u), false)));
   } else if (tab === 'search') renderSearch(body); else renderDial(body);
   markLogsSeen();
@@ -183,16 +183,16 @@ function renderDial(body) {
   const ABC = { 2: 'ABC', 3: 'DEF', 4: 'GHI', 5: 'JKL', 6: 'MNO', 7: 'PQRS', 8: 'TUV', 9: 'WXYZ', 0: '+' };
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].forEach(k => {
     const b = key(k, () => { if (dialed.length < 11) { dialed += k; update(); } }), s = el('span', '', ABC[k] || (k === '1' ? '\u00a0' : ''));
-    s.style.cssText = 'font-size:calc(var(--k)*.13);font-weight:700;letter-spacing:2px'; if (s.textContent) b.append(s);
+    s.style.cssText = 'font-size:calc(var(--k)*' + (k === '0' ? '.22' : '.13') + ');font-weight:700;letter-spacing:2px' + (k === '0' ? ';line-height:.8' : ''); if (s.textContent) b.append(s);
   });
   pad.append(el('span'));
   const call = key('', () => { if (found) startCall(found); else if (EMERGENCY.test(dialed)) toast(NOT_REAL); else toast(dialed ? 'No account at that number' : 'Enter a number'); }, '#30c14e');
   call.innerHTML = ICONS.phone; call.style.color = '#fff';
   key('\u232b', () => { dialed = dialed.slice(0, -1); update(); }, 'transparent');
-  box.append(num, who, pad, el('div', 'dim', 'Your number: ' + fmtNum(me.number))); body.append(box); update();
+  box.append(num, who, pad, Object.assign(el('div', 'dim', 'Your number: ' + fmtNum(me.number)), { style: 'margin-top:10px;font-size:13px' })); body.append(box); update();
 }
 function renderSearch(body) {
-  const box = el('div', 'dialbox'), inp = el('input', 'field'), res = el('div');
+  const box = el('div', 'dialbox'), inp = el('input', 'field search'), res = el('div');
   inp.placeholder = 'Username or number'; inp.autocapitalize = 'none'; inp.spellcheck = false;
   box.append(inp, res); body.append(box);
   const show = list => {
@@ -233,7 +233,7 @@ function openSheet(ttl, doneLabel) {
   $('#sheets').append(wrap); return { body, close };
 }
 function openAdd() {
-  const S = openSheet('Add Contact', 'Cancel'), inp = el('input', 'field'), res = el('div');
+  const S = openSheet('Add Contact', 'Cancel'), inp = el('input', 'field search'), res = el('div');
   inp.placeholder = 'Search by username or number'; inp.autocapitalize = 'none'; inp.spellcheck = false; S.body.append(inp, res);
   inp.oninput = () => searchUsers(inp.value, list => {
     res.textContent = ''; list.forEach(u => res.append(resultRow(u, async () => {
