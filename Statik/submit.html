@@ -37,20 +37,24 @@
   .qrow label { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
   .qrow select { background: #1f1f1f; color: #f2f2f2; border: 1px solid #2a2a2a; border-radius: 6px; padding: 8px; font-size: 14px; }
   .qwarn { color: #ffb84d; }
+  .hint { font-size: 12px; color: #9a9a9a; text-align: center; margin: -4px 0 12px; }
+  #text-note { font-size: 13px; margin-bottom: 10px; }
+  #text-note:empty { display: none; }
 </style>
 </head>
 <body>
 <main class="box">
   <h1>Create new post</h1>
-  <p class="note">Posts are reviewed by admins and can take up to 3 days to be published. Paste (Ctrl/Cmd+V) works for images.</p>
+  <p class="note">Posts are reviewed by admins and can take up to 3 days to be published. On a computer you can drag a file anywhere on the screen, or paste an image.</p>
   <input type="text" id="title" placeholder="Title" maxlength="100">
   <div class="ctr" id="title-ctr">0/100</div>
   <textarea id="desc" placeholder="Description (optional)" maxlength="1000"></textarea>
   <div class="ctr" id="desc-ctr">0/1000</div>
-  <label class="file"><input type="file" id="file" accept="image/*"><span id="file-text">Attach image (optional)</span></label>
+  <p class="qwarn" id="text-note"></p>
+  <label class="file"><input type="file" id="file" multiple accept="image/*,video/*,text/plain,.txt,.md"><span id="file-text">Attach a file (optional)</span></label>
+  <p class="hint">Image, video (up to 2 minutes) or text file</p>
   <img id="preview" alt="">
   <button type="button" class="rm" id="rm-img">✕ Remove image</button>
-  <label class="file"><input type="file" id="vfile" accept="video/*"><span id="vfile-text">Attach video (optional, up to 2 minutes)</span></label>
   <video id="vpreview" controls playsinline></video>
   <button type="button" class="rm" id="rm-vid">✕ Remove video</button>
   <div class="qual" id="qual">
@@ -99,10 +103,20 @@ function setStatus(msg, cls) { $('status').textContent = msg; $('status').classN
 $('title').addEventListener('input', () => { $('title-ctr').textContent = `${$('title').value.length}/100`; });
 $('desc').addEventListener('input', () => { $('desc-ctr').textContent = `${$('desc').value.length}/1000`; });
 
+function kindOf(f) {
+  const type = f.type || '', name = (f.name || '').toLowerCase();
+  if (type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|avif|heic)$/.test(name)) return 'image';
+  if (type.startsWith('video/') || /\.(mp4|webm|mov|m4v|mkv|ogv)$/.test(name)) return 'video';
+  if (type === 'text/plain' || type === 'text/markdown' || /\.(txt|md|markdown|log|csv)$/.test(name)) return 'text';
+  return null;
+}
+let pickNo = 0; // goes up with every new image or video, so a slow image can't replace a newer pick
 function processImage(file, label) {
-  if (!file.type.startsWith('image/')) return setStatus('Please choose an image file.', 'err');
+  const my = ++pickNo;
+  setStatus('');
   const img = new Image();
   img.onload = () => {
+    if (my !== pickNo) return;
     const ratio = img.width / img.height;
     if (ratio < MIN_ASPECT || ratio > MAX_ASPECT) return setStatus('Aspect ratio too extreme — please crop it.', 'err');
     let w = img.width, h = img.height;
@@ -118,13 +132,57 @@ function processImage(file, label) {
     if (data.length >= 2800000) return setStatus('Image is too large even after compression.', 'err');
     imageData = data; clearVideo();
     $('preview').src = data; $('preview').style.display = 'block'; $('rm-img').classList.add('show');
-    $('file-text').textContent = label || file.name || 'Pasted image';
-    setStatus('');
+    $('file-text').textContent = '✓ Picked: ' + (label || file.name || 'Pasted image');
   };
   img.onerror = () => setStatus('Could not read that image.', 'err');
   img.src = URL.createObjectURL(file);
 }
-$('file').addEventListener('change', () => { if ($('file').files[0]) processImage($('file').files[0]); });
+// A text file fills in the description (and the title, if there isn't one).
+let filledDesc = '', filledTitle = '';
+async function useText(file) {
+  if (file.size > 1000000) return setStatus('That text file is too big.', 'err');
+  let text;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const wide = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
+    text = new TextDecoder(wide).decode(bytes).replace(/\r\n?/g, '\n').trim();
+  } catch (e) { return setStatus('Could not read that file.', 'err'); }
+  if (!text) return setStatus('That text file is empty.', 'err');
+  if (text.includes('\u0000')) return setStatus("That doesn't look like a text file.", 'err');
+  const desc = $('desc'), title = $('title');
+  // keep anything typed by hand; only an earlier text file gets replaced
+  const all = desc.value.trim() && desc.value !== filledDesc ? desc.value.trim() + '\n\n' + text : text;
+  desc.value = filledDesc = all.slice(0, 1000).replace(/[\ud800-\udbff]$/, '');
+  if (!title.value.trim() || title.value === filledTitle) title.value = filledTitle = (file.name || '').replace(/\.[^.]+$/, '').slice(0, 100);
+  desc.dispatchEvent(new Event('input')); title.dispatchEvent(new Event('input'));
+  $('text-note').textContent = all.length > 1000 ? '⚠ Too long: a post holds 1000 characters, so the last ' + (all.length - 1000) + ' were left off.' : '';
+  if ($('status').className !== 'err') setStatus('✓ Added the text from ' + file.name, 'ok');
+}
+// Takes what was picked, dropped or pasted: a post holds one image or video, plus text.
+function takeFiles(list) {
+  if ($('submit').disabled) return; // in the middle of submitting
+  const files = Array.from(list || []);
+  const media = files.find((f) => kindOf(f) === 'image' || kindOf(f) === 'video'), text = files.find((f) => kindOf(f) === 'text');
+  if (!media && !text) { if (files.length) setStatus('That kind of file can\'t be posted. Use an image, video or text file.', 'err'); return; }
+  setStatus('');
+  if (media) (kindOf(media) === 'video' ? useVideo : processImage)(media);
+  if (text) useText(text);
+}
+$('file').addEventListener('change', () => { const files = Array.from($('file').files); $('file').value = ''; takeFiles(files); });
+
+// ---- Drag and drop. The page hosting this form shows the "drop it" sign and passes on drops outside the form.
+const draggingFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
+document.addEventListener('dragover', (e) => {
+  if (!draggingFiles(e)) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+  tell({ type: 'statik-drag', on: true });
+});
+document.addEventListener('drop', (e) => {
+  if (!draggingFiles(e)) return;
+  e.preventDefault();
+  tell({ type: 'statik-drag', on: false });
+  takeFiles(e.dataTransfer.files);
+});
 document.addEventListener('paste', (e) => {
   for (const it of (e.clipboardData && e.clipboardData.items) || []) {
     if (it.type.startsWith('image/')) { e.preventDefault(); processImage(it.getAsFile(), 'Pasted image'); return; }
@@ -153,7 +211,7 @@ function clearVideo(keep) {
   localUrl = null; pendingVideo = null; encodePromise = null;
   pickedFile = null; srcInfo = null; clearTimeout(restartT); $('qual').classList.remove('show');
   $('vpreview').pause(); $('vpreview').removeAttribute('src'); $('vpreview').style.display = 'none'; $('rm-vid').classList.remove('show');
-  $('vfile-text').textContent = 'Attach video (optional, up to 2 minutes)';
+  if (!imageData) $('file-text').textContent = 'Attach a file (optional)';
   $('submit').textContent = 'Submit for review';
   setVideoProgress(null);
   tell({ type: 'statik-busy', busy: false });
@@ -369,25 +427,29 @@ function launchJob() {
   })();
   encodePromise.catch((e) => { if (my !== videoToken || bg) return; setStatus(e.message, 'err'); clearVideo(); });
 }
-$('vfile').addEventListener('change', () => {
-  const f = $('vfile').files[0]; $('vfile').value = '';
-  if (!f) return;
-  clearVideo(); imageData = null; $('preview').style.display = 'none'; $('rm-img').classList.remove('show'); $('file-text').textContent = 'Attach image (optional)';
+function useVideo(f) {
+  pickNo++;
+  clearVideo(); imageData = null; $('preview').style.display = 'none'; $('rm-img').classList.remove('show');
   pickedFile = f; settings = { res: 480, fps: 30 };
   localUrl = URL.createObjectURL(f);
   $('vpreview').src = localUrl; $('vpreview').style.display = 'block'; $('rm-vid').classList.add('show');
-  $('vfile-text').textContent = '✓ Picked: ' + f.name;
+  $('file-text').textContent = '✓ Picked: ' + f.name;
   launchJob();   // starts at 480p / 30 fps straight away
   probeVideo(f).then((info) => { if (pickedFile !== f) return; srcInfo = info; buildQuality(info); }).catch(() => {});
-});
+}
 // Remove / cancel buttons
 $('rm-img').onclick = () => {
-  imageData = null; $('file').value = '';
+  imageData = null; pickNo++;
   $('preview').style.display = 'none'; $('preview').removeAttribute('src'); $('rm-img').classList.remove('show');
-  $('file-text').textContent = 'Attach image (optional)'; setStatus('');
+  $('file-text').textContent = 'Attach a file (optional)'; setStatus('');
 };
 $('rm-vid').onclick = () => { clearVideo(); setStatus('Video removed.'); }; // also stops preparing/uploading and deletes any uploaded copy
-window.addEventListener('message', (ev) => { if (ev.data && ev.data.type === 'statik-cancel') clearVideo(); });
+window.addEventListener('message', (ev) => {
+  const d = ev.data;
+  if (d && d.type === 'statik-cancel') clearVideo();
+  else if (d && d.type === 'statik-file' && ev.source === parent) takeFiles(d.files); // dropped outside the form
+});
+tell({ type: 'statik-ready' });
 // If the form is closed with an uploaded-but-unposted video, try to clean it up.
 window.addEventListener('pagehide', () => { if (videoId) db.ref('videos/' + videoId).remove().catch(() => {}); });
 
@@ -413,9 +475,9 @@ $('submit').addEventListener('click', async () => {
     } else ref = db.ref('submissions').push();
     await ref.set(data);
     lsSet('statik_last_submit', String(Date.now()));
-    $('title').value = ''; $('desc').value = ''; $('file').value = '';
+    $('title').value = ''; $('desc').value = ''; $('text-note').textContent = ''; filledDesc = filledTitle = '';
     $('title-ctr').textContent = '0/100'; $('desc-ctr').textContent = '0/1000';
-    $('preview').style.display = 'none'; $('rm-img').classList.remove('show'); $('file-text').textContent = 'Attach image (optional)';
+    $('preview').style.display = 'none'; $('rm-img').classList.remove('show');
     imageData = null; clearVideo(true);
     setStatus('✅ Submitted! Your post is now waiting for admin review. This can take up to 3 days, and you don\'t need to do anything else.', 'ok');
     if (bg) tell({ type: 'statik-done' });

@@ -327,8 +327,35 @@ function openSubmitWindow(e) {
   wrap.append(wait, frame);
   ov.append(wrap, close);
   document.body.appendChild(ov);
-  let formBusy = false;
-  const forceShut = () => { window.removeEventListener('message', onMsg); hidePill(); bgPosting = false; ov.remove(); };
+  let formBusy = false, formReady = false, dropped = null, hintTimer = 0;
+  // Drag and drop: a file can be let go anywhere on the screen. The form handles drops on itself,
+  // and tells us a drag is over it; drops everywhere else are caught here and passed to it.
+  const hint = document.createElement('div');
+  hint.textContent = 'Drop your file to attach it';
+  hint.style.cssText = 'position:fixed;inset:10px;z-index:200;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;border:3px dashed #fff;border-radius:18px;background:rgba(0,0,0,.88);color:#fff;font-size:20px;font-weight:700;pointer-events:none';
+  ov.append(hint);
+  const showHint = (on) => {
+    clearTimeout(hintTimer);
+    hint.style.display = on && !bgPosting ? 'flex' : 'none';
+    if (on) hintTimer = setTimeout(() => showHint(false), 500); // dragover keeps coming while the file is still there
+  };
+  const passFiles = () => { if (formReady && dropped) { frame.contentWindow.postMessage({ type: 'statik-file', files: dropped }, '*'); dropped = null; } };
+  const onDrag = (e) => {
+    if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+    e.preventDefault(); // otherwise the browser opens the file and leaves the page
+    if (e.type === 'dragover') { e.dataTransfer.dropEffect = bgPosting || closeDialog ? 'none' : 'copy'; if (!closeDialog) showHint(true); return; }
+    showHint(false);
+    if (bgPosting || closeDialog) return;
+    dropped = Array.from(e.dataTransfer.files); // kept until the form has loaded
+    passFiles();
+  };
+  document.addEventListener('dragover', onDrag);
+  document.addEventListener('drop', onDrag);
+  const forceShut = () => {
+    window.removeEventListener('message', onMsg);
+    document.removeEventListener('dragover', onDrag); document.removeEventListener('drop', onDrag);
+    clearTimeout(hintTimer); hidePill(); bgPosting = false; ov.remove();
+  };
   const shut = async () => {
     if (formBusy && !bgPosting && !(await ask('Close without posting?', 'Your video has not been posted yet. Closing will lose it.', 'Close', 'Keep editing'))) return;
     forceShut();
@@ -337,6 +364,8 @@ function openSubmitWindow(e) {
     const d = ev.data;
     if (ev.source !== frame.contentWindow || !d || typeof d !== 'object') return;
     if (d.type === 'statik-busy') formBusy = !!d.busy;
+    else if (d.type === 'statik-ready') { formReady = true; passFiles(); }
+    else if (d.type === 'statik-drag') showHint(!!d.on);
     else if (d.type === 'statik-background') {
       bgPosting = true; ov.id = 'submit-overlay-bg'; ov.classList.add('bg');
       close.style.display = 'none';
