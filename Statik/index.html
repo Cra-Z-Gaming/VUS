@@ -167,8 +167,8 @@
      inject it: CSS goes into a <style> tag, JS gets wrapped in a
      Blob URL (so it still shows up as a real file in devtools,
      unlike eval/new Function) and loaded as a normal <script src>.
-     All three files download at the same time, then get applied
-     in order: style.css -> firebase-config.js -> app.js
+     All four files download at the same time, then get applied
+     in order: style.css -> firebase-config.js -> player.js -> app.js
      (app.js depends on firebase being configured first).
      ══════════════════════════════════════════════════════════ */
   (function loadExternalAppFiles() {
@@ -219,8 +219,8 @@
       });
     }
 
-    var css = fetchText("style.css"), cfg = fetchText("firebase-config.js"), app = fetchText("app.js");
-    [css, cfg, app].forEach(function (p) { p.catch(function () {}); });   // failures are reported once, by the chain below
+    var css = fetchText("style.css"), cfg = fetchText("firebase-config.js"), player = fetchText("player.js"), app = fetchText("app.js");
+    [css, cfg, player, app].forEach(function (p) { p.catch(function () {}); });   // failures are reported once, by the chain below
 
     css.then(function (cssText) {
         var styleEl = document.createElement("style");
@@ -231,6 +231,8 @@
         return cfg;
       })
       .then(function (jsText) { return runScript(jsText, "firebase-config.js"); })
+      .then(function () { stage = "video player (player.js)"; return player; })
+      .then(function (jsText) { return runScript(jsText, "player.js"); })
       .then(function () { stage = "app logic (app.js)"; return app; })
       .then(function (jsText) { return runScript(jsText, "app.js"); })
       .catch(function (err) { showLoadError(stage, err); });

@@ -24,6 +24,7 @@
     },
 
     "videos": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$id": {
         ".read": "root.child('posts').child($id).exists() || (auth != null && (root.child('admins').child(auth.uid).val() === true || data.child('owner').val() === auth.uid))",

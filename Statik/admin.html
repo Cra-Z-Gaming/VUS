@@ -2,238 +2,623 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Statik — Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<title>Statik — Admin</title>
+<link rel="stylesheet" href="style.css">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  :root { color-scheme: dark; }
-  button:focus-visible { outline: 2px solid #4da3ff; outline-offset: 2px; }
-  @media (max-width: 600px) { body { padding: 12px; } }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0e0e0e; color: #f2f2f2; padding: 20px; }
-  .wrap { max-width: 760px; margin: 0 auto; }
-  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; gap: 10px; }
-  h1 { font-size: 20px; }
-  .dim { color: #9a9a9a; font-size: 13px; }
-  button { border: none; border-radius: 6px; padding: 8px 14px; font-weight: 700; font-size: 13px; cursor: pointer; background: #2a2a2a; color: #f2f2f2; }
-  button.primary { background: #4da3ff; color: #06172b; }
-  button.ok { background: #1f6f43; } button.bad { background: #8a2338; }
-  button:disabled { opacity: .5; cursor: default; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-  .tabs button.active { background: #4da3ff; color: #06172b; }
-  .card { background: #161616; border: 1px solid #2a2a2a; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-  .card img { width: 100%; max-height: 360px; object-fit: contain; background: #000; border-radius: 8px; margin-bottom: 10px; }
-  .card h3 { font-size: 16px; margin-bottom: 6px; word-break: break-word; }
-  .card p { font-size: 14px; color: #d8d8d8; white-space: pre-wrap; margin-bottom: 10px; word-break: break-word; }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .flag { color: #ffb84d; font-size: 13px; font-weight: 700; }
-  code { background: #1f1f1f; padding: 3px 6px; border-radius: 4px; font-size: 12px; user-select: all; word-break: break-all; }
-  .hidden { display: none !important; }
-  .center { text-align: center; margin-top: 60px; }
-  .center p { margin-bottom: 14px; }
+  .gate { height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; }
+  .gate code { user-select: all; word-break: break-all; background: var(--field); padding: 4px 8px; border-radius: 6px; }
+  .logo small { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  .tabbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+  .tabbar .seg span { padding: 6px 10px; white-space: nowrap; }
+  .chip { position: absolute; left: 12px; z-index: 6; max-width: calc(100% - 120px); padding: 6px 10px; border-radius: 12px; background: rgba(0, 0, 0, 0.7); font-size: 12px; font-weight: 600; color: #fff; }
+  .flag-chip { top: 12px; color: var(--amber); }
+  .reel.text .flag-chip { left: auto; right: 12px; }
+  .rail-btn.ok { color: var(--green); }
+  .rail-btn.bad { color: var(--red); }
+  .c-del { padding: 0 4px; font-size: 12px; font-weight: 700; color: var(--red); }
+  .note { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .toast { top: 12px; bottom: auto; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div id="login" class="center hidden">
-    <h1 style="margin-bottom:14px">Statik Admin</h1>
-    <button class="primary" id="login-btn">Sign in with Google</button>
-  </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-comment" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M19 5a10 10 0 0 1 0 14M15.5 8.5a5 5 0 0 1 0 7"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M23 9l-6 6M17 9l6 6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></symbol>
+  </defs>
+</svg>
 
-  <div id="denied" class="center hidden">
-    <p>This Google account isn't an approved reviewer.</p>
-    <p class="dim">Give this UID to an existing admin to add under <b>admins</b> in the database:</p>
-    <p><code id="my-uid"></code></p>
-    <button id="logout-denied">Sign out</button>
-  </div>
-
-  <div id="app" class="hidden">
-    <header>
-      <h1>Statik Admin</h1>
-      <div class="row"><span class="dim" id="who"></span><button id="logout-btn">Sign out</button></div>
-    </header>
-    <div class="tabs">
-      <button id="tab-pending" class="active">Pending (<span id="pending-n">0</span>)</button>
-      <button id="tab-reports">Reported (<span id="reports-n">0</span>)</button>
-    </div>
-    <div id="pending-list"></div>
-    <div id="reports-list" class="hidden"></div>
-  </div>
+<div id="login" class="gate hidden">
+  <h2>Statik Admin</h2>
+  <button class="primary-btn" id="login-btn" type="button">Sign in with Google</button>
 </div>
+
+<div id="denied" class="gate hidden">
+  <p>This Google account isn't an approved reviewer.</p>
+  <p class="note">Give this UID to an existing admin to add under <b>admins</b> in the database:</p>
+  <p><code id="my-uid"></code></p>
+  <button class="ghost-btn" id="logout-denied" type="button">Sign out</button>
+</div>
+
+<div id="app" class="app comments-hidden hidden">
+  <header class="topbar">
+    <h1 class="logo">Statik <small>admin</small></h1>
+    <div class="actions">
+      <div class="seg-group">
+        <button id="settings-btn" class="icon-btn" type="button" title="Settings" aria-label="Settings"><svg class="ic"><use href="#i-sliders"/></svg></button>
+        <button id="refresh-btn" class="icon-btn" type="button" title="Rescan and go to the top" aria-label="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      </div>
+      <button id="logout-btn" class="ghost-btn" type="button">Sign out</button>
+    </div>
+    <div id="settings-panel" class="popover hidden" role="dialog" aria-label="Settings">
+      <div class="pop-label">Video loads this far ahead</div>
+      <div class="seg" data-setting="preview">
+        <label><input type="radio" name="preview" value="5"><span>5s</span></label>
+        <label><input type="radio" name="preview" value="10"><span>10s</span></label>
+        <label><input type="radio" name="preview" value="30"><span>30s</span></label>
+        <label><input type="radio" name="preview" value="0"><span>Full</span></label>
+      </div>
+      <div class="pop-label">Preload upcoming videos</div>
+      <div class="seg" data-setting="preload">
+        <label><input type="radio" name="preload" value="0"><span>Off</span></label>
+        <label><input type="radio" name="preload" value="1"><span>1</span></label>
+        <label><input type="radio" name="preload" value="3"><span>3</span></label>
+        <label><input type="radio" name="preload" value="5"><span>5</span></label>
+      </div>
+      <div class="pop-label">Pending posts to load</div>
+      <div class="seg" data-setting="limit">
+        <label><input type="radio" name="limit" value="10"><span>10</span></label>
+        <label><input type="radio" name="limit" value="50"><span>50</span></label>
+        <label><input type="radio" name="limit" value="0"><span>All</span></label>
+      </div>
+      <label class="switch-row"><span>Auto-clean broken uploads</span><input type="checkbox" id="autoclean" class="switch"></label>
+      <p class="note">Removes half-finished uploads older than 24 hours when you sign in.</p>
+    </div>
+  </header>
+
+  <div class="tabbar">
+    <div id="tabs" class="seg">
+      <label><input type="radio" name="tab" value="pending" checked><span>Pending <b id="n-pending"></b></span></label>
+      <label><input type="radio" name="tab" value="unfinished"><span>Unfinished <b id="n-unfinished"></b></span></label>
+      <label><input type="radio" name="tab" value="reported"><span>Reported <b id="n-reported"></b></span></label>
+      <label><input type="radio" name="tab" value="posts"><span>All posts</span></label>
+    </div>
+    <div id="types" class="seg">
+      <label><input type="radio" name="type" value="all" checked><span>All</span></label>
+      <label><input type="radio" name="type" value="quick"><span>Text + images</span></label>
+      <label><input type="radio" name="type" value="video"><span>Videos</span></label>
+    </div>
+  </div>
+
+  <main class="viewer">
+    <section id="stage-col" class="stage-col">
+      <div class="nav-stack">
+        <button id="prev-btn" class="nav-btn" type="button" aria-label="Previous"><svg class="ic"><use href="#i-up"/></svg></button>
+        <button id="next-btn" class="nav-btn" type="button" aria-label="Next"><svg class="ic"><use href="#i-down"/></svg></button>
+      </div>
+      <div id="post-stage" class="post-stage"></div>
+      <div id="post-counter" class="post-counter"></div>
+    </section>
+    <div id="sheet-backdrop" class="sheet-backdrop"></div>
+    <aside class="comments-panel" aria-label="Comments">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="comments-header">
+        <span class="ch-title">Comments</span>
+        <span id="comments-count" class="comments-count"></span>
+        <button id="comments-close" class="icon-btn" type="button" aria-label="Hide comments"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div id="comments-list" class="comments-list"></div>
+    </aside>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+<div id="fullscreen-overlay" class="fullscreen-overlay hidden"><img id="fullscreen-img" class="fullscreen-img" alt=""></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
+<script src="player.js"></script>
 <script>
+const DB_URL = 'https://vus-static-default-rtdb.firebaseio.com';
 firebase.initializeApp({
   apiKey: "AIzaSyB4jCgU3rD5wDhOSJaGCAXC4ESIIuhFa0E",
   authDomain: "vus-static.firebaseapp.com",
-  databaseURL: "https://vus-static-default-rtdb.firebaseio.com",
+  databaseURL: DB_URL,
   projectId: "vus-static",
   appId: "1:1056211291218:web:9e8e9c5874264ed78fe38b"
 });
 const db = firebase.database(), auth = firebase.auth();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const show = (id) => ['login', 'denied', 'app'].forEach(x => $(x).classList.toggle('hidden', x !== id));
+const icon = (name) => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const read = async (path) => (await db.ref(path).once('value')).val();
+const exists = async (path) => (await db.ref(path).once('value')).exists();
+const HOUR = 3600000;
 
-$('login-btn').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => alert(e.message));
+function toast(msg) {
+  $('toast').textContent = msg;
+  $('toast').classList.remove('hidden');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => $('toast').classList.add('hidden'), 3500);
+}
+function timeAgo(ms) {
+  const m = Math.floor((Date.now() - ms) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+}
+
+// ===== Settings (remembered on this device) =====
+const SETTINGS_KEY = 'statik_admin_settings';
+const settings = { preview: 10, preload: 3, limit: 0, autoclean: true };
+try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch (e) {}
+function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
+
+// ===== State =====
+const data = { pending: {}, posts: {}, reports: {}, unfinished: [] };
+const loaded = { pending: false, posts: false, reported: false, unfinished: false };
+let tab = 'pending', type = 'all', items = [], index = 0, current = null, renderedKey = null;
+let unfinishedError = '', watching = false, pendingRef = null, busy = false;
+
+// ===== Sign-in =====
+const show = (id) => ['login', 'denied', 'app'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
+$('login-btn').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => alert(e.message));
 $('logout-btn').onclick = $('logout-denied').onclick = () => auth.signOut();
-
-let attached = false;
-// Permission errors cancel listeners, so detach on sign-out and re-attach on the next admin sign-in.
-function stopWatching() { if (!attached) return; attached = false; pendingQ.off(); db.ref('reports').off(); }
 auth.onAuthStateChanged(async (u) => {
   if (!u || u.isAnonymous) { stopWatching(); return show('login'); }
   let isAdmin = false;
-  try { isAdmin = (await db.ref('admins/' + u.uid).once('value')).val() === true; } catch (e) {}
+  try { isAdmin = (await read('admins/' + u.uid)) === true; } catch (e) {}
   if (!isAdmin) { stopWatching(); $('my-uid').textContent = u.uid; return show('denied'); }
-  $('who').textContent = u.email || u.uid;
   show('app');
-  if (!attached) { attached = true; watchPending(); watchReports(); }
+  startWatching();
 });
 
-// ----- tabs -----
-function tab(which) {
-  $('pending-list').classList.toggle('hidden', which !== 'pending');
-  $('reports-list').classList.toggle('hidden', which !== 'reports');
-  $('tab-pending').classList.toggle('active', which === 'pending');
-  $('tab-reports').classList.toggle('active', which === 'reports');
-}
-$('tab-pending').onclick = () => tab('pending');
-$('tab-reports').onclick = () => tab('reports');
-
-// ----- pending submissions -----
-let submissions = {};
-const PENDING_LIMIT = 10; // submissions can be ~2MB each, so keep the queue small
-const pendingQ = db.ref('submissions').orderByChild('createdAt').limitToFirst(PENDING_LIMIT);
 function watchPending() {
-  pendingQ.on('value', (snap) => {
-    submissions = snap.val() || {};
-    const ids = Object.keys(submissions).sort((a, b) => submissions[a].createdAt - submissions[b].createdAt);
-    $('pending-n').textContent = ids.length >= PENDING_LIMIT ? PENDING_LIMIT + '+' : ids.length;
-    $('pending-list').innerHTML = ids.length ? ids.map((id) => {
-      const s = submissions[id];
-      return `<div class="card" data-id="${esc(id)}">
-        ${s.imageData ? '<img class="pic" alt="">' : ''}
-        ${s.hasVideo ? '<div class="vid"><button data-act="loadvid">▶ Load video preview</button></div>' : ''}
-        <h3>${esc(s.title)}</h3><p>${esc(s.description)}</p>
-        <div class="row"><span class="dim">${new Date(s.createdAt).toLocaleString()}</span>
-          <span style="flex:1"></span>
-          <button class="bad" data-act="reject">Reject</button>
-          <button class="ok" data-act="approve">Approve</button></div></div>`;
-    }).join('') : '<p class="dim">Nothing waiting for review.</p>';
-    document.querySelectorAll('#pending-list .card').forEach((c) => {
-      const pic = c.querySelector('.pic'), s = submissions[c.dataset.id];
-      if (pic && s) pic.src = s.imageData;   // untrusted data goes in via DOM property, never markup
-    });
-  });
+  if (pendingRef) pendingRef.off();
+  pendingRef = db.ref('submissions').orderByChild('createdAt');
+  if (settings.limit) pendingRef = pendingRef.limitToFirst(settings.limit);
+  pendingRef.on('value', (s) => { data.pending = s.val() || {}; loaded.pending = true; refresh(); });
 }
-const b64ToBytes = (c) => { const bin = atob(c), a = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j); return a; };
-// A submitted video lives at videos/<id>, always carries an owner, and is locked once submitted.
-// A videos/<id> with no owner isn't a pending upload, so it is ignored.
-async function videoSource(id) {
-  const get = async (path) => (await db.ref(path).once('value')).val();
-  if (!(await get('videos/' + id + '/owner'))) return null;
-  const n = await get('videos/' + id + '/n');
-  return n ? { path: 'videos/' + id, n } : null;
+function startWatching() {
+  if (watching) return;
+  watching = true;
+  watchPending();
+  db.ref('posts').orderByChild('createdAt').on('value', (s) => { data.posts = s.val() || {}; loaded.posts = true; refresh(); });
+  db.ref('reports').on('value', (s) => { data.reports = s.val() || {}; loaded.reported = true; refresh(); });
+  scanUnfinished(settings.autoclean);
 }
-// Videos can be large, so they're read one chunk at a time.
-async function loadVideoPreview(id, btn) {
-  btn.disabled = true; btn.textContent = 'Loading…';
+function stopWatching() {
+  if (!watching) return;
+  watching = false;
+  if (pendingRef) pendingRef.off();
+  db.ref('posts').off(); db.ref('reports').off();
+  cleanupPost();
+  renderedKey = null;
+}
+
+// ===== Unfinished uploads: videos that never became a submission or a post =====
+// "shallow" asks the database for key names only, so no video data is downloaded.
+async function keysOf(path) {
+  const token = await auth.currentUser.getIdToken();
+  const r = await fetch(`${DB_URL}/${path}.json?shallow=true&auth=${encodeURIComponent(token)}`);
+  if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+  return Object.keys((await r.json()) || {});
+}
+// Upload IDs are Firebase push IDs, whose first 8 characters encode the time they were made.
+const PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+function pushTime(id) {
+  if (id.length !== 20) return null;
+  let t = 0;
+  for (let i = 0; i < 8; i++) { const v = PUSH_CHARS.indexOf(id[i]); if (v < 0) return null; t = t * 64 + v; }
+  return t > 1.6e12 && t <= Date.now() + 60000 ? t : null;
+}
+const isUsed = async (id) => (await exists('submissions/' + id)) || (await exists('posts/' + id));
+async function scanUnfinished(clean) {
   try {
-    const found = await videoSource(id);
-    if (!found) throw new Error('Video upload is incomplete');
-    const src = db.ref(found.path), n = found.n;
-    const mime = (await src.child('mime').once('value')).val();
-    const parts = [];
-    for (let k = 0; k < n; k++) {
-      btn.textContent = 'Loading… ' + Math.round((k / n) * 100) + '%';
-      const c = (await src.child('chunks/' + k).once('value')).val();
-      if (typeof c !== 'string') throw new Error('Video upload is incomplete');
-      parts.push(b64ToBytes(c));
-    }
-    const el = document.createElement('video');
-    el.controls = true; el.style.cssText = 'width:100%;max-height:360px;background:#000;border-radius:8px;margin-bottom:10px';
-    el.src = URL.createObjectURL(new Blob(parts, { type: mime || 'video/webm' }));
-    btn.parentNode.replaceChildren(el);
-  } catch (err) { btn.disabled = false; btn.textContent = '▶ Load video preview'; alert(err.message); }
-}
-$('pending-list').addEventListener('click', async (e) => {
-  const act = e.target.dataset.act;
-  if (!act) return;
-  const id = e.target.closest('.card').dataset.id, s = submissions[id];
-  if (act === 'loadvid') { loadVideoPreview(id, e.target); return; }
-  e.target.disabled = true;
-  try {
-    // Posts, images and videos are all keyed by the submission ID, so never touch an ID that is already a live post.
-    const clash = (await db.ref('posts/' + id).once('value')).exists();
-    if (act === 'approve') {
-      if (clash) throw new Error('A post with this ID already exists, so approving would overwrite it. Reject this submission instead.');
-      const u = {};
-      if (s.hasVideo) {
-        const found = await videoSource(id);
-        if (!found) throw new Error("This submission's video upload is incomplete.");
-        // Chunks are written in order, so the last one existing means the upload finished.
-        if (!(await db.ref('videos/' + id + '/chunks/' + (found.n - 1)).once('value')).exists()) throw new Error("This submission's video upload is incomplete.");
-        u['videos/' + id + '/owner'] = null;      // don't leave the uploader's ID readable on a published video
+    const videos = await keysOf('videos'); // read first, so anything submitted meanwhile shows up below
+    const [subs, posts] = await Promise.all([keysOf('submissions'), keysOf('posts')]);
+    const used = new Set([...subs, ...posts]);
+    const found = [];
+    let removed = 0;
+    for (const id of videos) {
+      if (used.has(id)) continue;
+      const [owner, n, chunks] = await Promise.all([read(`videos/${id}/owner`), read(`videos/${id}/n`), keysOf(`videos/${id}/chunks`)]);
+      const got = new Set(chunks);
+      let have = 0;
+      while (got.has(String(have))) have++;
+      const complete = !!owner && !!n && have >= n;
+      const at = pushTime(id);
+      if (clean && owner && !complete && at && Date.now() - at > 24 * HOUR && !(await isUsed(id))) {
+        await db.ref('videos/' + id).remove();
+        removed++;
+        continue;
       }
-      u['posts/' + id] = {
-        authorName: 'Anonymous', title: s.title, description: s.description || '',
-        hasImage: !!s.imageData, hasVideo: !!s.hasVideo, createdAt: firebase.database.ServerValue.TIMESTAMP
-      };
-      if (s.imageData) u['images/' + id] = s.imageData;
-      u['submissions/' + id] = null;
-      await db.ref().update(u);
-    } else {
-      if (!confirm('Reject and delete this submission?')) { e.target.disabled = false; return; }
-      const u = { ['submissions/' + id]: null };
-      if (!clash) u['videos/' + id] = null;         // never delete the video of a live post
-      await db.ref().update(u);
+      found.push({ id, have, n: n || 0, complete, createdAt: at || 0 });
     }
-  } catch (err) { alert(err.message); e.target.disabled = false; }
+    data.unfinished = found;
+    unfinishedError = '';
+    if (removed) toast(`Cleaned up ${removed} broken upload${removed === 1 ? '' : 's'}.`);
+  } catch (e) {
+    console.error(e);
+    unfinishedError = e.status === 401 || e.status === 403
+      ? 'Publish the new database rules to see unfinished uploads.'
+      : 'Could not check for unfinished uploads: ' + e.message;
+  }
+  loaded.unfinished = true;
+  refresh();
+}
+
+// ===== The list being scrolled =====
+function buildItems() {
+  let list;
+  if (tab === 'pending') {
+    list = Object.entries(data.pending).map(([id, s]) => ({ ...s, id, kind: tab, hasImage: !!s.imageData, authorName: 'Waiting for review' }));
+  } else if (tab === 'posts') {
+    list = Object.entries(data.posts).map(([id, p]) => ({ ...p, id, kind: tab }));
+  } else if (tab === 'reported') {
+    list = Object.entries(data.reports).map(([id, r]) => ({ ...(data.posts[id] || { title: 'Post no longer exists', gone: true }), id, kind: tab, reports: Object.keys(r).length }));
+  } else {
+    list = data.unfinished.map((v) => ({
+      ...v, kind: tab, hasVideo: true, authorName: 'Never submitted',
+      title: v.complete ? 'Finished upload, never submitted' : `Broken upload (${v.have} of ${v.n || '?'} parts)`
+    }));
+  }
+  if (tab === 'pending' || tab === 'posts') {
+    if (type === 'quick') list = list.filter((x) => !x.hasVideo);
+    if (type === 'video') list = list.filter((x) => x.hasVideo);
+  }
+  if (tab === 'pending') list.sort((a, b) => (!!a.hasVideo - !!b.hasVideo) || (a.createdAt - b.createdAt)); // quick ones first
+  else if (tab === 'reported') list.sort((a, b) => b.reports - a.reports);
+  else list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return list;
+}
+function refresh(restart) {
+  if (!watching) return;
+  const oldId = current && current.id;
+  items = buildItems();
+  const at = items.findIndex((x) => x.id === oldId);
+  // Stay on the same post; if it was just handled, the next one slides into its place.
+  index = restart ? 0 : at >= 0 ? at : Math.min(index, Math.max(items.length - 1, 0));
+  current = items[index] || null;
+
+  const np = Object.keys(data.pending).length;
+  $('n-pending').textContent = settings.limit && np >= settings.limit ? np + '+' : np;
+  $('n-unfinished').textContent = data.unfinished.length;
+  $('n-reported').textContent = Object.keys(data.reports).length;
+  $('types').classList.toggle('hidden', tab !== 'pending' && tab !== 'posts');
+
+  // Only rebuild the card when what's on screen changed, so a playing video isn't restarted.
+  const c = current;
+  const key = c ? JSON.stringify([tab, c.id, c.title, c.description, c.hasVideo, c.hasImage, c.gone, c.have, c.complete])
+                : JSON.stringify([tab, type, loaded[tab], unfinishedError]);
+  if (key !== renderedKey) { renderedKey = key; render(); } else updateNav();
+}
+function updateNav() {
+  $('post-counter').textContent = items.length ? `${index + 1} / ${items.length}` : '';
+  $('prev-btn').disabled = index <= 0;
+  $('next-btn').disabled = index >= items.length - 1;
+  const flag = document.querySelector('.flag-chip');
+  if (flag && current && current.reports) flag.textContent = `${current.reports} report${current.reports === 1 ? '' : 's'}`;
+}
+function goTo(i) {
+  if (i < 0 || i >= items.length) return;
+  index = i;
+  current = items[i];
+  setSheet(false);
+  renderedKey = null;
+  refresh();
+}
+
+// ===== Video preloading =====
+// player.js downloads videos a chunk at a time; this fetches the start of the next few.
+let token = 0, player = null, commentRefs = [];
+async function preloadAhead() {
+  const mine = token, wanted = () => mine === token;
+  const next = items.slice(index + 1).filter((x) => x.hasVideo && !x.gone).slice(0, settings.preload);
+  for (const item of next) {
+    if (!wanted()) return;
+    try { await StatikVideo.preload(db, item.id, settings.preview || Infinity, wanted, item.have); } catch (e) {}
+  }
+}
+function cleanupPost() {
+  token++;
+  commentRefs.forEach((r) => r.off());
+  commentRefs = [];
+  if (player) player.destroy();
+  player = null;
+}
+
+let muted = true;
+function showVideo(item, reel) {
+  const mine = token;
+  const media = reel.querySelector('.media');
+  player = StatikVideo.create({
+    db, id: item.id, reel, media, muted,
+    ahead: settings.preview || Infinity,
+    limit: item.have, // only unfinished uploads have this
+    onSettled: () => { if (mine === token) preloadAhead(); },
+    onError: (e) => {
+      if (mine !== token) return;
+      media.innerHTML = `<div class="media-msg"><span>${esc(e.message)}</span></div>`;
+      preloadAhead();
+    }
+  });
+  const v = player.video;
+  media.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause());
+}
+
+// ===== Render one post =====
+const railBtn = (act, ic, label, cls) => `<button class="rail-btn ${cls || ''}" type="button" data-act="${act}">${icon(ic)}<span>${label}</span></button>`;
+function render() {
+  cleanupPost();
+  const stage = $('post-stage');
+  const hasComments = !!current && (current.kind === 'posts' || (current.kind === 'reported' && !current.gone));
+  if (!hasComments) setSheet(false);
+  applyComments(hasComments);
+  $('comments-list').innerHTML = '';
+  $('comments-count').textContent = '';
+  if (!current) {
+    const empty = { pending: 'Nothing waiting for review.', unfinished: 'No unfinished uploads.', reported: 'No reported posts.', posts: 'No posts.' };
+    const msg = !loaded[tab] ? 'Loading…' : tab === 'unfinished' && unfinishedError ? unfinishedError : empty[tab];
+    stage.innerHTML = `<div class="state"><p>${esc(msg)}</p></div>`;
+    updateNav();
+    return;
+  }
+  const item = current;
+  const hasVid = !!item.hasVideo, hasImg = !hasVid && !!(item.hasImage || item.imageData), media = hasVid || hasImg;
+  let rail = '';
+  if (item.kind === 'pending') rail = railBtn('approve', 'check', 'Approve', 'ok') + railBtn('reject', 'x', 'Reject', 'bad');
+  else if (item.kind === 'unfinished') rail = (item.complete ? railBtn('approve', 'check', 'Approve', 'ok') : '') + railBtn('drop', 'trash', 'Delete', 'bad');
+  else {
+    if (hasComments) rail += railBtn('comments', 'comment', 'Comments');
+    if (item.kind === 'reported') rail += railBtn('dismiss', 'check', 'Dismiss', 'ok');
+    if (!item.gone) rail += railBtn('remove', 'trash', 'Delete', 'bad');
+  }
+  stage.innerHTML = `
+    <div class="post-card">
+      <div class="reel${media ? '' : ' text'}" style="--h:210;--ar:${media ? 0.5625 : 0.8}">
+        ${media ? '<div class="media"><div class="media-msg"><div class="loading-spinner"></div><span>Loading…</span></div></div>' : ''}
+        ${hasVid ? `<div class="tools"><button class="tool mute-btn" type="button" aria-label="Sound">${icon(muted ? 'mute' : 'volume')}</button><button class="tool expand-btn" type="button" aria-label="Fullscreen">${icon('expand')}</button></div>` : ''}
+        ${item.reports ? '<div class="chip flag-chip"></div>' : ''}
+        <div class="meta">
+          <div class="byline"><b>${esc(item.authorName || 'Anonymous')}</b>${item.createdAt ? `<span class="when">${esc(timeAgo(item.createdAt))}</span>` : ''}</div>
+          <div class="title">${esc(item.title)}</div>
+          <div class="desc${media ? ' open' : ''}">${esc(item.description)}</div>
+        </div>
+      </div>
+      <div class="rail">${rail}</div>
+    </div>`;
+  const reel = stage.querySelector('.reel');
+  updateNav();
+
+  if (hasVid) {
+    reel.querySelector('.mute-btn').onclick = (e) => {
+      muted = !muted;
+      const v = reel.querySelector('video');
+      if (v) v.muted = muted;
+      e.currentTarget.innerHTML = icon(muted ? 'mute' : 'volume');
+    };
+    reel.querySelector('.expand-btn').onclick = () => {
+      const v = reel.querySelector('video');
+      const f = v && (v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen);
+      if (f) { v.controls = true; f.call(v); }
+    };
+    showVideo(item, reel);
+  } else {
+    if (hasImg) {
+      const mine = token;
+      (item.imageData ? Promise.resolve(item.imageData) : read('images/' + item.id)).then((src) => {
+        if (mine !== token) return;
+        const box = reel.querySelector('.media'), img = new Image();
+        if (!src) { box.innerHTML = '<div class="media-msg"><span>Image missing</span></div>'; return; }
+        img.alt = '';
+        img.onload = () => reel.style.setProperty('--ar', Math.max(0.5625, Math.min(1.35, img.naturalWidth / img.naturalHeight)).toFixed(4));
+        img.src = src; // untrusted data goes in via DOM property, never markup
+        box.textContent = '';
+        box.append(img);
+        box.onclick = () => { $('fullscreen-img').src = src; $('fullscreen-overlay').classList.remove('hidden'); };
+      });
+    }
+    preloadAhead();
+  }
+  if (hasComments) watchComments(item.id);
+}
+
+// ===== Comments =====
+let comments = {}, replies = {}, commentsHidden = false, sheetOpen = false;
+const mobile = window.matchMedia('(max-width: 800px)');
+function applyComments(available) {
+  $('app').classList.toggle('comments-hidden', !available || commentsHidden);
+  $('app').classList.toggle('sheet-open', available && mobile.matches && sheetOpen);
+}
+function setSheet(open) { sheetOpen = open; $('app').classList.toggle('sheet-open', open && mobile.matches); }
+function toggleComments() {
+  if (mobile.matches) setSheet(!sheetOpen);
+  else { commentsHidden = !commentsHidden; applyComments(true); }
+}
+$('comments-close').onclick = () => { if (mobile.matches) setSheet(false); else { commentsHidden = true; applyComments(true); } };
+$('sheet-backdrop').onclick = () => setSheet(false);
+
+function watchComments(postId) {
+  comments = {}; replies = {};
+  const on = (path, set) => {
+    const ref = db.ref(path);
+    commentRefs.push(ref);
+    ref.on('value', (s) => { set(s.val() || {}); renderComments(postId); });
+  };
+  on('comments/' + postId, (v) => { comments = v; });
+  on('replies/' + postId, (v) => { replies = v; });
+}
+const byTime = (o) => Object.entries(o || {}).sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
+function commentHtml(x, cid, rid) {
+  return `<div class="comment">
+    <div class="c-body">
+      <div class="c-line"><span class="c-author">${esc(x.authorName)}</span><span class="c-text">${esc(x.text)}</span></div>
+      <div class="c-meta"><span>${x.createdAt ? timeAgo(x.createdAt) : 'now'}</span></div>
+    </div>
+    <button type="button" class="c-del" data-cid="${esc(cid)}"${rid ? ` data-rid="${esc(rid)}"` : ''}>Delete</button>
+  </div>`;
+}
+function renderComments(postId) {
+  const list = byTime(comments);
+  const total = list.reduce((n, [id]) => n + 1 + Object.keys(replies[id] || {}).length, 0);
+  $('comments-count').textContent = total || '';
+  $('comments-list').dataset.post = postId;
+  $('comments-list').innerHTML = list.length ? list.map(([cid, c]) => {
+    const reps = byTime(replies[cid]);
+    return `<div class="thread">${commentHtml(c, cid)}${reps.length ? `<div class="replies">${reps.map(([rid, r]) => commentHtml(r, cid, rid)).join('')}</div>` : ''}</div>`;
+  }).join('') : '<div class="no-comments"><b>No comments</b></div>';
+}
+$('comments-list').addEventListener('click', async (e) => {
+  const btn = e.target.closest('.c-del');
+  if (!btn) return;
+  const post = $('comments-list').dataset.post, { cid, rid } = btn.dataset;
+  const count = Object.keys(replies[cid] || {}).length;
+  if (!confirm(rid ? 'Delete this reply?' : count ? `Delete this comment and its ${count} repl${count === 1 ? 'y' : 'ies'}?` : 'Delete this comment?')) return;
+  const u = {};
+  if (rid) {
+    u[`replies/${post}/${cid}/${rid}`] = null;
+    u[`commentLikes/${post}/${rid}`] = null;
+  } else {
+    u[`comments/${post}/${cid}`] = null;
+    u[`replies/${post}/${cid}`] = null;
+    u[`commentLikes/${post}/${cid}`] = null;
+    Object.keys(replies[cid] || {}).forEach((id) => { u[`commentLikes/${post}/${id}`] = null; });
+  }
+  try { await db.ref().update(u); } catch (err) { alert(err.message); }
 });
 
-// ----- reported posts -----
-function watchReports() {
-  db.ref('reports').on('value', async (snap) => {
-    const val = snap.val() || {};
-    const ids = Object.keys(val).sort((a, b) => Object.keys(val[b]).length - Object.keys(val[a]).length);
-    $('reports-n').textContent = ids.length;
-    if (!ids.length) { $('reports-list').innerHTML = '<p class="dim">No reported posts.</p>'; return; }
-    const items = await Promise.all(ids.map(async (id) => {
-      const [p, i] = await Promise.all([db.ref('posts/' + id).once('value'), db.ref('images/' + id).once('value')]);
-      return { id, count: Object.keys(val[id]).length, post: p.val(), img: i.val() };
-    }));
-    $('reports-list').innerHTML = items.map(({ id, count, post, img }) => `
-      <div class="card" data-id="${esc(id)}">
-        <div class="flag" style="margin-bottom:8px">🚩 ${count} report${count === 1 ? '' : 's'}</div>
-        ${post ? `${img ? '<img class="pic" alt="">' : ''}${post.hasVideo ? '<p class="dim">🎬 Video post</p>' : ''}<h3>${esc(post.title)}</h3><p>${esc(post.description)}</p>`
-               : '<p class="dim">Post no longer exists.</p>'}
-        <div class="row"><span style="flex:1"></span>
-          <button data-act="dismiss">Dismiss reports</button>
-          <button class="bad" data-act="delete">Delete post</button></div></div>`).join('');
-    document.querySelectorAll('#reports-list .card').forEach((c) => {
-      const it = items.find((x) => x.id === c.dataset.id), pic = c.querySelector('.pic');
-      if (pic && it) pic.src = it.img;   // untrusted data goes in via DOM property, never markup
-    });
-  });
-}
-$('reports-list').addEventListener('click', async (e) => {
-  const act = e.target.dataset.act;
-  if (!act) return;
-  const id = e.target.closest('.card').dataset.id;
-  try {
-    if (act === 'dismiss') {
-      await db.ref('reports/' + id).remove();
-    } else {
-      if (!confirm('Permanently delete this post and its comments/likes?')) return;
-      const u = {};
-      ['posts', 'images', 'videos', 'likes', 'comments', 'replies', 'commentLikes', 'reports'].forEach(n => { u[`${n}/${id}`] = null; });
-      await db.ref().update(u);
+// ===== Actions =====
+const youngWarning = (item) => (item.kind === 'unfinished' && item.createdAt && Date.now() - item.createdAt < 3 * HOUR
+  ? '\n\nThis upload is recent, so its owner may still be filling in the form.' : '');
+function forget(id) { data.unfinished = data.unfinished.filter((v) => v.id !== id); StatikVideo.forget(id); refresh(); }
+const actions = {
+  comments: toggleComments,
+  async approve(item) {
+    const id = item.id, u = {};
+    let title = item.title, description = item.description || '';
+    if (item.kind === 'unfinished') {
+      title = prompt('Give this video a title to publish it.' + youngWarning(item), 'Untitled video');
+      if (title === null) return;
+      title = title.trim().slice(0, 100) || 'Untitled video';
+      description = '';
+      if (await exists('submissions/' + id)) throw new Error('It was just submitted. Find it under Pending.');
+    } else if (!(await exists('submissions/' + id))) throw new Error('This submission is no longer pending.');
+    // Posts, images and videos share the submission ID, so never overwrite a live post.
+    if (await exists('posts/' + id)) throw new Error('A post with this ID already exists.');
+    if (item.hasVideo) {
+      const owner = await read(`videos/${id}/owner`), n = await read(`videos/${id}/n`);
+      // Chunks are written in order, so the last one existing means the upload finished.
+      if (!owner || !n || !(await exists(`videos/${id}/chunks/${n - 1}`))) throw new Error('This video upload is incomplete.');
+      u[`videos/${id}/owner`] = null; // don't leave the uploader's ID readable on a published video
     }
-  } catch (err) { alert(err.message); }
+    u['posts/' + id] = {
+      authorName: 'Anonymous', title, description,
+      hasImage: !!item.imageData, hasVideo: !!item.hasVideo, createdAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    if (item.imageData) u['images/' + id] = item.imageData;
+    u['submissions/' + id] = null;
+    await db.ref().update(u);
+    toast('Approved.');
+    if (item.kind === 'unfinished') forget(id);
+  },
+  async reject(item) {
+    if (!confirm('Reject and delete this submission?')) return;
+    const u = { ['submissions/' + item.id]: null };
+    if (!(await exists('posts/' + item.id))) u['videos/' + item.id] = null; // never delete the video of a live post
+    await db.ref().update(u);
+    toast('Rejected.');
+  },
+  async drop(item) {
+    if (!confirm('Delete this upload?' + youngWarning(item))) return;
+    if (await isUsed(item.id)) throw new Error('It was just submitted, so it was not deleted.');
+    await db.ref('videos/' + item.id).remove();
+    forget(item.id);
+    toast('Deleted.');
+  },
+  async dismiss(item) { await db.ref('reports/' + item.id).remove(); toast('Reports dismissed.'); },
+  async remove(item) {
+    if (!confirm(`Permanently delete "${item.title}" and its comments and likes?`)) return;
+    const u = {};
+    ['posts', 'images', 'videos', 'likes', 'comments', 'replies', 'commentLikes', 'reports'].forEach((n) => { u[`${n}/${item.id}`] = null; });
+    await db.ref().update(u);
+    StatikVideo.forget(item.id);
+    toast('Post deleted.');
+  }
+};
+$('post-stage').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn || busy || !current) return;
+  busy = true;
+  try { await actions[btn.dataset.act](current); }
+  catch (err) { alert(err.message); }
+  finally { busy = false; }
 });
+
+// ===== Controls =====
+$('tabs').onchange = (e) => { tab = e.target.value; renderedKey = null; refresh(true); };
+$('types').onchange = (e) => { type = e.target.value; renderedKey = null; refresh(true); };
+$('settings-btn').onclick = (e) => { e.stopPropagation(); $('settings-panel').classList.toggle('hidden'); };
+document.addEventListener('click', (e) => { if (!$('settings-panel').contains(e.target)) $('settings-panel').classList.add('hidden'); });
+document.querySelectorAll('[data-setting]').forEach((group) => {
+  const name = group.dataset.setting;
+  group.querySelectorAll('input').forEach((i) => { i.checked = +i.value === settings[name]; });
+  group.onchange = (e) => {
+    settings[name] = +e.target.value;
+    saveSettings();
+    if (name === 'limit') watchPending();
+    else if (name === 'preview') { renderedKey = null; refresh(); }
+    else preloadAhead();
+  };
+});
+$('autoclean').checked = settings.autoclean;
+$('autoclean').onchange = () => { settings.autoclean = $('autoclean').checked; saveSettings(); };
+$('refresh-btn').onclick = async () => {
+  await scanUnfinished(settings.autoclean);
+  renderedKey = null;
+  refresh(true);
+};
+$('prev-btn').onclick = () => goTo(index - 1);
+$('next-btn').onclick = () => goTo(index + 1);
+$('fullscreen-overlay').onclick = () => $('fullscreen-overlay').classList.add('hidden');
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { $('fullscreen-overlay').classList.add('hidden'); $('settings-panel').classList.add('hidden'); setSheet(false); }
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowUp') { e.preventDefault(); goTo(index - 1); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); goTo(index + 1); }
+});
+let wheelLock = false;
+$('stage-col').addEventListener('wheel', (e) => {
+  if (e.ctrlKey) return;
+  const d = e.target.closest('.desc');
+  if (d && d.scrollHeight > d.clientHeight) return;
+  e.preventDefault();
+  if (wheelLock || Math.abs(e.deltaY) < 20) return;
+  wheelLock = true;
+  setTimeout(() => { wheelLock = false; }, 400);
+  goTo(index + (e.deltaY > 0 ? 1 : -1));
+}, { passive: false });
+let touchY = null;
+$('post-stage').addEventListener('touchstart', (e) => { touchY = e.target.closest('.desc, .sv-bar, button') ? null : e.touches[0].clientY; }, { passive: true });
+$('post-stage').addEventListener('touchend', (e) => {
+  if (touchY === null) return;
+  const d = touchY - e.changedTouches[0].clientY;
+  touchY = null;
+  if (Math.abs(d) > 60) goTo(index + (d > 0 ? 1 : -1));
+}, { passive: true });
 </script>
 </body>
 </html>

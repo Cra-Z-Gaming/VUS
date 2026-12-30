@@ -166,13 +166,12 @@ $('sheet-backdrop').addEventListener('click', () => setComments(false));
 if (mobileMq.addEventListener) mobileMq.addEventListener('change', applyComments); else mobileMq.addListener(applyComments);
 applyComments();
 
-// Videos live in the database as base64 chunks (videos/<postId>); rebuild them into a playable file.
-const videoCache = new Map();
-let videoTimer = null;
+// Videos live in the database as base64 chunks (videos/<postId>); player.js turns them into a playable video.
+let player = null;
 
 // ===== Preloading: fetch the next few posts quietly so they open instantly =====
 const PRELOAD_VIDEOS = 2, PRELOAD_IMAGES = 4, PRELOAD_WINDOW = 5; // the shuffle keeps at least this many posts dealt ahead
-const videoInflight = new Map(), imageInflight = new Map();
+const imageInflight = new Map();
 let preloadToken = 0;
 const warmImage = (d) => { if (d) { const im = new Image(); im.src = d; } };
 const saveDataOn = () => !!(navigator.connection && navigator.connection.saveData);
@@ -193,7 +192,7 @@ async function preloadAhead() {
   const jobs = [];
   let v = 0, i = 0;
   visiblePosts.slice(currentIndex + 1, currentIndex + 1 + PRELOAD_WINDOW).forEach((p) => {
-    if (p.hasVideo) { if (v++ < PRELOAD_VIDEOS) jobs.push(() => getVideoUrl(p.id)); }
+    if (p.hasVideo) { if (v++ < PRELOAD_VIDEOS) jobs.push(() => StatikVideo.preload(db, p.id, Infinity, () => token === preloadToken && !bgPosting)); }
     else if (p.hasImage || p.imageData) { if (i++ < PRELOAD_IMAGES) jobs.push(() => getImage(p).then(warmImage)); }
   });
   for (const job of jobs) {
@@ -201,78 +200,20 @@ async function preloadAhead() {
     try { await job(); } catch (e) {}
   }
 }
-function getVideoUrl(id) {
-  if (videoCache.has(id)) return Promise.resolve(videoCache.get(id));
-  if (videoInflight.has(id)) return videoInflight.get(id);
-  // Read the video chunk by chunk (4 at a time) so big videos don't need one giant download.
-  const pr = (async () => {
-    const base = db.ref('videos/' + id);
-    const [n, mime] = await Promise.all(['n', 'mime'].map(async (k) => (await base.child(k).once('value')).val()));
-    if (!n) throw new Error('Video not found');
-    const parts = new Array(n);
-    let next = 0;
-    const worker = async () => {
-      while (next < n) {
-        const k = next++;
-        const c = (await base.child('chunks/' + k).once('value')).val();
-        if (typeof c !== 'string') throw new Error('Video is incomplete');
-        const bin = atob(c), arr = new Uint8Array(bin.length);
-        for (let j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
-        parts[k] = arr;
-      }
-    };
-    await Promise.all([worker(), worker(), worker(), worker()]);
-    const url = URL.createObjectURL(new Blob(parts, { type: mime || 'video/webm' }));
-    videoCache.set(id, url);
-    trimCache(videoCache, 6, (u) => URL.revokeObjectURL(u));
-    return url;
-  })();
-  videoInflight.set(id, pr);
-  const done = () => videoInflight.delete(id);
-  pr.then(done, done);
-  return pr;
-}
-
-// Tap the video to pause, drag the thin bar to seek, mute button in the corner.
+// Tap the video to pause, mute button in the corner. The seek bar and time come from player.js.
 function showVideo(post, reel) {
   const media = reel.querySelector('.media');
-  const msg = media.querySelector('.media-msg');
-  // Tiny delay so flicking quickly past a post doesn't download its whole video.
-  videoTimer = setTimeout(() => {
-    getVideoUrl(post.id).then((url) => {
-      if (currentId !== post.id || !reel.isConnected) return;
-      const v = document.createElement('video');
-      v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
-      v.muted = isMuted; v.src = url;
-      v.addEventListener('volumechange', () => { if (v.muted !== isMuted) setMuted(v.muted, false); });
-      v.addEventListener('loadedmetadata', () => setShape(reel, v.videoWidth, v.videoHeight));
-      v.addEventListener('play', () => reel.classList.remove('paused'));
-      v.addEventListener('pause', () => reel.classList.add('paused'));
-
-      const bar = reel.querySelector('.bar'), fill = bar.querySelector('i');
-      v.addEventListener('timeupdate', () => {
-        const d = v.duration;
-        fill.style.width = (isFinite(d) && d > 0 ? (v.currentTime / d) * 100 : 0) + '%';
-      });
-      const seek = (e) => {
-        const d = v.duration;
-        if (!isFinite(d) || d <= 0) return;
-        const r = bar.getBoundingClientRect();
-        v.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d;
-      };
-      bar.onpointerdown = (e) => { bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); seek(e); };
-      bar.onpointermove = (e) => { if (bar.classList.contains('drag')) seek(e); };
-      bar.onpointerup = bar.onpointercancel = () => bar.classList.remove('drag');
-
-      media.textContent = '';
-      media.append(v);
-      media.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause());
-      bar.classList.remove('hidden');
-      preloadAhead();
-      const pr = v.play();
-      if (pr && pr.catch) pr.catch(() => { v.muted = true; setMuted(true, false); v.play().catch(() => {}); });
-    }).catch(() => { if (currentId === post.id) msg.textContent = 'Could not load this video.'; });
-  }, videoCache.has(post.id) ? 0 : 400);
+  player = StatikVideo.create({
+    db, id: post.id, reel, media, muted: isMuted,
+    delay: 400, // flicking quickly past a post doesn't download its video
+    onSettled: () => { if (currentId === post.id) preloadAhead(); },
+    onError: () => { if (currentId === post.id) media.innerHTML = '<div class="media-msg"><span>Could not load this video.</span></div>'; }
+  });
+  const v = player.video;
+  v.addEventListener('volumechange', () => { if (v.muted !== isMuted) setMuted(v.muted, false); });
+  v.addEventListener('play', () => reel.classList.remove('paused'));
+  v.addEventListener('pause', () => reel.classList.add('paused'));
+  media.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause());
 }
 function expandVideo(v) {
   const f = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen;
@@ -412,7 +353,7 @@ auth.onAuthStateChanged((u) => {
   }
   const changed = MY_UID && MY_UID !== u.uid;
   MY_UID = u.uid;
-  if (!started) { started = true; startPosts(); } else if (changed) renderCurrentPost();
+  if (!started) { started = true; startPosts(); } else if (changed) { renderedKey = ''; renderCurrentPost(); }
 });
 
 // ===== Posts (metadata only; images load one at a time) =====
@@ -434,9 +375,11 @@ function startPosts() {
 }
 
 // Search text + the Videos/Images switches. These don't depend on what you've watched.
+// A search looks through every title and description, whatever the Videos/Images and Skip viewed settings say.
 function passesStatic(p, q) {
-  return (!q || (p.title || '').toLowerCase().includes(q)) && typeOk(p);
+  return q ? `${p.title || ''}\n${p.description || ''}`.toLowerCase().includes(q) : typeOk(p);
 }
+const skippingViewed = () => skipViewedCheckbox.checked && !searchInput.value.trim();
 
 // Shuffle keeps one running "deck": the posts you've already passed (so Previous always works) followed by the
 // ones coming up. It's only rebuilt when you ask for it (Refresh, sort, the Videos/Images switches), never behind your back.
@@ -479,7 +422,7 @@ function buildShuffle(base, resetIndex, forceReshuffle, q, skip) {
 // Shuffle never runs dry: when the deck is nearly used up, another shuffled pass is dealt behind it.
 // (Not under Skip viewed: there the deck already holds every unwatched post, so when it's done, it's done.)
 function topUpShuffle() {
-  if (sortSelect.value !== 'shuffle' || skipViewedCheckbox.checked || !visiblePosts.length) return;
+  if (sortSelect.value !== 'shuffle' || skippingViewed() || !visiblePosts.length) return;
   const q = searchInput.value.trim().toLowerCase();
   const pool = allPosts.filter((p) => passesStatic(p, q));
   if (pool.length < 2) return; // a single post would just repeat forever
@@ -497,7 +440,7 @@ function topUpShuffle() {
 function rebuildVisiblePosts({ resetIndex = false, forceReshuffle = false } = {}) {
   const q = searchInput.value.trim().toLowerCase();
   const viewed = getViewedSet();
-  const skip = skipViewedCheckbox.checked;
+  const skip = skippingViewed();
   // The post you're looking at is never filtered out from under you.
   let base = allPosts.filter(p => passesStatic(p, q) && (!skip || !viewed[p.id] || (!forceReshuffle && p.id === currentId)));
 
@@ -523,7 +466,11 @@ function rebuildVisiblePosts({ resetIndex = false, forceReshuffle = false } = {}
   renderCurrentPost();
 }
 
-searchInput.addEventListener('input', () => rebuildVisiblePosts({ resetIndex: true }));
+let searchTimer = null; // wait for a pause in typing before jumping to a result
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => rebuildVisiblePosts({ resetIndex: true }), 300);
+});
 sortGroup.addEventListener('change', () => { markFilters(); rebuildVisiblePosts({ resetIndex: true, forceReshuffle: true }); });
 skipViewedCheckbox.addEventListener('change', () => { markFilters(); rebuildVisiblePosts({ resetIndex: true }); });
 function doRefresh() {
@@ -600,7 +547,7 @@ $('stage-col').addEventListener('wheel', (e) => {
 
 // Swipe up or down to move between posts.
 let touchY = null;
-postStage.addEventListener('touchstart', (e) => { touchY = e.target.closest('.desc.open, .reel.text .desc, .bar') ? null : e.touches[0].clientY; }, { passive: true });
+postStage.addEventListener('touchstart', (e) => { touchY = e.target.closest('.desc.open, .reel.text .desc, .sv-bar') ? null : e.touches[0].clientY; }, { passive: true });
 postStage.addEventListener('touchend', (e) => {
   if (touchY == null) return;
   const d = touchY - e.changedTouches[0].clientY;
@@ -625,9 +572,23 @@ function getImage(post) {
   return pr;
 }
 
+function updateNav() {
+  // Shuffle is an endless deck, so it shows how far you've come; the sorted views show position / total.
+  postCounter.textContent = sortSelect.value === 'shuffle' ? `#${currentIndex + 1}` : `${currentIndex + 1} / ${visiblePosts.length}`;
+  prevBtn.disabled = currentIndex === 0;
+  nextBtn.disabled = currentIndex === visiblePosts.length - 1;
+}
+
+let renderedKey = '', viewTimer = null;
 function renderCurrentPost() {
+  // If the post on screen hasn't changed (another one was approved, say), leave it alone so its video keeps playing.
+  const shown = visiblePosts[currentIndex];
+  const key = shown ? JSON.stringify([shown.id, shown.title, shown.description, shown.authorName, !!shown.hasVideo, !!shown.hasImage]) : '';
+  if (key && key === renderedKey && postStage.querySelector('.post-card')) { updateNav(); return; }
+  renderedKey = key;
+  clearTimeout(viewTimer);
   detachLive();
-  clearTimeout(videoTimer);
+  if (player) { player.destroy(); player = null; }
   preloadToken++;
   const old = postStage.querySelector('.post-card');
   if (old) old.remove();
@@ -637,7 +598,9 @@ function renderCurrentPost() {
   if (postsLoaded && !fallbackPending) loadingState.classList.add('hidden');
 
   if (visiblePosts.length === 0) {
-    const typeBlocked = allPosts.length > 0 && !allPosts.some(typeOk);
+    const q = searchInput.value.trim();
+    const typeBlocked = !q && allPosts.length > 0 && !allPosts.some(typeOk);
+    if (q) typeState.querySelector('p').textContent = `No posts match "${q}".`;
     if (typeBlocked) {
       const wv = filterVideoEl.checked, wi = filterImageEl.checked;
       typeState.querySelector('p').textContent = wv && !wi ? 'No video posts yet. Turn on Images in Filters to see pictures.'
@@ -648,7 +611,7 @@ function renderCurrentPost() {
       loadingState.querySelector('p').textContent = 'Looking for videos…';
       loadingState.classList.remove('hidden');
     } else {
-      (allPosts.length === 0 ? emptyState : typeBlocked ? typeState : endPage).classList.remove('hidden');
+      (allPosts.length === 0 ? emptyState : typeBlocked || q ? typeState : endPage).classList.remove('hidden');
     }
     postCounter.textContent = '';
     prevBtn.disabled = nextBtn.disabled = true;
@@ -661,11 +624,10 @@ function renderCurrentPost() {
   const hasImg = !!(post.hasImage || post.imageData);
   const hasVid = !!post.hasVideo;
   const hasMedia = hasImg || hasVid;
-  markViewed(post.id);
-  // Shuffle is an endless deck, so it shows how far you've come; the sorted views show position / total.
-  postCounter.textContent = sortSelect.value === 'shuffle' ? `#${currentIndex + 1}` : `${currentIndex + 1} / ${visiblePosts.length}`;
-  prevBtn.disabled = currentIndex === 0;
-  nextBtn.disabled = currentIndex === visiblePosts.length - 1;
+  // While searching, a post only counts as viewed once you've stayed on it for a moment.
+  if (searchInput.value.trim()) viewTimer = setTimeout(() => markViewed(post.id), 1500);
+  else markViewed(post.id);
+  updateNav();
 
   const card = document.createElement('div');
   card.className = 'post-card';
@@ -683,7 +645,6 @@ function renderCurrentPost() {
         <div class="desc">${escapeHtml(post.description)}</div>
         <button class="more hidden" type="button">more</button>
       </div>
-      ${hasVid ? '<div class="bar hidden"><i></i></div>' : ''}
     </div>
     <div class="rail">
       <button class="rail-btn" id="post-like-btn" type="button" aria-label="Like" aria-pressed="false">${icon('heart')}<span id="post-like-count">0</span></button>
