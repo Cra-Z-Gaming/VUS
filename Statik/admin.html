@@ -20,6 +20,15 @@
   .c-del { padding: 0 4px; font-size: 12px; font-weight: 700; color: var(--red); }
   .note { margin-top: 6px; font-size: 12px; color: var(--muted); }
   .toast { top: 12px; bottom: auto; }
+  .dialog { position: fixed; inset: 0; z-index: 250; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.7); }
+  .dialog-box { width: min(340px, 100%); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 16px; background: var(--surface-2); border: 1px solid #333; text-align: center; overflow-wrap: anywhere; }
+  .dialog-box h2 { font-size: 17px; }
+  .dialog-box p { margin-top: 8px; color: var(--muted); }
+  .dialog-box input { width: 100%; height: 42px; margin-top: 14px; padding: 0 12px; border-radius: 10px; border: 1px solid #363636; background: var(--field); font-size: 16px; }
+  .dialog-row { display: flex; gap: 10px; margin-top: 18px; }
+  .dialog-row button { flex: 1; justify-content: center; height: 44px; }
+  .dialog-row .danger { background: var(--red); }
+  .dialog-row button:disabled { opacity: 0.4; }
 </style>
 </head>
 <body>
@@ -82,8 +91,8 @@
         <label><input type="radio" name="limit" value="50"><span>50</span></label>
         <label><input type="radio" name="limit" value="0"><span>All</span></label>
       </div>
-      <label class="switch-row"><span>Auto-clean broken uploads</span><input type="checkbox" id="autoclean" class="switch"></label>
-      <p class="note">Removes half-finished uploads older than 24 hours when you sign in.</p>
+      <label class="switch-row"><span>Auto-delete broken uploads</span><input type="checkbox" id="autoclean" class="switch"></label>
+      <p class="note">Off: half-finished uploads wait under Unfinished. On: ones over 24 hours old are deleted when you sign in. Complete videos are always kept.</p>
     </div>
   </header>
 
@@ -123,6 +132,14 @@
   </main>
 </div>
 
+<div id="dialog" class="dialog hidden">
+  <div class="dialog-box" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title">
+    <h2 id="dialog-title"></h2>
+    <p id="dialog-text"></p>
+    <input id="dialog-input" type="text" maxlength="100" aria-labelledby="dialog-title">
+    <div class="dialog-row"><button id="dialog-no" class="ghost-btn" type="button">Cancel</button><button id="dialog-yes" class="primary-btn" type="button"></button></div>
+  </div>
+</div>
 <div id="toast" class="toast hidden" role="status"></div>
 <div id="fullscreen-overlay" class="fullscreen-overlay hidden"><img id="fullscreen-img" class="fullscreen-img" alt=""></div>
 
@@ -161,9 +178,46 @@ function timeAgo(ms) {
   return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
 }
 
+// ===== Popups =====
+// Drawn by the page itself, because the browser's own popups don't always show (on some phones, for one).
+// Resolves to true/false, or to the typed text (null if cancelled) when `input` is given.
+let closeDialog = null;
+function ask({ title, text = '', ok = 'OK', cancel = 'Cancel', danger = false, input = null, wait = 0 }) {
+  if (closeDialog) closeDialog(false);
+  return new Promise((resolve) => {
+    const field = $('dialog-input'), yes = $('dialog-yes'), no = $('dialog-no');
+    $('dialog-title').textContent = title;
+    $('dialog-text').textContent = text;
+    $('dialog-text').classList.toggle('hidden', !text);
+    field.classList.toggle('hidden', input === null);
+    field.value = input || '';
+    yes.textContent = ok;
+    yes.classList.toggle('danger', danger);
+    yes.disabled = wait > 0;
+    no.textContent = cancel;
+    no.classList.toggle('hidden', !cancel);
+    $('dialog').classList.remove('hidden');
+    const timer = setTimeout(() => { yes.disabled = false; }, wait);
+    closeDialog = (done) => {
+      closeDialog = null;
+      clearTimeout(timer);
+      $('dialog').classList.add('hidden');
+      resolve(input === null ? done : done ? field.value : null);
+    };
+    if (input !== null) { field.focus(); field.select(); }
+  });
+}
+// Two steps. The second button waits a moment so a double tap can't go straight through both.
+const askTwice = async (first, second) => (await ask(first)) && ask({ ...second, wait: 700 });
+const showError = (message) => ask({ title: "That didn't work", text: message, cancel: '' });
+$('dialog-yes').onclick = () => closeDialog && closeDialog(true);
+$('dialog-no').onclick = () => closeDialog && closeDialog(false);
+$('dialog').onclick = (e) => { if (e.target === e.currentTarget && closeDialog) closeDialog(false); };
+$('dialog-input').onkeydown = (e) => { if (e.key === 'Enter' && closeDialog) closeDialog(true); };
+
 // ===== Settings (remembered on this device) =====
 const SETTINGS_KEY = 'statik_admin_settings';
-const settings = { preview: 10, preload: 3, limit: 0, autoclean: true };
+const settings = { preview: 10, preload: 3, limit: 0, autodelete: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch (e) {}
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
 
@@ -175,7 +229,7 @@ let unfinishedError = '', watching = false, pendingRef = null, busy = false;
 
 // ===== Sign-in =====
 const show = (id) => ['login', 'denied', 'app'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
-$('login-btn').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => alert(e.message));
+$('login-btn').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => toast(e.message));
 $('logout-btn').onclick = $('logout-denied').onclick = () => auth.signOut();
 auth.onAuthStateChanged(async (u) => {
   if (!u || u.isAnonymous) { stopWatching(); return show('login'); }
@@ -198,7 +252,7 @@ function startWatching() {
   watchPending();
   db.ref('posts').orderByChild('createdAt').on('value', (s) => { data.posts = s.val() || {}; loaded.posts = true; refresh(); });
   db.ref('reports').on('value', (s) => { data.reports = s.val() || {}; loaded.reported = true; refresh(); });
-  scanUnfinished(settings.autoclean);
+  scanUnfinished(settings.autodelete);
 }
 function stopWatching() {
   if (!watching) return;
@@ -487,7 +541,8 @@ $('comments-list').addEventListener('click', async (e) => {
   if (!btn) return;
   const post = $('comments-list').dataset.post, { cid, rid } = btn.dataset;
   const count = Object.keys(replies[cid] || {}).length;
-  if (!confirm(rid ? 'Delete this reply?' : count ? `Delete this comment and its ${count} repl${count === 1 ? 'y' : 'ies'}?` : 'Delete this comment?')) return;
+  const title = rid ? 'Delete this reply?' : count ? `Delete this comment and its ${count} repl${count === 1 ? 'y' : 'ies'}?` : 'Delete this comment?';
+  if (!(await ask({ title, ok: 'Delete', danger: true }))) return;
   const u = {};
   if (rid) {
     u[`replies/${post}/${cid}/${rid}`] = null;
@@ -498,7 +553,7 @@ $('comments-list').addEventListener('click', async (e) => {
     u[`commentLikes/${post}/${cid}`] = null;
     Object.keys(replies[cid] || {}).forEach((id) => { u[`commentLikes/${post}/${id}`] = null; });
   }
-  try { await db.ref().update(u); } catch (err) { alert(err.message); }
+  try { await db.ref().update(u); } catch (err) { showError(err.message); }
 });
 
 // ===== Actions =====
@@ -511,7 +566,7 @@ const actions = {
     const id = item.id, u = {};
     let title = item.title, description = item.description || '';
     if (item.kind === 'unfinished') {
-      title = prompt('Give this video a title to publish it.' + youngWarning(item), 'Untitled video');
+      title = await ask({ title: 'Title for this video', text: youngWarning(item).trim(), input: 'Untitled video', ok: 'Publish' });
       if (title === null) return;
       title = title.trim().slice(0, 100) || 'Untitled video';
       description = '';
@@ -536,22 +591,33 @@ const actions = {
     if (item.kind === 'unfinished') forget(id);
   },
   async reject(item) {
-    if (!confirm('Reject and delete this submission?')) return;
+    if (!(await ask({ title: 'Reject this submission?', text: 'It will be deleted.', ok: 'Reject', danger: true }))) return;
     const u = { ['submissions/' + item.id]: null };
     if (!(await exists('posts/' + item.id))) u['videos/' + item.id] = null; // never delete the video of a live post
     await db.ref().update(u);
     toast('Rejected.');
   },
   async drop(item) {
-    if (!confirm('Delete this upload?' + youngWarning(item))) return;
+    if (!(await ask({ title: 'Delete this upload?', text: youngWarning(item).trim(), ok: 'Delete', danger: true }))) return;
     if (await isUsed(item.id)) throw new Error('It was just submitted, so it was not deleted.');
     await db.ref('videos/' + item.id).remove();
     forget(item.id);
     toast('Deleted.');
   },
-  async dismiss(item) { await db.ref('reports/' + item.id).remove(); toast('Reports dismissed.'); },
+  async dismiss(item) {
+    const sure = await askTwice(
+      { title: 'Dismiss these reports?', text: `"${item.title}" stays up and its reports are cleared.`, ok: 'Continue' },
+      { title: 'Are you sure?', text: "Cleared reports can't be brought back.", ok: 'Dismiss reports' });
+    if (!sure) return;
+    await db.ref('reports/' + item.id).remove();
+    toast('Reports dismissed.');
+  },
   async remove(item) {
-    if (!confirm(`Permanently delete "${item.title}" and its comments and likes?`)) return;
+    const first = { title: 'Delete this post?', text: `"${item.title}" and its comments and likes will be removed.`, ok: 'Delete', danger: true };
+    const sure = item.kind === 'reported'
+      ? await askTwice({ ...first, ok: 'Continue' }, { title: 'Are you sure?', text: "This can't be undone.", ok: 'Delete for good', danger: true })
+      : await ask(first);
+    if (!sure) return;
     const u = {};
     ['posts', 'images', 'videos', 'likes', 'comments', 'replies', 'commentLikes', 'reports'].forEach((n) => { u[`${n}/${item.id}`] = null; });
     await db.ref().update(u);
@@ -564,7 +630,7 @@ $('post-stage').addEventListener('click', async (e) => {
   if (!btn || busy || !current) return;
   busy = true;
   try { await actions[btn.dataset.act](current); }
-  catch (err) { alert(err.message); }
+  catch (err) { showError(err.message); }
   finally { busy = false; }
 });
 
@@ -584,10 +650,10 @@ document.querySelectorAll('[data-setting]').forEach((group) => {
     else preloadAhead();
   };
 });
-$('autoclean').checked = settings.autoclean;
-$('autoclean').onchange = () => { settings.autoclean = $('autoclean').checked; saveSettings(); };
+$('autoclean').checked = settings.autodelete;
+$('autoclean').onchange = () => { settings.autodelete = $('autoclean').checked; saveSettings(); };
 $('refresh-btn').onclick = async () => {
-  await scanUnfinished(settings.autoclean);
+  await scanUnfinished(settings.autodelete);
   renderedKey = null;
   refresh(true);
 };
@@ -595,6 +661,7 @@ $('prev-btn').onclick = () => goTo(index - 1);
 $('next-btn').onclick = () => goTo(index + 1);
 $('fullscreen-overlay').onclick = () => $('fullscreen-overlay').classList.add('hidden');
 document.addEventListener('keydown', (e) => {
+  if (closeDialog) { if (e.key === 'Escape') closeDialog(false); return; }
   if (e.key === 'Escape') { $('fullscreen-overlay').classList.add('hidden'); $('settings-panel').classList.add('hidden'); setSheet(false); }
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 'ArrowUp') { e.preventDefault(); goTo(index - 1); }

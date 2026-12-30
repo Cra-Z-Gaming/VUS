@@ -238,6 +238,15 @@
       ms.duration = meta.dur * count / meta.n;
       await append(head.init);
 
+      // Safety net: if it stops moving although the data ahead is already here, load the whole file instead.
+      let last = -1, still = 0;
+      const watch = setInterval(() => {
+        if (dead || whole) return clearInterval(watch);
+        still = !v.paused && !document.hidden && v.currentTime === last ? still + 1 : 0;
+        last = v.currentTime;
+        if (still >= 4 && run && (run.k >= count || run.head > last + 1.5)) { e.whole = true; wholeFile(e, meta, count).catch(fail); }
+      }, 500);
+
       const points = (k, data) => e.points[k] || (e.points[k] = head.points(data));
       const start = { k: 0, off: head.init.length, t: 0 };
       // The closest cluster at or before time t.
@@ -291,12 +300,19 @@
           else if (run.k >= count && b.length && target >= b.end(b.length - 1)) { v.currentTime = Math.max(0, b.end(b.length - 1) - 0.25); target = null; }
           else if ((run.head > target + 1 || run.k >= count) && run.start > 0) { jump = target; margin *= 3; run = null; target = null; } // back up further
         }
+        // A recording can have holes (frames missed while it was being prepared). Streaming freezes on them;
+        // playing the whole file doesn't. Everything from run.start to run.head has been added by now.
+        const added = run.k >= count ? Infinity : run.head;
+        for (let i = 0; i + 1 < b.length; i++) {
+          if (b.end(i) > run.start + (run.start ? MARGIN : 0) && b.start(i + 1) <= added) throw new Error('The recording has a gap');
+        }
         paint();
       }
     }
 
     // Older browsers, and ordinary MP4 files, have to download the whole video first.
     async function wholeFile(e, meta, count) {
+      const stayPaused = v.paused && v.currentTime > 0;
       whole = true;
       poke();
       if (v.currentTime) want = v.currentTime;
@@ -304,8 +320,9 @@
       if (dead) return;
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(new Blob(parts, { type: meta.mime }));
+      v.autoplay = !stayPaused;
       v.src = url;
-      play();
+      if (!stayPaused) play();
       settle();
     }
 
@@ -321,9 +338,9 @@
       const MS = window.MediaSource || window.ManagedMediaSource;
       const head = MS && meta.dur ? readHeader(await e.chunk(0), meta.mime) : null;
       if (dead) return;
-      if (!head || !MS.isTypeSupported(head.type)) return wholeFile(e, meta, count);
+      if (e.whole || !head || !MS.isTypeSupported(head.type)) return wholeFile(e, meta, count);
       // If streaming fails for any reason, fall back to downloading the whole file.
-      const fallback = () => { if (!whole && !dead) wholeFile(e, meta, count).catch(fail); };
+      const fallback = () => { if (!whole && !dead) { e.whole = true; wholeFile(e, meta, count).catch(fail); } };
       v.addEventListener('error', fallback);
       await stream(e, meta, count, head, MS).catch((err) => { console.warn('Streaming failed, loading the whole video', err); fallback(); });
     })().catch(fail);
