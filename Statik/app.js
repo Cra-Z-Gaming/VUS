@@ -157,14 +157,44 @@ function applyComments() {
   if (b) b.setAttribute('aria-pressed', String(commentsOpen()));
 }
 function setComments(open) {
+  const opening = open && !commentsOpen();
   if (mobileMq.matches) sheetOpen = open;
   else { commentsHidden = !open; ls.set(COMMENTS_KEY, commentsHidden ? '1' : '0'); }
   applyComments();
+  if (opening) resortComments(); else if (!open) setSortMenu(false);
 }
 $('comments-close').addEventListener('click', () => setComments(false));
 $('sheet-backdrop').addEventListener('click', () => setComments(false));
 if (mobileMq.addEventListener) mobileMq.addEventListener('change', applyComments); else mobileMq.addListener(applyComments);
 applyComments();
+
+// Phones: drag the top of the comments sheet down to close it.
+(function dragToClose() {
+  const panel = $('comments-panel'), backdrop = $('sheet-backdrop');
+  let from = null, dy = 0, lastY = 0, lastT = 0, speed = 0;
+  const reset = () => { from = null; panel.style.transition = panel.style.transform = backdrop.style.transition = backdrop.style.opacity = ''; };
+  panel.addEventListener('pointerdown', (e) => {
+    if (!mobileMq.matches || !sheetOpen || !e.isPrimary || e.target.closest('button') || !e.target.closest('.sheet-handle, .comments-header')) return;
+    from = lastY = e.clientY; lastT = e.timeStamp; dy = speed = 0;
+    panel.setPointerCapture(e.pointerId);
+  });
+  panel.addEventListener('pointermove', (e) => {
+    if (from === null) return;
+    speed = (e.clientY - lastY) / Math.max(1, e.timeStamp - lastT); lastY = e.clientY; lastT = e.timeStamp;
+    dy = Math.max(0, e.clientY - from);
+    panel.style.transition = backdrop.style.transition = 'none';
+    panel.style.transform = `translateY(${dy}px)`;
+    backdrop.style.opacity = String(1 - dy / panel.offsetHeight);
+  });
+  panel.addEventListener('pointerup', (e) => {
+    if (from === null) return;
+    // far enough, or a quick flick
+    const shut = dy > Math.min(120, panel.offsetHeight / 4) || (dy > 24 && speed > 0.5 && e.timeStamp - lastT < 100);
+    reset();
+    if (shut) setComments(false);
+  });
+  panel.addEventListener('pointercancel', reset);
+})();
 
 // Videos live in the database as base64 chunks (videos/<postId>); player.js turns them into a playable video.
 let player = null;
@@ -364,7 +394,7 @@ function openSubmitWindow(e) {
     const d = ev.data;
     if (ev.source !== frame.contentWindow || !d || typeof d !== 'object') return;
     if (d.type === 'statik-busy') formBusy = !!d.busy;
-    else if (d.type === 'statik-ready') { formReady = true; passFiles(); }
+    else if (d.type === 'statik-ready') { formReady = true; show(); passFiles(); } // usable now, even if a font is still on its way
     else if (d.type === 'statik-drag') showHint(!!d.on);
     else if (d.type === 'statik-background') {
       bgPosting = true; ov.id = 'submit-overlay-bg'; ov.classList.add('bg');
@@ -398,6 +428,14 @@ newPostEl.addEventListener('click', openSubmitWindow);
 const ADMIN_URL = 'https://cra-z-gaming.github.io/VUS/Statik/admin.html'; // swap for your Vercel link if you prefer
 $('review-btn').href = ADMIN_URL;
 document.querySelectorAll('.review-link').forEach((a) => { a.href = ADMIN_URL; });
+// On a computer it hides in the bottom-left corner and fades in as the mouse gets near.
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const b = $('review-btn'), r = b.getBoundingClientRect();
+  const far = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom));
+  b.style.opacity = far < 180 ? String(1 - 0.9 * far / 180) : '';
+}, { passive: true });
+document.documentElement.addEventListener('pointerleave', () => { $('review-btn').style.opacity = ''; });
 
 // ===== State =====
 let allPosts = [], visiblePosts = [], currentIndex = 0, currentId = null;
@@ -610,7 +648,8 @@ document.addEventListener('keydown', (e) => {
   if (closeDialog) { if (e.key === 'Escape') closeDialog(false); return; }
   if (!fullscreenOverlay.classList.contains('hidden')) { if (e.key === 'Escape') closeFullscreen(); return; }
   if (e.key === 'Escape') {
-    if (!filtersPanel.classList.contains('hidden')) setFilters(false);
+    if (!sortMenu.classList.contains('hidden')) setSortMenu(false);
+    else if (!filtersPanel.classList.contains('hidden')) setFilters(false);
     else if (mobileMq.matches && sheetOpen) setComments(false);
     return;
   }
@@ -799,10 +838,12 @@ function detachLive() {
 }
 function attachLive(postId) {
   cData = { comments: {}, replies: {}, clikes: {}, likes: {} };
+  commentOrder = null; got.clear(); setSortMenu(false); commentsList.scrollTop = 0;
   const on = (path, key) => {
     const ref = db.ref(path);
     const h = ref.on('value', (s) => {
       cData[key] = s.val() || {};
+      got.add(key);
       if (key === 'likes') updateLikeUI(); else renderComments();
     }, () => {});
     listeners.push([ref, h]);
@@ -826,6 +867,73 @@ function updateLikeUI() {
 
 let replyTo = null; // id of the comment whose reply box is open
 
+// ===== Comment order =====
+// "Most liked" (the default) puts liked comments first and the newest first among equals. Replies stay in
+// the order they were written. The choice lasts for this visit, for every post.
+const SORT_KEY = 'statik_comment_sort';
+const SORTS = [['top', 'Most liked'], ['new', 'Newest'], ['old', 'Oldest']];
+let commentSort = 'top';
+try { const s = sessionStorage.getItem(SORT_KEY); if (SORTS.some(([k]) => k === s)) commentSort = s; } catch (e) {}
+// The order is held still while you read, so liking a comment doesn't move it from under your finger.
+// It is worked out again when you change posts, reopen the comments or change the sorting.
+let commentOrder = null;
+const got = new Set(); // which parts of the current post's data have arrived
+
+function orderComments(list) {
+  const likes = (c) => Object.keys(cData.clikes[c.id] || {}).length;
+  const newest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
+  const by = commentSort === 'old' ? (a, b) => newest(b, a) : commentSort === 'new' ? newest : (a, b) => likes(b) - likes(a) || newest(a, b);
+  if (!commentOrder) {
+    const sorted = list.sort(by);
+    if (got.has('comments') && got.has('clikes')) commentOrder = sorted.map((c) => c.id);
+    return sorted;
+  }
+  // comments that arrive while you're reading show up at the newest end
+  const fresh = list.filter((c) => !commentOrder.includes(c.id)).sort(commentSort === 'old' ? by : newest).map((c) => c.id);
+  commentOrder = commentSort === 'old' ? commentOrder.concat(fresh) : fresh.concat(commentOrder);
+  const byId = new Map(list.map((c) => [c.id, c]));
+  return commentOrder.map((id) => byId.get(id)).filter(Boolean);
+}
+function resortComments() {
+  commentOrder = null;
+  if (got.has('comments')) renderComments();
+  commentsList.scrollTop = 0;
+}
+
+const sortBtn = document.createElement('button');
+sortBtn.type = 'button';
+sortBtn.className = 'icon-btn';
+sortBtn.setAttribute('aria-haspopup', 'menu');
+sortBtn.innerHTML = '<svg class="ic" aria-hidden="true"><path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"/></svg>';
+const sortMenu = document.createElement('div');
+sortMenu.className = 'sort-menu hidden';
+sortMenu.setAttribute('role', 'menu');
+sortMenu.innerHTML = SORTS.map(([k, name]) => `<button type="button" role="menuitemradio" data-sort="${k}">${name}</button>`).join('');
+$('comments-close').before(sortBtn);
+$('comments-panel').append(sortMenu);
+function paintSort() {
+  sortBtn.title = 'Sort comments: ' + SORTS.find(([k]) => k === commentSort)[1];
+  sortBtn.setAttribute('aria-label', sortBtn.title);
+  sortMenu.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.sort === commentSort)));
+}
+function setSortMenu(open) {
+  sortMenu.classList.toggle('hidden', !open);
+  sortBtn.setAttribute('aria-expanded', String(open));
+}
+paintSort();
+setSortMenu(false);
+sortBtn.addEventListener('click', () => setSortMenu(sortMenu.classList.contains('hidden')));
+sortMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sort]');
+  if (!b) return;
+  commentSort = b.dataset.sort;
+  try { sessionStorage.setItem(SORT_KEY, commentSort); } catch (err) {}
+  paintSort(); setSortMenu(false); resortComments();
+});
+document.addEventListener('click', (e) => {
+  if (!sortMenu.classList.contains('hidden') && !sortMenu.contains(e.target) && !sortBtn.contains(e.target)) setSortMenu(false);
+});
+
 function itemHtml(x, id, isTop) {
   const likes = cData.clikes[id] || {};
   const liked = !!likes[MY_UID];
@@ -843,7 +951,7 @@ function renderComments() {
   const old = commentsList.querySelector('.reply-form input');
   const draft = old && old.form.dataset.cid === replyTo ? { v: old.value, focus: document.activeElement === old } : null;
 
-  const list = Object.entries(cData.comments).map(([id, c]) => ({ id, ...c })).sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
+  const list = orderComments(Object.entries(cData.comments).map(([id, c]) => ({ id, ...c })));
   commentsCount.textContent = list.length || '';
   const badge = $('post-comment-count');
   if (badge) badge.textContent = list.length;
@@ -911,6 +1019,7 @@ commentForm.addEventListener('submit', async (e) => {
     });
     lastAction.comment = Date.now();
     resetCommentBox();
+    commentsList.scrollTop = commentSort === 'old' ? commentsList.scrollHeight : 0; // show what you just wrote
   } catch (err) { showToast('Could not comment.'); }
 });
 commentInput.addEventListener('input', () => {

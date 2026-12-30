@@ -4,55 +4,64 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Statik — Submit</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&family=Figtree:wght@300..900&display=swap" media="print" onload="this.media='all'">
 <style>
+  /* same colours and type as style.css (this page is loaded on its own, so it carries its own copy) */
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  :root { color-scheme: dark; }
-  input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid #0095f6; outline-offset: 2px; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #121212; color: #f5f5f5; min-height: 100vh; -webkit-font-smoothing: antialiased; }
-  .box { width: 100%; max-width: 520px; margin: 0 auto; padding: 0 20px 24px; }
-  h1 { font-size: 16px; font-weight: 700; text-align: center; padding: 16px 40px; margin: 0 -20px 14px; border-bottom: 1px solid #262626; }
-  .note { color: #a8a8a8; font-size: 13px; line-height: 1.45; margin-bottom: 16px; }
-  input[type=text], textarea { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #363636; background: #1c1c1c; color: #f5f5f5; font: inherit; font-size: 16px; margin-bottom: 4px; }
-  input[type=text]:focus, textarea:focus { outline: 0; border-color: #5a5a5a; }
-  textarea { min-height: 90px; resize: vertical; }
-  .ctr { font-size: 11px; color: #9a9a9a; text-align: right; margin-bottom: 10px; }
-  .file { display: block; border: 1px solid #363636; background: #1c1c1c; border-radius: 10px; padding: 13px; text-align: center; font-size: 14px; font-weight: 600; color: #f5f5f5; cursor: pointer; margin-bottom: 10px; transition: background .15s; }
-  .file:hover { background: #262626; }
+  :root { color-scheme: dark; --surface: #181525; --field: #27233a; --hover: #322d49; --line: #2d2942; --text: #f5f3fa; --muted: #a5a0b8; --accent: #ffd84a; --accent-hover: #ffe37a; --ink: #1b1604; --cyan: #63dfe8; }
+  input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  body { font-family: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--surface); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; scrollbar-width: thin; scrollbar-color: #46405f transparent; }
+  .box { width: 100%; max-width: 520px; margin: 0 auto; padding: 0 22px 28px; }
+  h1 { font-family: "Anybody", "Figtree", -apple-system, "Segoe UI", sans-serif; font-size: 21px; font-weight: 850; font-stretch: 116%; padding: 24px 0 8px; }
+  .note { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin-bottom: 18px; }
+  input[type=text], textarea { width: 100%; padding: 13px 16px; border-radius: 16px; border: 1px solid transparent; background: var(--field); color: var(--text); font: inherit; font-size: 16px; margin-bottom: 4px; transition: border-color .15s; }
+  input[type=text]::placeholder, textarea::placeholder { color: var(--muted); }
+  input[type=text]:focus, textarea:focus { outline: 0; border-color: var(--cyan); }
+  textarea { min-height: 104px; line-height: 1.5; resize: vertical; }
+  .ctr { font-size: 11.5px; color: var(--muted); text-align: right; margin-bottom: 8px; padding-right: 6px; font-variant-numeric: tabular-nums; }
+  .file { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 2px dashed #453f63; border-radius: 20px; padding: 20px 16px; margin-bottom: 14px; text-align: center; cursor: pointer; overflow-wrap: anywhere; transition: background .15s, border-color .15s; }
+  .file:hover { background: var(--field); border-color: var(--accent); }
   .file input { display: none; }
-  #preview { width: 100%; max-height: 220px; object-fit: contain; background: #000; border-radius: 8px; margin-bottom: 12px; display: none; }
-  button { width: 100%; background: #0095f6; color: #fff; border: none; border-radius: 10px; padding: 12px; font-weight: 600; font-size: 14px; cursor: pointer; transition: background .15s; }
-  button:hover:not(:disabled) { background: #1877f2; }
-  button:disabled { opacity: .5; cursor: default; }
-  #status { margin-top: 10px; font-size: 13px; color: #9a9a9a; min-height: 18px; }
-  #status.ok { color: #4dff9a; } #status.err { color: #ff8a9e; }
-  #vpreview { width: 100%; max-height: 220px; background: #000; border-radius: 8px; margin-bottom: 12px; display: none; }
-  .bar { height: 6px; border-radius: 99px; background: #2a2a2a; overflow: hidden; margin-top: 10px; display: none; }
-  .bar i { display: block; height: 100%; width: 0; background: #0095f6; transition: width .2s; }
-  .rm { display: none; width: auto; background: #2a2a2a; color: #f2f2f2; font-size: 12px; padding: 6px 12px; margin: -4px 0 12px; }
+  .file svg { width: 28px; height: 28px; margin-bottom: 4px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #file-text { font-weight: 700; font-size: 15px; }
+  .hint { font-size: 12.5px; color: var(--muted); }
+  #preview, #vpreview { width: 100%; max-height: 220px; object-fit: contain; background: #000; border-radius: 16px; margin-bottom: 12px; display: none; }
+  button { width: 100%; height: 50px; background: var(--accent); color: var(--ink); border: none; border-radius: 999px; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; transition: background .15s, transform .1s; }
+  button:hover:not(:disabled) { background: var(--accent-hover); }
+  button:active:not(:disabled) { transform: scale(.98); }
+  button:disabled { opacity: .45; cursor: default; }
+  #status { margin-top: 12px; font-size: 13.5px; line-height: 1.5; text-align: center; color: var(--muted); min-height: 20px; }
+  #status.ok { color: #5ce6a0; } #status.err { color: #ff8aa8; }
+  .bar { height: 8px; border-radius: 99px; background: var(--field); overflow: hidden; margin: 2px 0 12px; display: none; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--accent); transition: width .2s; }
+  .rm { display: none; width: auto; height: auto; background: var(--field); color: var(--text); font-size: 12.5px; font-weight: 700; padding: 8px 14px; margin: -2px 0 14px; }
   .rm.show { display: inline-block; }
-  .rm:hover:not(:disabled) { background: #363636; }
-  .qual { display: none; border: 1px solid #2a2a2a; border-radius: 8px; padding: 10px; margin-bottom: 12px; font-size: 13px; color: #9a9a9a; line-height: 1.5; }
+  .rm:hover:not(:disabled) { background: var(--hover); }
+  .qual { display: none; border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; margin-bottom: 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
   .qual.show { display: block; }
   .qrow { display: flex; gap: 10px; margin-bottom: 8px; }
-  .qrow label { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
-  .qrow select { background: #1f1f1f; color: #f2f2f2; border: 1px solid #2a2a2a; border-radius: 6px; padding: 8px; font-size: 14px; }
-  .qwarn { color: #ffb84d; }
-  .hint { font-size: 12px; color: #9a9a9a; text-align: center; margin: -4px 0 12px; }
+  .qrow label { flex: 1; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; }
+  .qrow select { background: var(--field); color: var(--text); border: 1px solid transparent; border-radius: 12px; padding: 9px 10px; font: inherit; font-size: 14px; }
+  .qwarn { color: #ffab4a; }
   #text-note { font-size: 13px; margin-bottom: 10px; }
   #text-note:empty { display: none; }
 </style>
 </head>
 <body>
 <main class="box">
-  <h1>Create new post</h1>
+  <h1>New post</h1>
   <p class="note">Posts are reviewed by admins and can take up to 3 days to be published. On a computer you can drag a file anywhere on the screen, or paste an image.</p>
   <input type="text" id="title" placeholder="Title" maxlength="100">
   <div class="ctr" id="title-ctr">0/100</div>
   <textarea id="desc" placeholder="Description (optional)" maxlength="1000"></textarea>
   <div class="ctr" id="desc-ctr">0/1000</div>
   <p class="qwarn" id="text-note"></p>
-  <label class="file"><input type="file" id="file" multiple accept="image/*,video/*,text/plain,.txt,.md"><span id="file-text">Attach a file (optional)</span></label>
-  <p class="hint">Image, video (up to 2 minutes) or text file</p>
+  <label class="file"><input type="file" id="file" multiple accept="image/*,video/*,text/plain,.txt,.md">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+    <span id="file-text">Attach a file (optional)</span>
+    <span class="hint">Image, video (up to 2 minutes) or text file</span>
+  </label>
   <img id="preview" alt="">
   <button type="button" class="rm" id="rm-img">✕ Remove image</button>
   <video id="vpreview" controls playsinline></video>

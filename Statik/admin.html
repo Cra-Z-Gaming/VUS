@@ -5,32 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Statik — Admin</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&family=Figtree:wght@300..900&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
 <style>
   .gate { height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; }
-  .gate code { user-select: all; word-break: break-all; background: var(--field); padding: 4px 8px; border-radius: 6px; }
-  .logo small { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
-  .tabbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
-  .tabbar .seg span { padding: 6px 10px; white-space: nowrap; }
-  .chip { position: absolute; left: 12px; z-index: 6; max-width: calc(100% - 120px); padding: 6px 10px; border-radius: 12px; background: rgba(0, 0, 0, 0.7); font-size: 12px; font-weight: 600; color: #fff; }
-  .flag-chip { top: 12px; color: var(--amber); }
-  .reel.text .flag-chip { left: auto; right: 12px; }
+  .gate h2 { font-size: 26px; font-weight: 850; font-stretch: 114%; }
+  .gate code { user-select: all; word-break: break-all; background: var(--field); padding: 6px 10px; border-radius: 10px; }
+  .logo small { font-family: "Figtree", sans-serif; font-size: 12px; font-weight: 700; font-stretch: 100%; letter-spacing: 0; color: var(--muted); }
+  .tabbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 8px 10px; flex-shrink: 0; }
+  .tabbar .seg { background: var(--surface); border: 1px solid var(--line); }
+  .tabbar .seg span { padding: 7px 13px; white-space: nowrap; }
+  .tabbar .seg b { font-variant-numeric: tabular-nums; }
+  .chip { position: absolute; left: 14px; z-index: 6; max-width: calc(100% - 120px); padding: 7px 12px; border-radius: 999px; background: rgba(16, 14, 26, 0.85); font-size: 12px; font-weight: 700; color: #fff; }
+  .flag-chip { top: 14px; color: var(--amber); }
+  .reel.text .flag-chip { left: auto; right: 14px; top: 20px; }
   .rail-btn.ok { color: var(--green); }
   .rail-btn.bad { color: var(--red); }
-  .c-del { padding: 0 4px; font-size: 12px; font-weight: 700; color: var(--red); }
-  .note { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .c-del { padding: 6px 10px; border-radius: 999px; background: var(--field); font-size: 12px; font-weight: 800; color: var(--red); }
+  .note { margin-top: 8px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
   .toast { top: 12px; bottom: auto; }
-  .dialog { position: fixed; inset: 0; z-index: 250; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.7); }
-  .dialog-box { width: min(340px, 100%); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 16px; background: var(--surface-2); border: 1px solid #333; text-align: center; overflow-wrap: anywhere; }
-  .dialog-box h2 { font-size: 17px; }
-  .dialog-box p { margin-top: 8px; color: var(--muted); }
-  .dialog-box input { width: 100%; height: 42px; margin-top: 14px; padding: 0 12px; border-radius: 10px; border: 1px solid #363636; background: var(--field); font-size: 16px; }
-  .dialog-row { display: flex; gap: 10px; margin-top: 18px; }
-  .dialog-row button { flex: 1; justify-content: center; height: 44px; }
-  .dialog-row .danger { background: var(--red); }
+  .dialog { z-index: 250; }
+  .dialog-box input { width: 100%; height: 46px; margin-top: 16px; padding: 0 16px; border-radius: 999px; border: 1px solid transparent; background: var(--field); font-size: 16px; }
   .dialog-row button:disabled { opacity: 0.4; }
   @media (max-width: 800px) { .reel .meta .desc.open { max-height: 16vh; } } /* leave the video visible */
-  @media (max-width: 380px) { .tabbar { padding: 8px 4px; } .tabbar .seg span { padding: 6px 5px; font-size: 12px; } }
+  @media (max-width: 420px) { .tabbar { padding: 0 6px 8px; } .tabbar .seg span { padding: 7px 7px; font-size: 12px; } }
 </style>
 </head>
 <body>
@@ -507,6 +506,33 @@ function toggleComments() {
 }
 $('comments-close').onclick = () => { if (mobile.matches) setSheet(false); else { commentsHidden = true; applyComments(true); } };
 $('sheet-backdrop').onclick = () => setSheet(false);
+// Phones: drag the top of the comments sheet down to close it.
+(function dragToClose() {
+  const panel = document.querySelector('.comments-panel'), backdrop = $('sheet-backdrop');
+  let from = null, dy = 0, lastY = 0, lastT = 0, speed = 0;
+  const reset = () => { from = null; panel.style.transition = panel.style.transform = backdrop.style.transition = backdrop.style.opacity = ''; };
+  panel.addEventListener('pointerdown', (e) => {
+    if (!mobile.matches || !sheetOpen || !e.isPrimary || e.target.closest('button') || !e.target.closest('.sheet-handle, .comments-header')) return;
+    from = lastY = e.clientY; lastT = e.timeStamp; dy = speed = 0;
+    panel.setPointerCapture(e.pointerId);
+  });
+  panel.addEventListener('pointermove', (e) => {
+    if (from === null) return;
+    speed = (e.clientY - lastY) / Math.max(1, e.timeStamp - lastT); lastY = e.clientY; lastT = e.timeStamp;
+    dy = Math.max(0, e.clientY - from);
+    panel.style.transition = backdrop.style.transition = 'none';
+    panel.style.transform = `translateY(${dy}px)`;
+    backdrop.style.opacity = String(1 - dy / panel.offsetHeight);
+  });
+  panel.addEventListener('pointerup', (e) => {
+    if (from === null) return;
+    // far enough, or a quick flick
+    const shut = dy > Math.min(120, panel.offsetHeight / 4) || (dy > 24 && speed > 0.5 && e.timeStamp - lastT < 100);
+    reset();
+    if (shut) setSheet(false);
+  });
+  panel.addEventListener('pointercancel', reset);
+})();
 
 function watchComments(postId) {
   comments = {}; replies = {};
