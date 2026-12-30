@@ -272,6 +272,34 @@ const newPostEl = $('new-post-btn');
 // New Post opens the submit form in an overlay on this same page: submit.html is fetched
 // from GitHub (same trick as the loader) and shown in an iframe, so no new tab or hosting needed.
 const SUBMIT_SRC = 'https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Statik/submit.html';
+// A weak connection can stall a download without ever failing it, so when one is quiet for a while
+// another is started beside it (GitHub and the backup in turn), five at most. The first to arrive wins.
+const SUBMIT_BACKUP = SUBMIT_SRC.replace('https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/', 'https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/');
+const SUBMIT_TRIES = 5;
+function fetchForm(onTry, wanted) {
+  return new Promise((resolve, reject) => {
+    let started = 0, failed = 0, done = false, timer = 0, error = null;
+    const finish = (fn, value) => { if (done) return; done = true; clearTimeout(timer); fn(value); };
+    const later = (ms) => { clearTimeout(timer); timer = setTimeout(next, ms); };
+    const next = () => {
+      if (done || !wanted()) return;
+      if (started === SUBMIT_TRIES) return finish(reject, error || new Error('no answer'));
+      const url = started++ % 2 ? SUBMIT_BACKUP : SUBMIT_SRC;
+      onTry(started);
+      later(started === SUBMIT_TRIES ? 20000 : 6000);
+      fetch(url, { cache: 'no-store' })
+        .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+        .then((html) => finish(resolve, html))
+        .catch((err) => {
+          error = err;
+          if (done) return;
+          if (++failed === SUBMIT_TRIES) finish(reject, err);
+          else if (failed === started) later(1000); // nothing else is still trying, so don't wait long
+        });
+    };
+    next();
+  });
+}
 function openSubmitWindow(e) {
   if (e) e.preventDefault();
   if (bgPosting) { showToast('Still posting your last video, one moment.'); return; }
@@ -289,7 +317,14 @@ function openSubmitWindow(e) {
   frame.title = 'New post';
   const wrap = document.createElement('div');
   wrap.className = 'submit-box';
-  wrap.append(frame);
+  // Shown until the form is ready (an empty frame is a plain white box).
+  const wait = document.createElement('div');
+  wait.className = 'submit-frame';
+  wait.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;color:var(--muted)';
+  wait.innerHTML = '<p></p><button type="button" class="primary-btn">Try again</button>';
+  const [waitText, again] = wait.children;
+  frame.style.display = 'none';
+  wrap.append(wait, frame);
   ov.append(wrap, close);
   document.body.appendChild(ov);
   let formBusy = false;
@@ -317,13 +352,15 @@ function openSubmitWindow(e) {
   window.addEventListener('message', onMsg);
   close.onclick = shut;
   ov.addEventListener('click', (ev) => { if (ev.target === ov) shut(); });
-  fetch(SUBMIT_SRC, { cache: 'no-store' })
-    // raw GitHub first; if it fails, the same file from the jsDelivr backup
-    .then((r) => (r.ok ? r : Promise.reject(new Error('HTTP ' + r.status))))
-    .catch(() => fetch(SUBMIT_SRC.replace('https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/', 'https://cdn.jsdelivr.net/gh/Cra-Z-Gaming/VUS@main/'), { cache: 'no-store' }))
-    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-    .then((html) => { frame.srcdoc = html; })
-    .catch((err) => { shut(); showToast('Could not load the post form: ' + err.message); });
+  const show = () => { wait.remove(); frame.style.display = ''; };
+  const load = () => {
+    again.style.display = 'none';
+    fetchForm((n) => { waitText.textContent = n === 1 ? 'Loading the form…' : `Still loading, try ${n} of ${SUBMIT_TRIES}…`; }, () => ov.isConnected)
+      .then((html) => { frame.onload = show; frame.srcdoc = html; setTimeout(show, 8000); })
+      .catch((err) => { waitText.textContent = `Could not load the post form (${err.message}).`; again.style.display = ''; });
+  };
+  again.onclick = load;
+  load();
 }
 newPostEl.addEventListener('click', openSubmitWindow);
 
