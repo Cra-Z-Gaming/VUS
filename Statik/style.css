@@ -326,6 +326,15 @@ a { color: inherit; text-decoration: none; }
 .comment-form.has-text #comment-send:hover { color: #fff; }
 .char-counter-inline { position: absolute; right: 20px; top: -18px; font-size: 11px; color: var(--amber); pointer-events: none; }
 
+/* ---------- Popup ---------- */
+.dialog { position: fixed; inset: 0; z-index: 260; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.7); }
+.dialog-box { width: min(340px, 100%); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 16px; background: var(--surface-2); border: 1px solid #333; text-align: center; overflow-wrap: anywhere; }
+.dialog-box h2 { font-size: 17px; }
+.dialog-box p { margin-top: 8px; color: var(--muted); }
+.dialog-row { display: flex; gap: 10px; margin-top: 18px; }
+.dialog-row button { flex: 1; justify-content: center; height: 44px; }
+.dialog-row .danger { background: var(--red); }
+
 /* ---------- Toast ---------- */
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: min(420px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 12px; background: #262626; border: 1px solid #363636; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); font-size: 14px; text-align: center; z-index: 300; }
 

@@ -246,6 +246,28 @@ function showPill(label, frac, done) {
 function hidePill() { if (pillEl) { clearTimeout(pillEl._t); pillEl.remove(); pillEl = null; } }
 window.addEventListener('beforeunload', (e) => { if (bgPosting) { e.preventDefault(); e.returnValue = ''; } });
 
+// A popup drawn by the page itself, because the browser's own don't always show (on some phones, for one).
+let closeDialog = null;
+function ask(title, text, ok, cancel) {
+  if (closeDialog) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const box = document.createElement('div');
+    box.className = 'dialog';
+    box.innerHTML = '<div class="dialog-box" role="alertdialog" aria-modal="true"><h2></h2><p></p><div class="dialog-row"><button type="button" class="ghost-btn"></button><button type="button" class="primary-btn danger"></button></div></div>';
+    const [no, yes] = box.querySelectorAll('button');
+    box.querySelector('h2').textContent = title;
+    box.querySelector('p').textContent = text;
+    no.textContent = cancel;
+    yes.textContent = ok;
+    closeDialog = (answer) => { closeDialog = null; box.remove(); resolve(answer); };
+    no.onclick = () => closeDialog(false);
+    yes.onclick = () => closeDialog(true);
+    box.onclick = (e) => { if (e.target === box) closeDialog(false); };
+    document.body.appendChild(box);
+    no.focus();
+  });
+}
+
 const newPostEl = $('new-post-btn');
 // New Post opens the submit form in an overlay on this same page: submit.html is fetched
 // from GitHub (same trick as the loader) and shown in an iframe, so no new tab or hosting needed.
@@ -272,8 +294,8 @@ function openSubmitWindow(e) {
   document.body.appendChild(ov);
   let formBusy = false;
   const forceShut = () => { window.removeEventListener('message', onMsg); hidePill(); bgPosting = false; ov.remove(); };
-  const shut = () => {
-    if (formBusy && !bgPosting && !confirm('Your video has not been posted yet. Close and lose it?')) return;
+  const shut = async () => {
+    if (formBusy && !bgPosting && !(await ask('Close without posting?', 'Your video has not been posted yet. Closing will lose it.', 'Close', 'Keep editing'))) return;
     forceShut();
   };
   const onMsg = (ev) => {
@@ -519,6 +541,7 @@ function goTo(index) {
 prevBtn.addEventListener('click', () => goTo(currentIndex - 1));
 nextBtn.addEventListener('click', () => goTo(currentIndex + 1));
 document.addEventListener('keydown', (e) => {
+  if (closeDialog) { if (e.key === 'Escape') closeDialog(false); return; }
   if (!fullscreenOverlay.classList.contains('hidden')) { if (e.key === 'Escape') closeFullscreen(); return; }
   if (e.key === 'Escape') {
     if (!filtersPanel.classList.contains('hidden')) setFilters(false);

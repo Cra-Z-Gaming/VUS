@@ -29,6 +29,8 @@
   .dialog-row button { flex: 1; justify-content: center; height: 44px; }
   .dialog-row .danger { background: var(--red); }
   .dialog-row button:disabled { opacity: 0.4; }
+  @media (max-width: 800px) { .reel .meta .desc.open { max-height: 16vh; } } /* leave the video visible */
+  @media (max-width: 380px) { .tabbar { padding: 8px 4px; } .tabbar .seg span { padding: 6px 5px; font-size: 12px; } }
 </style>
 </head>
 <body>
