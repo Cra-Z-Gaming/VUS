@@ -119,7 +119,6 @@
 {"name":"Notes","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Tools/Notes","desc":"Keep text saved easily in your browser","icon":"📝","color":"amber"},
 {"name":"VUS Analytics","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Apps/analytics.html","desc":"helps me figure out when yall use my site","icon":"📈","color":"purple"},
 {"name":"Image to Base64","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Tools/Image-2-Base64","desc":"if you want to add an image to your code but the image is blocked? base64 takes care of that","icon":"B64","color":"green"},
-{"name":"Sukis Multi-Tool App","url":"https://raw.githubusercontent.com/v-x-i/other/refs/heads/main/Sukis%20Multi%20Tools%20App.html","desc":"multi-purpose app","icon":"SMT","color":""},
 {"name":"","url":"","desc":"","icon":"","color":""},
 {"name":"","url":"","desc":"","icon":"","color":""},
 {"name":"Share Larger Messages","url":"https://raw.githubusercontent.com/Cra-Z-Gaming/VUS/refs/heads/main/Tools/CodeShare.html","desc":"send messages up to 200K Chars MAX for 3 hours","icon":"CS","color":""},
